@@ -1,10 +1,10 @@
 # Progress and agent handoff
 
 Date: 2026-12-13
-State: repository initialized and planning documentation prepared. No implementation, deployment, live collection, provider credentials, paid services or autonomous agent scheduling verified.
+State: CO-001 implemented on a feature branch, awaiting CI verification and human review.
 
 ## Next action
-CO-001: scaffold a testable FastAPI application with PostgreSQL migrations, Docker Compose and CI. Read AGENTS.md first. Use synthetic data only.
+Verify CI and review CO-001 before starting CO-002 (#2).
 
 ## Blockers / owner approvals
 - Codex cloud environment / scheduler not connected or verified.
@@ -19,3 +19,14 @@ CO-001: scaffold a testable FastAPI application with PostgreSQL migrations, Dock
 - Unverified work / blockers:
 - Costs or external side effects:
 - Next smallest task:
+
+
+## 2026-12-13 · CO-001 (#1) · feat/co-001-foundation
+
+- Added local FastAPI liveness, PostgreSQL, Alembic baseline, pinned Python dependencies, tests and a PR/main CI workflow.
+- Python 3.12.14 on Windows. `python -m pytest -q` passed 2 tests. `ruff check backend tests migrations` and `ruff format --check backend tests migrations` passed.
+- PostgreSQL 17.12 on loopback. `alembic upgrade head`, `alembic current --check-heads`, `alembic downgrade base`, `alembic current` (empty), two upgrades and a final head check passed at 0001.
+- `docker compose --profile test config -q` passed with a synthetic password. Docker Desktop could not start the Linux engine. Container build and startup require CI confirmation.
+- Git CLI authentication unavailable. Used the GitHub connector and verified the local snapshot tree against main at db2d93c.
+- No purchases, deployment, provider calls or private data. GitHub Actions usage subject to repository quota.
+- Next step is human review of the linked issue's PR and green CI, then CO-002.
