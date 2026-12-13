@@ -1,10 +1,10 @@
 # Progress and agent handoff
 
 Date: 2026-12-13
-State: CO-001 merged. CO-002 implemented on feat/co-002-normalized-schema for review.
+State: CO-003 prepared against the CO-002 schema. Verify both PRs before merge.
 
 ## Next action
-Review CO-002 and verify CI on the latest PR commit. After merge, start CO-003 (#3).
+Verify CO-002 merged into main, then review CO-003 against current main with fresh CI.
 
 ## Blockers / owner approvals
 - Hourly Codex development checks are active on the local device. Cloud scheduling is unverified.
@@ -52,3 +52,11 @@ Review CO-002 and verify CI on the latest PR commit. After merge, start CO-003 (
 - Compose startup, API isolation and /health passed. Alembic 0002 → 0001 (zero domain tables) → base (empty version table) → 0002 passed. `alembic check` detected no changes before or after rollback.
 - Downgrade drops domain data. Tests used a disposable PostgreSQL volume which was removed. No live integrations, personal data, purchases or deployment. CI uses repository quota.
 - Review the linked PR for #2 at its current commit. ChatGPT must verify independent review and CI before merge. Next is CO-003 after merge.
+
+## 2026-12-13 · CO-003 (#3) · feat/co-003-sirene-import
+
+- Main 9808ca4 did not contain #16 during development. Used its reviewed c0bb8b8 schema locally, without duplicating migrations. Check GitHub for current dependency and review status.
+- Added DuckDB stock filtering and PostgreSQL COPY, transactional upserts, source cursor, audit runs and CLI. Synthetic department 34 reconciliation selected 1 of 6 companies and 2 of 11 sites. See ADR-008 and docs/SIRENE.md.
+- Native and Compose `python -m pytest -q` passed 8 tests each. Compose pytest on tests/schema_integration.py and tests/sirene_integration.py passed 6. Ruff lint and format passed on 16 files. `uv pip check` passed. Compose startup, API isolation, health, Alembic rollback and re-upgrade and drift checks passed. Removed the test volume.
+- No live data, paid activation, deployment or permissions changes. CI uses repository quota. docs/MERGE_TRIGGER.md is research only. Current diffusion reconciliation and NAF 2025 support remain outside the tested contract.
+- ChatGPT should verify the main base and current independent review and CI before merge. CO-004 is next in backlog order.

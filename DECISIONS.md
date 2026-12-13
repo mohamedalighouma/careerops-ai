@@ -24,3 +24,9 @@ job per source and external ID in PostgreSQL. Retain the newest observation per
 alias. Importers must resolve conflicts explicitly before changing a mapping.
 This supports replay and multiple source links without fuzzy matching or a
 historical payload archive.
+
+## ADR-008 — Local SIRENE stock import
+Proposed for #3. Use DuckDB to project and filter paired stocks, then stream
+bounded batches into a temporary PostgreSQL table. Commit the upserts,
+department snapshot cursor and successful run together. Do not infer removals
+from a filtered stock. See docs/SIRENE.md for diffusion and retention limits.

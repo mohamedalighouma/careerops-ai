@@ -57,3 +57,6 @@ docker compose run --rm migrate alembic current --check-heads
 See [backend](backend/README.md) for native development and [infrastructure](infrastructure/README.md) for rollback.
 
 See [PostgreSQL schema and rollback](docs/SCHEMA.md) for revision 0002 and its integration suite.
+
+See [SIRENE importer](docs/SIRENE.md) for the local Parquet command and synthetic tests.
+The [merge-triggered development proposal](docs/MERGE_TRIGGER.md) is inactive.
