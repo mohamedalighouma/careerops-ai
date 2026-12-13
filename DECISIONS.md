@@ -17,3 +17,10 @@ Status: proposed. Issues, PRs, CI and PROGRESS.md are the durable agent coordina
 
 ## ADR-006 — Delegated routine PR approval and merge
 Status: accepted by owner on 2026-12-13. Supersedes only the individual routine-merge approval requirement in ADR-004/005. ChatGPT may independently review and merge routine Codex PRs after exact-head CI and independent review, resolution of security and review findings, and compliance with GitHub protection. Codex cannot merge its own work. All other owner gates remain. See AGENTS.md for the authoritative procedure.
+
+## ADR-007 — Job source identity (CO-002)
+Proposed in #2. Keep job UUIDs independent of provider identifiers. Enforce one
+job per source and external ID in PostgreSQL. Retain the newest observation per
+alias. Importers must resolve conflicts explicitly before changing a mapping.
+This supports replay and multiple source links without fuzzy matching or a
+historical payload archive.
