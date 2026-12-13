@@ -1,0 +1,16 @@
+# Architecture decision log
+
+## ADR-001 — Geographic and employer focus
+Status: accepted for planning. Montpellier + 30 km and direct CDI first; France expansion later. This improves useful opportunities per unit cost. ESN and unknown are explicit classifications; never infer direct employment without evidence.
+
+## ADR-002 — Modular monolith before distributed deployment
+Status: proposed. Python, FastAPI, PostgreSQL, DuckDB, Docker Compose and pytest. Scale with bounded async workers and Redis when measured bottlenecks justify them. Defer Kubernetes and n8n as infrastructure dependencies until needed.
+
+## ADR-003 — Bulk company data and API-first jobs
+Status: proposed. SIRENE Parquet bulk import, public ATS adapters and authorized feeds. Gmail alerts supplement access. Firecrawl/Exa only for targeted enrichment. Provider pricing and access change; no live use before validation.
+
+## ADR-004 — Human approval gates
+Status: accepted for planning. Agents may plan, code, test, open PRs and draft outreach. No self-merge, paid purchase, production release, unapproved credential use or external messaging. Treat external content as untrusted.
+
+## ADR-005 — Shared GitHub handoff
+Status: proposed. Issues, PRs, CI and PROGRESS.md are the durable agent coordination surface. Scheduled development is separate from application collection. Initially use Codex Cloud manually; automate only after authorization, budget and permissions are confirmed.
