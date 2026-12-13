@@ -4,10 +4,10 @@ Date: 2026-12-13
 State: CO-001 implemented on a feature branch, CI verified, awaiting human review.
 
 ## Next action
-Verify CI and review CO-001 before starting CO-002 (#2).
+Await maintainer review and merge of #15 before starting CO-002 (#2).
 
 ## Blockers / owner approvals
-- Codex cloud environment / scheduler not connected or verified.
+- Hourly Codex development checks are active on the local device. Cloud scheduling is unverified.
 - GitHub Actions executed successfully on PR #15.
 - Provider credentials, terms and quotas must be verified before enabling adapters.
 - Hosting, paid APIs, live personal data and outbound communication need separate approval.
@@ -30,3 +30,12 @@ Verify CI and review CO-001 before starting CO-002 (#2).
 - Git CLI authentication unavailable. Used the GitHub connector and verified the local snapshot tree against main at db2d93c.
 - No purchases, deployment, provider calls or private data. GitHub Actions usage subject to repository quota.
 - Next step is human review of PR #15 with green CI, then CO-002.
+
+## 2026-12-13 · CO-001 follow-up · PR #15
+
+- Automated code review on 34009a0 found no major issues. No unresolved threads. CI run 2 passed. Human approval and merge remain pending.
+- Docker Desktop is now working. On an isolated Compose project, built and ran checks, started the API with `docker compose up --build --wait api`, verified /health, downgraded to base (zero version rows), upgraded to 0001 and verified head. Removed the test stack and volume.
+- Verified non-root API, no POSTGRES_ variables in the API, loopback-only publishing and no published database ports. Added CI assertions for these properties.
+- Native `python -m pytest -q` passed 2 tests. Ruff lint and formatting passed. `uv pip check` passed for 36 packages.
+- No architecture changes, purchases, deployment or provider data. Local hourly checks and PR CI consume available usage quotas. Skip unchanged blocked cycles.
+- Next step for ChatGPT and owner is review of the CI assertions and maintainer merge if approved. Follow the #2 schema handoff after merge.
