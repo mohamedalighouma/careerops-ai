@@ -1,2 +1,29 @@
-# careerops-ai
-AI-powered career acquisition and recruitment intelligence platform
+# CareerOps AI
+
+A personal, AI-assisted career acquisition and recruitment intelligence platform for the French DevOps market.
+
+## Mission
+Find high-quality direct-employer CDI opportunities in Montpellier and the surrounding 30 km first, then France-wide. Discover jobs and companies, identify hiring signals, support tailored applications, and measure conversion to interviews and offers. Target DevOps, Kubernetes, SRE, Platform Engineering, Cloud, CI/CD and DevSecOps roles. Prefer client final over ESN; distinguish recruiters hiring directly for clients from staffing intermediaries and unknown employers.
+
+## Status
+Planning/bootstrap only. No live collectors, real job counts, production deployment, paid subscriptions or autonomous agent loop are active yet.
+
+## Start here
+- [AGENTS.md](AGENTS.md): mandatory agent operating instructions.
+- [VISION.md](VISION.md): product requirements and success metrics.
+- [ARCHITECTURE.md](ARCHITECTURE.md): proposed technical and data design.
+- [ROADMAP.md](ROADMAP.md): milestones and exit criteria.
+- [BACKLOG.md](BACKLOG.md): ordered implementation tasks.
+- [PROGRESS.md](PROGRESS.md): durable handoff and status.
+- [DECISIONS.md](DECISIONS.md): architecture decisions.
+- [docs/AGENT_OPERATIONS.md](docs/AGENT_OPERATIONS.md): daily Codex / reviewer workflow and setup.
+- [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md): sources and access policies.
+- [docs/SECURITY.md](docs/SECURITY.md): privacy and approval boundaries.
+
+## Initial stack
+Python, FastAPI, PostgreSQL, DuckDB, Docker Compose, pytest, GitHub Actions. Add asynchronous workers, Redis and n8n when justified. Use an API-first collection strategy. Prefer free sources; proposed initial hosting budget EUR 10–20/month, subject to owner approval.
+
+## Development
+Read AGENTS.md, pick one ready issue, branch from main, implement and test, update progress, and open a PR. Do not merge your own PR or deploy without authorization. Use synthetic fixtures; never commit secrets, CVs, mailbox data, private interview recordings or bulk source datasets.
+
+The 500,000+ company registry is a scale target, not a count of DevOps employers or live jobs. Coverage is measured rather than guaranteed.
