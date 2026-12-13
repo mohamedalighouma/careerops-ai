@@ -1,10 +1,10 @@
 # Progress and agent handoff
 
 Date: 2026-12-13
-State: CO-001 implemented on a feature branch, CI verified, awaiting human review.
+State: CO-001 merged into main via PR #15 on 2026-12-13 at 14:14:33 UTC. CO-002 is ready.
 
 ## Next action
-Await maintainer review and merge of #15 before starting CO-002 (#2).
+Start CO-002 (#2) from current main; follow the schema handoff and delegated merge policy.
 
 ## Blockers / owner approvals
 - Hourly Codex development checks are active on the local device. Cloud scheduling is unverified.
@@ -39,3 +39,8 @@ Await maintainer review and merge of #15 before starting CO-002 (#2).
 - Native `python -m pytest -q` passed 2 tests. Ruff lint and formatting passed. `uv pip check` passed for 36 packages.
 - No architecture changes, purchases, deployment or provider data. Local hourly checks and PR CI consume available usage quotas. Skip unchanged blocked cycles.
 - Next step for ChatGPT and owner is review of the CI assertions and maintainer merge if approved. Follow the #2 schema handoff after merge.
+
+## 2026-12-13 · Owner delegation and CO-002 handoff
+- Verified PR #15 already merged by repository owner; merge commit d214c92379f43f473651964756c8b90a6b9a72b5. No second merge necessary.
+- Owner granted ChatGPT standing authorization for routine PR review, approval and merge subject to exact-head passing CI, current independent review and no unresolved security issues. Codex cannot self-merge. All other approval boundaries remain.
+- This owner-directed documentation change does not itself implement CO-002. Next: Codex implements #2 from updated main with fixtures, constraints, provenance, migration and idempotency tests.

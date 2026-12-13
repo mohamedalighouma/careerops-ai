@@ -14,3 +14,6 @@ Status: accepted for planning. Agents may plan, code, test, open PRs and draft o
 
 ## ADR-005 — Shared GitHub handoff
 Status: proposed. Issues, PRs, CI and PROGRESS.md are the durable agent coordination surface. Scheduled development is separate from application collection. Initially use Codex Cloud manually; automate only after authorization, budget and permissions are confirmed.
+
+## ADR-006 — Delegated routine PR approval and merge
+Status: accepted by owner on 2026-12-13. Supersedes only the individual routine-merge approval requirement in ADR-004/005. ChatGPT may independently review and merge routine Codex PRs after exact-head CI and independent review, resolution of security and review findings, and compliance with GitHub protection. Codex cannot merge its own work. All other owner gates remain. See AGENTS.md for the authoritative procedure.

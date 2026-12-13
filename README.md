@@ -6,7 +6,7 @@ A personal, AI-assisted career acquisition and recruitment intelligence platform
 Find high-quality direct-employer CDI opportunities in Montpellier and the surrounding 30 km first, then France-wide. Discover jobs and companies, identify hiring signals, support tailored applications, and measure conversion to interviews and offers. Target DevOps, Kubernetes, SRE, Platform Engineering, Cloud, CI/CD and DevSecOps roles. Prefer client final over ESN; distinguish recruiters hiring directly for clients from staffing intermediaries and unknown employers.
 
 ## Status
-Local foundation only. No live collectors, real job counts, production deployment, paid subscriptions or autonomous agent loop are active yet.
+Local foundation only. No live collectors, real job counts, production deployment or paid subscriptions are active yet. Hourly ChatGPT coordination is active; Codex local scheduling is reported active, cloud scheduling unverified.
 
 ## Start here
 - [AGENTS.md](AGENTS.md): mandatory agent operating instructions.
@@ -24,7 +24,7 @@ Local foundation only. No live collectors, real job counts, production deploymen
 Python, FastAPI, PostgreSQL, DuckDB, Docker Compose, pytest, GitHub Actions. Add asynchronous workers, Redis and n8n when justified. Use an API-first collection strategy. Prefer free sources; proposed initial hosting budget EUR 10–20/month, subject to owner approval.
 
 ## Development
-Read AGENTS.md, pick one ready issue, branch from main, implement and test, update progress, and open a PR. Do not merge your own PR or deploy without authorization. Use synthetic fixtures; never commit secrets, CVs, mailbox data, private interview recordings or bulk source datasets.
+Read AGENTS.md, pick one ready issue, branch from main, implement and test, update progress, and open a PR. Do not merge your own PR. ChatGPT has delegated authority to merge routine PRs only under the gates in AGENTS.md; deployment still requires owner approval. Use synthetic fixtures; never commit secrets, CVs, mailbox data, private interview recordings or bulk source datasets.
 
 The 500,000+ company registry is a scale target, not a count of DevOps employers or live jobs. Coverage is measured rather than guaranteed.
 
