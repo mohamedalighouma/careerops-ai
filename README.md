@@ -55,3 +55,5 @@ docker compose run --rm migrate alembic current --check-heads
 ```
 
 See [backend](backend/README.md) for native development and [infrastructure](infrastructure/README.md) for rollback.
+
+See [PostgreSQL schema and rollback](docs/SCHEMA.md) for revision 0002 and its integration suite.

@@ -1,10 +1,10 @@
 # Progress and agent handoff
 
 Date: 2026-12-13
-State: CO-001 merged into main via PR #15 on 2026-12-13 at 14:14:33 UTC. CO-002 is ready.
+State: CO-001 merged. CO-002 implemented on feat/co-002-normalized-schema for review.
 
 ## Next action
-Start CO-002 (#2) from current main; follow the schema handoff and delegated merge policy.
+Review CO-002 and verify CI on the latest PR commit. After merge, start CO-003 (#3).
 
 ## Blockers / owner approvals
 - Hourly Codex development checks are active on the local device. Cloud scheduling is unverified.
@@ -44,3 +44,11 @@ Start CO-002 (#2) from current main; follow the schema handoff and delegated mer
 - Verified PR #15 already merged by repository owner; merge commit d214c92379f43f473651964756c8b90a6b9a72b5. No second merge necessary.
 - Owner granted ChatGPT standing authorization for routine PR review, approval and merge subject to exact-head passing CI, current independent review and no unresolved security issues. Codex cannot self-merge. All other approval boundaries remain.
 - This owner-directed documentation change does not itself implement CO-002. Next: Codex implements #2 from updated main with fixtures, constraints, provenance, migration and idempotency tests.
+
+## 2026-12-13 · CO-002 (#2) · feat/co-002-normalized-schema
+
+- Started from main 9808ca4 via the GitHub connector. Verified the local tree against GitHub. Added six SQLAlchemy Core tables, migration 0002, replay-safe source observations and synthetic PostgreSQL tests. See ADR-007 and docs/SCHEMA.md.
+- Local `python -m pytest -q` and Compose unit run each passed 2 tests. Compose `python -m pytest -q -p no:cacheprovider tests/schema_integration.py` passed 5 tests. Ruff lint and formatting passed.
+- Compose startup, API isolation and /health passed. Alembic 0002 → 0001 (zero domain tables) → base (empty version table) → 0002 passed. `alembic check` detected no changes before or after rollback.
+- Downgrade drops domain data. Tests used a disposable PostgreSQL volume which was removed. No live integrations, personal data, purchases or deployment. CI uses repository quota.
+- Review the linked PR for #2 at its current commit. ChatGPT must verify independent review and CI before merge. Next is CO-003 after merge.

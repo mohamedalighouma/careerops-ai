@@ -1,7 +1,8 @@
-import os
-
 from alembic import context
-from sqlalchemy import URL, create_engine
+from sqlalchemy import create_engine
+
+from backend.database import database_url
+from backend.schema import metadata
 
 
 def run_migrations() -> None:
@@ -11,17 +12,9 @@ def run_migrations() -> None:
             context.run_migrations()
         return
 
-    url = URL.create(
-        "postgresql+psycopg",
-        username=os.environ["POSTGRES_USER"],
-        password=os.environ["POSTGRES_PASSWORD"],
-        host=os.environ["POSTGRES_HOST"],
-        port=int(os.getenv("POSTGRES_PORT", "5432")),
-        database=os.environ["POSTGRES_DB"],
-    )
-    engine = create_engine(url, connect_args={"connect_timeout": 5})
+    engine = create_engine(database_url(), connect_args={"connect_timeout": 5})
     with engine.connect() as connection:
-        context.configure(connection=connection)
+        context.configure(connection=connection, target_metadata=metadata)
         with context.begin_transaction():
             context.run_migrations()
 

@@ -1,0 +1,111 @@
+"""PostgreSQL tables shared by persistence and Alembic autogeneration."""
+
+import sqlalchemy as sa
+
+metadata = sa.MetaData()
+
+
+def identifier() -> sa.Column:
+    return sa.Column(
+        "id", sa.UUID, primary_key=True, server_default=sa.text("gen_random_uuid()")
+    )
+
+
+def timestamp(name: str, *, optional: bool = False) -> sa.Column:
+    return sa.Column(name, sa.DateTime(timezone=True), nullable=optional)
+
+
+sources = sa.Table(
+    "sources",
+    metadata,
+    identifier(),
+    sa.Column("kind", sa.Text, nullable=False),
+    sa.Column("url", sa.Text, nullable=False, unique=True),
+    sa.Column("policy", sa.Text),
+    timestamp("last_success_at", optional=True),
+    sa.Column("cursor", sa.Text),
+    sa.Column("priority", sa.Integer),
+)
+
+companies = sa.Table(
+    "companies",
+    metadata,
+    identifier(),
+    sa.Column("siren", sa.String(9), unique=True),
+    sa.Column("legal_name", sa.Text, nullable=False),
+    sa.Column("normalized_name", sa.Text),
+    sa.Column("naf_code", sa.Text),
+    sa.Column("active", sa.Boolean),
+    sa.Column("domain", sa.Text),
+    sa.Column("employer_type", sa.Text),
+    sa.Column("evidence", sa.Text),
+    timestamp("last_seen_at"),
+    sa.CheckConstraint("siren ~ '^[0-9]{9}$'", name="ck_company_siren"),
+)
+
+establishments = sa.Table(
+    "establishments",
+    metadata,
+    identifier(),
+    sa.Column("siret", sa.String(14), nullable=False, unique=True),
+    sa.Column("company_id", sa.ForeignKey("companies.id"), nullable=False, index=True),
+    sa.Column("city", sa.Text),
+    sa.Column("postal_code", sa.Text),
+    sa.Column("latitude", sa.Float),
+    sa.Column("longitude", sa.Float),
+    sa.CheckConstraint("siret ~ '^[0-9]{14}$'", name="ck_establishment_siret"),
+    sa.CheckConstraint("latitude BETWEEN -90 AND 90", name="ck_latitude"),
+    sa.CheckConstraint("longitude BETWEEN -180 AND 180", name="ck_longitude"),
+)
+
+jobs = sa.Table(
+    "jobs",
+    metadata,
+    identifier(),
+    sa.Column("company_id", sa.ForeignKey("companies.id"), index=True),
+    sa.Column("title", sa.Text, nullable=False),
+    sa.Column("description", sa.Text),
+    sa.Column("contract", sa.Text),
+    sa.Column("location", sa.Text),
+    sa.Column("remote_type", sa.Text),
+    sa.Column("salary_min", sa.Numeric(14, 2)),
+    sa.Column("salary_max", sa.Numeric(14, 2)),
+    sa.Column("currency", sa.String(3)),
+    timestamp("posted_at", optional=True),
+    timestamp("first_seen_at"),
+    timestamp("last_seen_at"),
+    sa.Column("status", sa.Text),
+    sa.Column("match_score", sa.Numeric(5, 2)),
+    sa.CheckConstraint("last_seen_at >= first_seen_at", name="ck_job_seen_order"),
+    sa.CheckConstraint(
+        "salary_min <= salary_max AND salary_min >= 0 AND salary_max >= 0",
+        name="ck_salary",
+    ),
+    sa.CheckConstraint("match_score BETWEEN 0 AND 100", name="ck_match_score"),
+)
+
+job_sources = sa.Table(
+    "job_sources",
+    metadata,
+    sa.Column("source_id", sa.ForeignKey("sources.id"), primary_key=True),
+    sa.Column("external_id", sa.Text, primary_key=True),
+    sa.Column("job_id", sa.ForeignKey("jobs.id"), nullable=False, index=True),
+    sa.Column("url", sa.Text, nullable=False),
+    sa.Column("content_hash", sa.Text, nullable=False),
+    timestamp("observed_at"),
+    sa.CheckConstraint("btrim(external_id) <> ''", name="ck_external_id"),
+)
+
+ingestion_runs = sa.Table(
+    "ingestion_runs",
+    metadata,
+    identifier(),
+    sa.Column("source_id", sa.ForeignKey("sources.id"), nullable=False, index=True),
+    timestamp("started_at"),
+    timestamp("finished_at", optional=True),
+    sa.Column("status", sa.Text, nullable=False),
+    sa.Column("records_seen", sa.Integer, nullable=False, server_default="0"),
+    sa.Column("error_code", sa.Text),
+    sa.CheckConstraint("records_seen >= 0", name="ck_records_seen"),
+    sa.CheckConstraint("finished_at >= started_at", name="ck_run_order"),
+)
