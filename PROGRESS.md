@@ -1,10 +1,10 @@
 # Progress and agent handoff
 
 Date: 2026-12-13
-State: CO-003 prepared against the CO-002 schema. Verify both PRs before merge.
+State: CO-002 merged in #16. CO-003 is in review on #17 against main.
 
 ## Next action
-Verify CO-002 merged into main, then review CO-003 against current main with fresh CI.
+Verify fresh CI and independent review of the latest #17 commit before delegated approval.
 
 ## Blockers / owner approvals
 - Hourly Codex development checks are active on the local device. Cloud scheduling is unverified.
@@ -60,3 +60,9 @@ Verify CO-002 merged into main, then review CO-003 against current main with fre
 - Native and Compose `python -m pytest -q` passed 8 tests each. Compose pytest on tests/schema_integration.py and tests/sirene_integration.py passed 6. Ruff lint and format passed on 16 files. `uv pip check` passed. Compose startup, API isolation, health, Alembic rollback and re-upgrade and drift checks passed. Removed the test volume.
 - No live data, paid activation, deployment or permissions changes. CI uses repository quota. docs/MERGE_TRIGGER.md is research only. Current diffusion reconciliation and NAF 2025 support remain outside the tested contract.
 - ChatGPT should verify the main base and current independent review and CI before merge. CO-004 is next in backlog order.
+
+## 2026-12-13 · CO-003 review refresh · PR #17
+
+- Verified #16 merged at 7b21127 and #17 now targets main. The main tree matches the CO-002 schema used for development. Incorporated main into the existing CO-003 branch without changing application code or workflow permissions.
+- Local `python -m pytest -q` passed 8 tests. Ruff lint and formatting passed on 16 files and `uv pip check` passed. See #17 for fresh PostgreSQL integration and CI evidence. Run 7 covered the previous base only.
+- No new architecture decision, deployment or provider use. CI consumes repository quota. Next step is independent review and delegated verification of #17. CO-004 remains unstarted.
