@@ -1,10 +1,10 @@
 # Progress and agent handoff
 
 Date: 2026-12-13
-State: CO-001 merged. CO-002 implemented on feat/co-002-normalized-schema for review.
+State: CO-002 merged in #16. CO-003 is in review on #17 against main.
 
 ## Next action
-Review CO-002 and verify CI on the latest PR commit. After merge, start CO-003 (#3).
+Verify fresh CI and independent review of the latest #17 commit before delegated approval.
 
 ## Blockers / owner approvals
 - Hourly Codex development checks are active on the local device. Cloud scheduling is unverified.
@@ -52,3 +52,24 @@ Review CO-002 and verify CI on the latest PR commit. After merge, start CO-003 (
 - Compose startup, API isolation and /health passed. Alembic 0002 → 0001 (zero domain tables) → base (empty version table) → 0002 passed. `alembic check` detected no changes before or after rollback.
 - Downgrade drops domain data. Tests used a disposable PostgreSQL volume which was removed. No live integrations, personal data, purchases or deployment. CI uses repository quota.
 - Review the linked PR for #2 at its current commit. ChatGPT must verify independent review and CI before merge. Next is CO-003 after merge.
+
+## 2026-12-13 · CO-003 (#3) · feat/co-003-sirene-import
+
+- Main 9808ca4 did not contain #16 during development. Used its reviewed c0bb8b8 schema locally, without duplicating migrations. Check GitHub for current dependency and review status.
+- Added DuckDB stock filtering and PostgreSQL COPY, transactional upserts, source cursor, audit runs and CLI. Synthetic department 34 reconciliation selected 1 of 6 companies and 2 of 11 sites. See ADR-008 and docs/SIRENE.md.
+- Native and Compose `python -m pytest -q` passed 8 tests each. Compose pytest on tests/schema_integration.py and tests/sirene_integration.py passed 6. Ruff lint and format passed on 16 files. `uv pip check` passed. Compose startup, API isolation, health, Alembic rollback and re-upgrade and drift checks passed. Removed the test volume.
+- No live data, paid activation, deployment or permissions changes. CI uses repository quota. docs/MERGE_TRIGGER.md is research only. Current diffusion reconciliation and NAF 2025 support remain outside the tested contract.
+- ChatGPT should verify the main base and current independent review and CI before merge. CO-004 is next in backlog order.
+
+## 2026-12-13 · CO-003 review refresh · PR #17
+
+- Verified #16 merged at 7b21127 and #17 now targets main. The main tree matches the CO-002 schema used for development. Incorporated main into the existing CO-003 branch without changing application code or workflow permissions.
+- Local `python -m pytest -q` passed 8 tests. Ruff lint and formatting passed on 16 files and `uv pip check` passed. See #17 for fresh PostgreSQL integration and CI evidence. Run 7 covered the previous base only.
+- No new architecture decision, deployment or provider use. CI consumes repository quota. Next step is independent review and delegated verification of #17. CO-004 remains unstarted.
+
+## 2026-12-13 · CO-003 review correction · PR #17
+
+- Reproduced the stale Paris address on f651155. Revision 0003 adds a nullable stock date per SIRET. The PostgreSQL regression checks February (34), January (75), then March (75), including stable identity. See docs/SCHEMA.md for rollback and loss of freshness dates.
+- Ruff check and format --check passed on backend, migrations and tests (17 files). uv pip check passed. python -m pytest -q passed 8 locally and in Docker. Explicit pytest on tests/schema_integration.py and tests/sirene_integration.py passed 6 on disposable PostgreSQL 17.
+- Alembic current --check-heads and check passed at 0003 before and after rollback. Tested 0003 → 0002 → head → 0001 (zero domain tables) → base (empty version table) → head.
+- Compose build hit a package TLS trust error. Used the cached checks image with current source and pinned DuckDB from uv. ChatGPT should verify fresh PR CI including clean Compose startup and request independent review. Synthetic data only, no paid activation or access changes. CI uses repository quota.
