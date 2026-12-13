@@ -6,7 +6,7 @@ A personal, AI-assisted career acquisition and recruitment intelligence platform
 Find high-quality direct-employer CDI opportunities in Montpellier and the surrounding 30 km first, then France-wide. Discover jobs and companies, identify hiring signals, support tailored applications, and measure conversion to interviews and offers. Target DevOps, Kubernetes, SRE, Platform Engineering, Cloud, CI/CD and DevSecOps roles. Prefer client final over ESN; distinguish recruiters hiring directly for clients from staffing intermediaries and unknown employers.
 
 ## Status
-Planning/bootstrap only. No live collectors, real job counts, production deployment, paid subscriptions or autonomous agent loop are active yet.
+Local foundation only. No live collectors, real job counts, production deployment, paid subscriptions or autonomous agent loop are active yet.
 
 ## Start here
 - [AGENTS.md](AGENTS.md): mandatory agent operating instructions.
@@ -27,3 +27,31 @@ Python, FastAPI, PostgreSQL, DuckDB, Docker Compose, pytest, GitHub Actions. Add
 Read AGENTS.md, pick one ready issue, branch from main, implement and test, update progress, and open a PR. Do not merge your own PR or deploy without authorization. Use synthetic fixtures; never commit secrets, CVs, mailbox data, private interview recordings or bulk source datasets.
 
 The 500,000+ company registry is a scale target, not a count of DevOps employers or live jobs. Coverage is measured rather than guaranteed.
+
+
+## Local startup
+
+Use Docker Compose v2 with Linux containers. Copy `.env.example` to `.env` and set
+`POSTGRES_PASSWORD` to a new random local value (for example 32 random hex bytes).
+Keep the same credentials when reusing the database volume. Shell variables override .env.
+
+```sh
+docker compose up --build --wait api
+curl -fsS http://127.0.0.1:8000/health
+```
+
+Expect HTTP 200 and `{"status":"ok"}`. PostgreSQL stays on the Compose network.
+The migration container exits successfully before the API starts. Health reports
+process liveness only. Stop with `docker compose down` to retain local data.
+
+## Verification
+
+```sh
+docker compose build checks
+docker compose run --rm checks ruff check backend migrations tests
+docker compose run --rm checks ruff format --check backend migrations tests
+docker compose run --rm checks
+docker compose run --rm migrate alembic current --check-heads
+```
+
+See [backend](backend/README.md) for native development and [infrastructure](infrastructure/README.md) for rollback.

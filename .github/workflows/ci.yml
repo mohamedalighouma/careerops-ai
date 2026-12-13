@@ -1,0 +1,45 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  foundation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Generate disposable database password
+        run: echo "POSTGRES_PASSWORD=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+      - name: Lint and test
+        run: |
+          docker compose build checks
+          docker compose run --rm checks ruff check backend migrations tests
+          docker compose run --rm checks ruff format --check backend migrations tests
+          docker compose run --rm checks
+      - name: Check startup and PostgreSQL migration round trip
+        run: |
+          docker compose up --build --wait --wait-timeout 90 api
+          curl -fsS http://127.0.0.1:8000/health | jq -e '. == {"status":"ok"}'
+          docker inspect "$(docker compose ps -q api)" | jq -e '
+            .[0] |
+            (.Config.User == "10001:10001") and
+            (all(.Config.Env[]; startswith("POSTGRES_") | not)) and
+            ([.NetworkSettings.Ports[][]? | .HostIp] == ["127.0.0.1"])
+          '
+          docker inspect "$(docker compose ps -q postgres)" | jq -e '
+            [.[0].NetworkSettings.Ports[][]?] | length == 0
+          '
+          docker compose run --rm --no-deps migrate alembic current --check-heads
+          docker compose run --rm --no-deps migrate alembic downgrade base
+          docker compose exec -T postgres psql -U careerops -d careerops -Atc 'SELECT count(*) FROM alembic_version' | grep -qx 0
+          docker compose run --rm --no-deps migrate alembic upgrade head
+          docker compose run --rm --no-deps migrate alembic current --check-heads
+      - if: always()
+        run: docker compose down --volumes
