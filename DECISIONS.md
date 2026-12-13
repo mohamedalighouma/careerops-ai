@@ -30,3 +30,7 @@ Proposed for #3. Use DuckDB to project and filter paired stocks, then stream
 bounded batches into a temporary PostgreSQL table. Commit the upserts,
 department snapshot cursor and successful run together. Do not infer removals
 from a filtered stock. See docs/SIRENE.md for diffusion and retention limits.
+
+Department cursors order imports within one source. Since a SIRET can occur
+in multiple departments, compare its own stock date atomically on conflict.
+A company observation may cover a different site and cannot date every address.

@@ -66,3 +66,10 @@ Verify fresh CI and independent review of the latest #17 commit before delegated
 - Verified #16 merged at 7b21127 and #17 now targets main. The main tree matches the CO-002 schema used for development. Incorporated main into the existing CO-003 branch without changing application code or workflow permissions.
 - Local `python -m pytest -q` passed 8 tests. Ruff lint and formatting passed on 16 files and `uv pip check` passed. See #17 for fresh PostgreSQL integration and CI evidence. Run 7 covered the previous base only.
 - No new architecture decision, deployment or provider use. CI consumes repository quota. Next step is independent review and delegated verification of #17. CO-004 remains unstarted.
+
+## 2026-12-13 · CO-003 review correction · PR #17
+
+- Reproduced the stale Paris address on f651155. Revision 0003 adds a nullable stock date per SIRET. The PostgreSQL regression checks February (34), January (75), then March (75), including stable identity. See docs/SCHEMA.md for rollback and loss of freshness dates.
+- Ruff check and format --check passed on backend, migrations and tests (17 files). uv pip check passed. python -m pytest -q passed 8 locally and in Docker. Explicit pytest on tests/schema_integration.py and tests/sirene_integration.py passed 6 on disposable PostgreSQL 17.
+- Alembic current --check-heads and check passed at 0003 before and after rollback. Tested 0003 → 0002 → head → 0001 (zero domain tables) → base (empty version table) → head.
+- Compose build hit a package TLS trust error. Used the cached checks image with current source and pinned DuckDB from uv. ChatGPT should verify fresh PR CI including clean Compose startup and request independent review. Synthetic data only, no paid activation or access changes. CI uses repository quota.

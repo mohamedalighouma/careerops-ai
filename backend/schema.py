@@ -51,6 +51,7 @@ establishments = sa.Table(
     sa.Column("company_id", sa.ForeignKey("companies.id"), nullable=False, index=True),
     sa.Column("city", sa.Text),
     sa.Column("postal_code", sa.Text),
+    sa.Column("sirene_snapshot", sa.Date),
     sa.Column("latitude", sa.Float),
     sa.Column("longitude", sa.Float),
     sa.CheckConstraint("siret ~ '^[0-9]{14}$'", name="ck_establishment_siret"),

@@ -1,4 +1,4 @@
-# PostgreSQL schema · revision 0002
+# PostgreSQL schema · revision 0003
 
 Use `backend/schema.py` for SQLAlchemy Core queries. Alembic revisions contain
 their own DDL so future metadata edits cannot change an older migration.
@@ -36,6 +36,10 @@ docker compose run --rm migrate alembic upgrade head
 docker compose run --rm migrate alembic check
 docker compose run --rm -e POSTGRES_PASSWORD -e POSTGRES_HOST=postgres -e POSTGRES_DB=careerops -e POSTGRES_USER=careerops checks python -m pytest -q -p no:cacheprovider tests/schema_integration.py
 ```
+
+Revision 0003 adds the nullable DATE `establishments.sirene_snapshot`. Downgrading
+to 0002 preserves addresses but drops their freshness dates. Replaying the latest
+trusted stocks is necessary to restore those dates after re-upgrade.
 
 **Downgrade to 0001 drops all six tables and their data.** Stop writers first.
 Only use the following on a disposable database. A populated environment would

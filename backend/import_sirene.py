@@ -87,13 +87,19 @@ def import_snapshot(
         """),
             {"observed": datetime.combine(snapshot, datetime.min.time(), tzinfo=UTC)},
         )
-        conn.exec_driver_sql("""
-            INSERT INTO establishments (siret, company_id, city, postal_code)
-            SELECT s.siret, c.id, s.city, s.postal_code
+        conn.execute(
+            sa.text("""
+            INSERT INTO establishments (siret, company_id, city, postal_code, sirene_snapshot)
+            SELECT s.siret, c.id, s.city, s.postal_code, :snapshot
             FROM sirene_stage s JOIN companies c USING (siren) ORDER BY s.siret
             ON CONFLICT (siret) DO UPDATE SET
-                city = excluded.city, postal_code = excluded.postal_code
-        """)
+                city = excluded.city, postal_code = excluded.postal_code,
+                sirene_snapshot = excluded.sirene_snapshot
+            WHERE establishments.sirene_snapshot IS NULL
+               OR establishments.sirene_snapshot <= excluded.sirene_snapshot
+        """),
+            {"snapshot": snapshot},
+        )
         finished = datetime.now(UTC)
         conn.execute(
             ingestion_runs.insert().values(

@@ -52,6 +52,10 @@ failure. No raw records are printed.
   source row serializes imports. Its URL identifies the dataset and department,
   its cursor the last successful stock date. The run count measures accepted
   sites. Replaying a snapshot adds a run without duplicating companies or sites.
+  Revision 0003 tracks the latest stock date per SIRET. An older stock from
+  another department still counts as seen but cannot replace the address.
+  Existing rows start with an unknown date. Replay the latest trusted stocks
+  first when upgrading a database used with the pre-release importer.
   Failed transactions leave no run or cursor change. The importer does not
   store original files, per-row history or source file hashes.
 - This is an upsert, not a deletion or suppression feed. Existing records that
@@ -59,4 +63,4 @@ failure. No raw records are printed.
   publish or reuse an earlier snapshot without a current diffusion check.
   Use an empty disposable database for evaluation. Back up before any approved
   persistent import. Roll back a committed import by restoring that backup,
-  never by downgrading the schema. No schema migration is added here.
+  never by downgrading the schema.

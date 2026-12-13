@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
-from test_sirene import SIREN, UNIT, UNITS, sample, stock
+from test_sirene import SIREN, SITE, SITES, UNIT, UNITS, sample, stock
 
 from backend.database import database_url
 from backend.import_sirene import Counts, import_snapshot
@@ -51,4 +51,29 @@ def test_import_and_rollback(tmp_path: Path) -> None:
         updated = conn.execute(sa.select(companies)).one()
         assert updated.id == company.id and updated.legal_name == "Updated"
         assert conn.scalar(sa.select(sources.c.cursor)) == "2026-02-01"
+
+    # Department 75 has no cursor, but this SIRET was seen in 34 in February.
+    paris = stock(
+        tmp_path / "paris.parquet", SITES, [(*SITE[:4], "75056", "Paris", "75001")]
+    )
+    site = sa.select(establishments).where(establishments.c.siret == SITE[1])
+    assert import_snapshot(engine, units, paris, snapshot, "75") == Counts(1, 1)
+    with engine.connect() as conn:
+        current = conn.execute(site).one()
+        assert current.sirene_snapshot == date(2026, 2, 1)
+        assert (current.id, current.city, current.postal_code) == (
+            rows[0].id,
+            "Sample",
+            "34000",
+        )
+
+    assert import_snapshot(engine, units, paris, date(2026, 3, 1), "75") == Counts(1, 1)
+    with engine.connect() as conn:
+        moved = conn.execute(site).one()
+        assert moved.sirene_snapshot == date(2026, 3, 1)
+        assert (moved.id, moved.city, moved.postal_code) == (
+            rows[0].id,
+            "Paris",
+            "75001",
+        )
     engine.dispose()
