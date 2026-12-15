@@ -222,3 +222,14 @@ feed_windows = sa.Table(
         "pages BETWEEN 1 AND 100 AND records BETWEEN 0 AND 10000", name="ck_feed_usage"
     ),
 )
+
+fixture_observations = sa.Table(
+    "fixture_observations",
+    metadata,
+    sa.Column(
+        "run_id", sa.UUID(), sa.ForeignKey("ingestion_runs.id"), primary_key=True
+    ),
+    sa.Column("external_id", sa.Text, primary_key=True),
+    sa.Column("job_id", sa.UUID(), sa.ForeignKey("jobs.id"), nullable=False),
+    sa.Column("committed_at", sa.DateTime(timezone=True), index=True),
+)

@@ -87,7 +87,13 @@ def registered_sources(source_id: UUID | sa.Select | None = None) -> sa.Select:
     )
 
 
-def reserve(conn: sa.Connection, provider: str, *, slots: int) -> list[Lease]:
+def reserve(
+    conn: sa.Connection,
+    provider: str,
+    *,
+    slots: int,
+    source_ids: frozenset[UUID] | None = None,
+) -> list[Lease]:
     """Run inside a transaction. Reserve three pages with one retry each."""
     q = scan_queue.c
     state = conn.execute(
@@ -105,6 +111,8 @@ def reserve(conn: sa.Connection, provider: str, *, slots: int) -> list[Lease]:
         q.due_at <= now,
         sa.or_(q.expires_at.is_(None), q.expires_at <= now),
     )
+    if source_ids is not None:
+        due = sa.and_(due, q.source_id.in_(source_ids))
     eligible = sa.true()
     if provider == "lever":
         pending = sa.select(q.source_id).where(due).correlate(None).cte()
