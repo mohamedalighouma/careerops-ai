@@ -1,10 +1,14 @@
-# Resume checkpoint · 2026-12-15 18:45 UTC
+# Resume checkpoint · 2026-12-15 18:50 UTC
 
 M2 acquisition. Native Goal active on feat/CO-011-career-links for
 [#11](https://github.com/mohamedalighouma/careerops-ai/issues/11). Check PR
 state and worker ownership before restarting. Local scheduler remains paused.
 No verified Bridge dispatch or automatic quota-reset continuation.
 
+- Current base 61ae5e8b873fcd99ce6e27099c4696fdc515826f includes #23.
+  [Push run 24](https://github.com/mohamedalighouma/careerops-ai/actions/runs/49619340851)
+  passed. The previous #24 head fbdabdda0ea9fac7e17a9f6b43d7a82a43122ee2
+  passed CI and independent review. Recheck both after the Markdown sync.
 - Domain evidence #21 merged at 4947b41396fe871bcaa5d79460455a44fbeb3aeb.
   [Push run 20](https://github.com/mohamedalighouma/careerops-ai/actions/runs/49616728582)
   passed. Its tree aca0e8380ba4fcfa1ce1ca26db6eaa0a4498660a matches local snapshot

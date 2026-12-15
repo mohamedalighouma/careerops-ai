@@ -9,6 +9,7 @@ Find high-quality direct-employer CDI opportunities in Montpellier and the surro
 Verified baseline (2026-12-15): CO-001–004 merged. The Lever adapter and [domain evidence workflow](docs/DISCOVERY.md) use synthetic fixtures. No authorized live collector or production deployment is evidenced. Automation status is dynamic; native Goal and dispatch/resume must be verified before relying on them.
 
 ## Start here
+- [Project presentation](docs/presentations/README.md): English 28-slide overview, technical architecture and dated delivery snapshot.
 - [Engineering handbook](docs/engineering/README.md): persistent Codex goal, V1 architecture, ATS design, Git/PR workflow, bug fixing, CI, V2 migration and recovery.
 - [AGENTS.md](AGENTS.md): mandatory agent operating instructions.
 - [VISION.md](VISION.md): product requirements and success metrics.

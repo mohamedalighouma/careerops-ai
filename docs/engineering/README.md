@@ -4,6 +4,8 @@ Status: proposed in CO-015 (#18), 2026-12-15. The owner selected V1 first, progr
 
 ## Start here
 
+[Project presentation](../presentations/README.md): dated English presentation and reference material; not a live implementation status report.
+
 | Document | Purpose |
 | --- | --- |
 | [Master goal](MASTER_GOAL.md) | Durable Codex mission, authority, acceptance and continuation rules |

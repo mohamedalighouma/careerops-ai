@@ -139,6 +139,12 @@ Claimed #11 on feat/CO-011-domain-evidence. No competing PR or discovery branch.
 - No spend or network provider. Await independent review and CI. Keep #11 open
   for career pages, ATS verification, source policies and revalidation.
 
+## 2026-12-15 · CO-016 presentation publication (#22)
+
+- Added a GitHub-readable adaptation of the existing English 28-slide PowerPoint, preserving the original snapshot date and conditional estimates. Linked the presentation from the root README and engineering handbook.
+- Original PPTX and PDF are not included yet: connector cannot transfer the local binary attachment directly. Recorded filenames, sizes and SHA-256 digests in docs/presentations/README.md for exact upload verification. Keep #22 open until original file upload is verified.
+- Documentation only; no application, workflow, permissions, credential or spending changes. Application tests not run for this documentation change. Independent review and existing CI gates remain required; no self-merge.
+
 ## 2026-12-15 · CO-011 career pages and Lever boards
 
 #21 merged at 4947b41396fe871bcaa5d79460455a44fbeb3aeb. Main push run 20
@@ -169,3 +175,10 @@ Local and Compose python -m pytest -q passed 62. Ruff lint and format passed
 on 31 files. Repeated the disposable Compose checks above with 11 PostgreSQL
 tests, health, downgrade, retention, re-upgrade and drift checks passing.
 No migration change or spend. Request fresh CI and independent review.
+
+### #24 synchronization with #23
+
+Merged main 61ae5e8b873fcd99ce6e27099c4696fdc515826f into the feature branch
+after push CI 24 passed. Preserved both progress entries and the presentation
+files. Markdown-only reconciliation. Recheck CI and independent review before
+integration. No new runtime changes, migration or spending.
