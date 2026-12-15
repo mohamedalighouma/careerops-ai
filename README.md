@@ -6,7 +6,7 @@ A personal, AI-assisted career acquisition and recruitment intelligence platform
 Find high-quality direct-employer CDI opportunities in Montpellier and the surrounding 30 km first, then France-wide. Discover jobs and companies, identify hiring signals, support tailored applications, and measure conversion to interviews and offers. Target DevOps, Kubernetes, SRE, Platform Engineering, Cloud, CI/CD and DevSecOps roles. Prefer client final over ESN; distinguish recruiters hiring directly for clients from staffing intermediaries and unknown employers.
 
 ## Status
-Verified baseline (2026-12-15): CO-001–003 merged; local foundation, schema and SIRENE importer tested with synthetic data. CO-004 (first ATS adapter) is next. No authorized live collector or production deployment is evidenced. Automation status is dynamic; native Goal and dispatch/resume must be verified before relying on them.
+Verified baseline (2026-12-15): CO-001–004 merged. The Lever adapter and [domain evidence workflow](docs/DISCOVERY.md) use synthetic fixtures. No authorized live collector or production deployment is evidenced. Automation status is dynamic; native Goal and dispatch/resume must be verified before relying on them.
 
 ## Start here
 - [Engineering handbook](docs/engineering/README.md): persistent Codex goal, V1 architecture, ATS design, Git/PR workflow, bug fixing, CI, V2 migration and recovery.

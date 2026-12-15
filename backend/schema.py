@@ -115,3 +115,23 @@ ingestion_runs = sa.Table(
     sa.CheckConstraint("records_seen >= 0", name="ck_records_seen"),
     sa.CheckConstraint("finished_at >= started_at", name="ck_run_order"),
 )
+
+domain_checks = sa.Table(
+    "domain_checks",
+    metadata,
+    sa.Column("company_id", sa.ForeignKey("companies.id"), primary_key=True),
+    sa.Column("observed_at", sa.DateTime(timezone=True), primary_key=True),
+    sa.Column("registry_at", sa.DateTime(timezone=True), nullable=False),
+    sa.Column("siren", sa.String(9), nullable=False),
+    sa.Column("legal_name", sa.Text, nullable=False),
+    sa.Column("provider", sa.Text, nullable=False),
+    sa.Column("evidence", sa.JSON, nullable=False),
+    sa.Column("status", sa.Text, nullable=False),
+    sa.Column("reason", sa.Text, nullable=False),
+    sa.Column("domain", sa.Text),
+    sa.CheckConstraint(
+        "status IN ('verified', 'uncertain', 'conflict') AND "
+        "((status = 'verified') = (domain IS NOT NULL))",
+        name="ck_domain_decision",
+    ),
+)

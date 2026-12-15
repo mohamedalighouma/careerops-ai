@@ -1,22 +1,21 @@
-# Resume checkpoint · 2026-12-15 16:50 UTC
+# Resume checkpoint · 2026-12-15 18:02 UTC
 
-M2 acquisition. Native Goal active in the Codex implementation thread for #4,
-branch feat/CO-004-lever-fixtures, [PR #20](https://github.com/mohamedalighouma/careerops-ai/pull/20).
-No independent worker claim visible on GitHub. Local hourly scheduler paused.
-No Bridge dispatch or automatic quota-reset continuation verified.
+M2 acquisition. Native Codex Goal active. One implementation on
+feat/CO-011-domain-evidence for [#11](https://github.com/mohamedalighouma/careerops-ai/issues/11).
+Check current GitHub ownership and PR state on resume. Local scheduler remains
+paused. No verified Bridge dispatch or automatic quota-reset continuation.
 
-- Current base 72a16e12fda4308ba9cfe79f0603aab80926cdc9 includes handbook #19.
-  [Main push CI](https://github.com/mohamedalighouma/careerops-ai/actions/runs/49592651904) passed.
-- Starting head febf67f0fb592c62795c6e529ce0afa5a6f80b38 passed run 16.
-  Local snapshot de450522ad8e02dbe00d7539849c5b1e14cf6385 matches tree
-  d8c62f3ecea06f91825365c2317a693ec756be6e. Use the GitHub connector
-  and verify trees. Never push local snapshot history.
-- Addressed review findings 4933039448 and 4933148911 on shared jobs.
-  Reproduced unequal-time closure failure before fixing visibility and
-  preserving fresher fields. Local 22 unit and 9 PostgreSQL tests passed.
-  See PROGRESS.md for checks, rollback and the unrelated Markdown format note.
-- Verify latest PR head, base, CI and independent review using #20 comments.
-  Await reviewer verification of both threads. No parallel implementation,
-  live provider, purchases, deployment or self-merge. Verify main after merge.
-- No usage limit reported at checkpoint. Preserve state if limited and follow
-  [recovery](GOAL_RECOVERY.md). No repeated retry or paid fallback.
+- #20 merged at fd46bf6eabaae79ae31f8cb76e1f220d74e156ac.
+  [Push run 18](https://github.com/mohamedalighouma/careerops-ai/actions/runs/49607826016)
+  passed. Its tree f3224b96d7a853a2625145db1ea4f7ab4c05b6bd matches local snapshot
+  ce6d713706cd23b47bec80b70a51523aa45f52ee. Use the GitHub connector, verify
+  trees and never push local snapshot history.
+- First #11 slice covers synthetic domain evidence only. Migration 0005, 35
+  unit and 10 PostgreSQL tests, lint, formatting, health and migration round
+  trip verified locally. See PROGRESS.md and docs/DISCOVERY.md for limits.
+- Next check the branch PR for exact head CI, independent review and corrections.
+  PR comments carry commit and CI receipts. Never self-merge. Verify main
+  after integration. Keep #11 open for remaining discovery work.
+- Track the full owner specification follow-up on #18 separately. The current
+  handbook is a summary. No paid fallback, live requests or duplicate tasks.
+  Follow [recovery](GOAL_RECOVERY.md) on interruption.
