@@ -1,15 +1,13 @@
-# Resume checkpoint · 2026-12-15 20:55 UTC
+# Resume checkpoint · 2026-12-15 21:08 UTC
 
 V1 M2 · one local worker. Verify [dashboard](https://github.com/mohamedalighouma/careerops-ai/issues/26), PRs,
 issue claims and [recovery](GOAL_RECOVERY.md) before resuming.
 
-- #29 merged externally at f96b9916b45decc7642185d39d9fdd0803f14446. Main CI and
-  reporting passed. Local fe7d31d matches tree 685360e65dba9f228395766e777342aa39b078a6.
-  Compare trees and never push synthetic local history.
-- [CO-010](https://github.com/mohamedalighouma/careerops-ai/issues/10) on codex/co-010-scheduling in co010-capacity/careerops-ai.
-  [Tests](../../PROGRESS.md) and [capacity experiments](../CAPACITY.md) completed.
-  Check for an existing PR before publishing. Address findings and verify exact
-  head CI, independent review, integration and main CI. No self-merge or approval.
-- Keep providers disabled. One two-session experiment does not establish
-  sustained capacity. Reconcile remaining M2 adapters and event persistence.
-  No automatic restart verified.
+- Main 169d8374f4384f94cf72b5461e17b32968333d5e includes #30. Local e52d6f0
+  matches tree b31cceca5875cf373133690962b433c9caf0cce0. Never push synthetic local history.
+- [#6](https://github.com/mohamedalighouma/careerops-ai/issues/6) local codex/co-006-shared-quotas in co006-feeds/careerops-ai.
+  [Tests](../../PROGRESS.md) and [contracts](../FEEDS.md) cover fixture
+  ingestion through migration 0009. Check for an existing PR before publishing.
+  Verify head CI and independent review. No self-approval or self-merge.
+- Reconcile documentation #32 and acquisition requirements #31. Keep
+  providers disabled. No live pilot or automatic restart verified.

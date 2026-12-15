@@ -121,9 +121,15 @@ def _apply(
     observed: datetime,
     misses: int,
     grace: timedelta,
+    *,
+    incremental: bool = False,
 ) -> None:
     aliases = job_sources.c
     scope = aliases.source_id == source_id
+    if incremental:
+        scope = sa.and_(
+            scope, aliases.external_id.in_([item.external_id for item in listings])
+        )
     existing = {
         row.external_id: row
         for row in conn.execute(sa.select(job_sources).where(scope).with_for_update())
@@ -196,6 +202,9 @@ def _apply(
                 closed_at=None,
             )
         )
+
+    if incremental:
+        return
 
     for old in existing.values():
         if old.closed_at or old.observed_at >= observed:
