@@ -81,3 +81,10 @@ Review #4 changes against current main and verify exact-head CI before delegated
 - Native and Compose python -m pytest -q passed 22 tests each. Compose pytest on tests/schema_integration.py tests/sirene_integration.py tests/collection_integration.py passed 7. API startup and /health passed. Alembic check reported no drift before or after 0004 → 0003 → 0001 → base → head. The fixture alias survived the first downgrade. Disposable stack and volume removed.
 - Ruff check, format --check and uv pip check passed. CI consumes repository quota. No purchases, deployment or permissions changes.
 - Next step is fresh CI and independent review. Live collection is blocked pending provider verification and authorization. No automatic closure on real listings is enabled.
+
+## 2026-12-15 · CO-004 (#4) · PR #20 concurrency correction
+
+- Reproduced review finding 4933039448 on a9243d0 with two concurrent PostgreSQL transactions. Both aliases closed while the shared job stayed ACTIVE. Board-level locks alone did not serialize writers across boards.
+- Lock existing jobs in UUID order before processing each board. Separate liveness queries at READ COMMITTED now observe prior committed closures. No additional migration. Large shared boards can increase lock contention. Benchmark before a live pilot.
+- The focused regression failed before the fix. Afterward, 22 unit and 8 PostgreSQL tests passed in Compose. Native pytest passed 22. Ruff lint and formatting passed. Startup, alias retention, Alembic rollback, re-upgrade and drift checks passed on a disposable database.
+- No live data, paid activation or deployment. Request fresh review and passing CI for the new head. Reverting the fix would restore the race, so keep concurrent collection disabled if reverted.

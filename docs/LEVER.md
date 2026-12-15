@@ -24,7 +24,10 @@ scans are ignored. Failed scans may be retried. The source URL is the board iden
   Retry transport errors, 429 and 500/502/503/504 twice by default with exponential
   backoff and jitter. Respect numeric Retry-After up to 30 seconds. Defer the
   whole scan on unsupported or longer delays.
-- A per-source row lock serializes bounded fixture scans. Validated observations,
+- A per-source row lock serializes bounded fixture scans. After validation,
+  writers lock the board's existing jobs in UUID order before updating aliases.
+  PostgreSQL READ COMMITTED gives each subsequent liveness check a fresh view
+  of committed closures on other boards. Validated observations,
   provenance, run record and UTC cursor commit together. A handled failure writes
   only source registration and failed run metadata. Unexpected interruption
   rolls back. The adapter buffers the selected fields in memory and performs

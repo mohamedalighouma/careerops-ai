@@ -1,13 +1,17 @@
 """Run against the disposable migrated CI database."""
 
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
+from queue import Queue
+from uuid import UUID
 
 import httpx2 as http
 import pytest
 import sqlalchemy as sa
 from test_lever import ROW, fixture
 
-from backend.collection.service import collect
+from backend.collection.service import _apply, collect
 from backend.database import database_url
 from backend.schema import ingestion_runs, job_sources, jobs, sources
 
@@ -117,4 +121,71 @@ def test_scan_lifecycle(monkeypatch: pytest.MonkeyPatch) -> None:
     assert scan(7, []) == "succeeded"
     assert scan(10, []) == "succeeded"
     assert state().status == "REOPENED"
+    engine.dispose()
+
+
+def test_concurrent_last_alias_closures() -> None:
+    """Hold the first closure open until the other finishes or waits on it."""
+    engine = sa.create_engine(database_url())
+    seen = datetime(2026, 1, 1, tzinfo=UTC)
+    with engine.begin() as conn:
+        job = conn.execute(
+            jobs.insert()
+            .values(
+                title="Shared", status="ACTIVE", first_seen_at=seen, last_seen_at=seen
+            )
+            .returning(jobs.c.id)
+        ).scalar_one()
+        ids = []
+        for board in ("first", "second"):
+            url = f"https://{board}.invalid"
+            source = conn.execute(
+                sources.insert().values(kind="fixture", url=url).returning(sources.c.id)
+            ).scalar_one()
+            ids.append(source)
+            conn.execute(
+                job_sources.insert().values(
+                    job_id=job,
+                    source_id=source,
+                    external_id="one",
+                    url=url + "/one",
+                    content_hash="synthetic",
+                    observed_at=seen,
+                    missing_since=seen + timedelta(days=1),
+                    missing_scans=1,
+                )
+            )
+
+    pids: Queue[int] = Queue()
+
+    def close(conn: sa.Connection, source_id: UUID) -> None:
+        _apply(conn, source_id, [], seen + timedelta(days=4), 2, timedelta(days=2))
+
+    def second() -> None:
+        with engine.begin() as conn:
+            conn.exec_driver_sql("SET LOCAL lock_timeout = '10s'")
+            pids.put(conn.exec_driver_sql("SELECT pg_backend_pid()").scalar_one())
+            close(conn, ids[1])
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with engine.begin() as first:
+            close(first, ids[0])
+            future = pool.submit(second)
+            pid = pids.get(timeout=5)
+            deadline = time.monotonic() + 5
+            while not future.done():
+                if first.scalar(
+                    sa.text("SELECT pg_backend_pid() = ANY(pg_blocking_pids(:pid))"),
+                    {"pid": pid},
+                ):
+                    break
+                assert time.monotonic() < deadline, "second reconciliation stalled"
+                time.sleep(0.01)
+        future.result(timeout=10)
+    with engine.connect() as conn:
+        stamps = conn.scalars(
+            sa.select(job_sources.c.closed_at).where(job_sources.c.job_id == job)
+        ).all()
+        assert len(stamps) == 2 and all(stamps)
+        assert conn.scalar(sa.select(jobs.c.status).where(jobs.c.id == job)) == "CLOSED"
     engine.dispose()

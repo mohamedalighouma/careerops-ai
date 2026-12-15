@@ -81,6 +81,15 @@ def _apply(
         row.external_id: row
         for row in conn.execute(sa.select(job_sources).where(scope).with_for_update())
     }
+    # Other sources can point at the same jobs. Lock in UUID order before any
+    # updates to avoid opposite scan orders deadlocking. At READ COMMITTED the
+    # subsequent liveness queries then see the preceding writer's committed aliases.
+    conn.execute(
+        sa.select(jobs.c.id)
+        .where(jobs.c.id.in_(sa.select(aliases.job_id).where(scope)))
+        .order_by(jobs.c.id)
+        .with_for_update(key_share=True)
+    ).all()
     for item in listings:
         old = existing.pop(item.external_id, None)
         if old and old.observed_at >= observed:
