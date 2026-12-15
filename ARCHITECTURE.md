@@ -1,6 +1,6 @@
 # Architecture — V1 first, V2 by progressive extraction
 
-Owner-selected direction: deliver the full career intelligence vision as a modular monolith first, then extract independently deployable domains through a hybrid V1.5 and V2 event-driven microservices. Detailed design is proposed in the [engineering handbook](docs/engineering/README.md); current implementation remains the merged foundation, schema and synthetic SIRENE importer.
+Owner-selected direction: deliver the full career intelligence vision as a modular monolith first, then extract independently deployable domains through a hybrid V1.5 and V2 event-driven microservices. Detailed design is proposed in the [engineering handbook](docs/engineering/README.md); the implemented baseline covers foundation, schema, synthetic SIRENE import, fixture Lever collection, domain evidence and career links.
 
 - [V1 architecture](docs/engineering/ARCHITECTURE_V1.md): context, runtime, domains, ownership, events, APIs, AI and persistence.
 - [ATS engine](docs/engineering/ATS_ENGINE.md): verified employer endpoints, adapters, complete-scan lifecycle, identity, scheduler and source health.

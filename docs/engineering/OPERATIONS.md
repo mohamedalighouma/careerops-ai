@@ -28,6 +28,6 @@ Pause affected workers on suspected corruption/security issue; preserve evidence
 
 ## Development control plane
 
-CareerOps runtime must operate without AgentOps Bridge. AgentOps Bridge separately handles authenticated webhook events, durable task claims, Codex execution receipts, CI reconciliation, review and eligible guarded merges. Use verified integration only; no native Codex or ChatGPT endpoint assumptions. Preserve separate developer/reviewer/maintainer roles, no duplicate workers, no self-merge. No live integration is activated by these documents.
+CareerOps runtime must operate without AgentOps Bridge. AgentOps Bridge separately handles authenticated webhook events, durable task claims, Codex execution receipts, CI reconciliation, review and eligible guarded merges. Use verified integration only; no native Codex or ChatGPT endpoint assumptions. Preserve separate developer/reviewer/maintainer roles, one worker and the integration gates in [AGENTS.md](../../AGENTS.md). No live integration is activated by these documents.
 
 V2 deployment and cost planning follow [migration playbook](MIGRATION_V2.md). Approve actual permissions, credentials, budget, target environment and rollback plan before activation.

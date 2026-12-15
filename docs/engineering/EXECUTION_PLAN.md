@@ -7,7 +7,7 @@ GitHub Issues are authoritative. This is the owner-selected sequence proposed fo
 CO-001 #1 → PR #15 merged: foundation and CI.
 CO-002 #2 → PR #16 merged: normalized data model and provenance.
 CO-003 #3 → PR #17 merged: SIRENE local importer, synthetic verification and freshness correction.
-Main checked at 203fa696cbcd4832e4a84a943846b8e767d3148a. CO-004 #4 open. The next implementation should preserve its approved Lever fixture scope. CO-015 #18 tracks this documentation proposal, not product completion.
+Verified main 44381cff6858c7345773a761ee6d8577f0b8b146 includes #19, #20, #21, #23 and #24. Main CI 26 passed. CO-011 remains open. See [current evidence](../STATUS.md).
 
 | Milestone | Work and existing issue mapping | Exit criteria |
 | --- | --- | --- |
@@ -25,9 +25,9 @@ Main checked at 203fa696cbcd4832e4a84a943846b8e767d3148a. CO-004 #4 open. The ne
 
 ## Near-term sequencing
 
-1. Reconcile #18 documentation PR and existing active work; do not self-merge. Review architecture and policy compatibility.
-2. Continue #4 (Lever). No expansion into live data or unrelated integrations in the same PR.
-3. Prepare narrowly scoped issues for early verified career-domain/ATS discovery (existing #11), source registry and additional provider adapters. Confirm actual dependencies and owner-approved scope.
+1. CO-017 governance needs independent review and eligible owner or maintainer integration. Verify main CI and reconcile the effective policy.
+2. Test reporting fixtures offline and integrate reporting separately. Verify a real event and guarded routine merge or record the precise missing capability.
+3. Resume #11 source registration, policy and revalidation. Keep collection disabled until separately authorized.
 4. Add durable collection scheduling, lifecycle and domain-event foundations as small reviewed slices. Capture funnel events early even before analytics UI.
 5. Complete first usable regional Job Radar before national expansion and advanced infrastructure.
 

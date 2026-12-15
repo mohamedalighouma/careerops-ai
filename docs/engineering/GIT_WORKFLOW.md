@@ -43,7 +43,7 @@ gitGraph
   merge migration/CO-XXX-extract id: "verified migration"
 ```
 
-The diagram is conceptual; focused squash merges are the proposed default if repository policy permits, and no agent merges its own PR.
+The diagram is conceptual. Apply the effective [integration policy](../../AGENTS.md) on trusted main.
 
 Safe local preflight (inspect output before modifying anything):
 
@@ -63,7 +63,15 @@ Issue → claim → branch → small tested changes → self-review → draft/re
 
 PR description must include linked issue, scope and acceptance, before/after behavior, architecture impact, tests and exact head, CI link, migration/compatibility, security/privacy, performance, rollback and known limitations. Drafts are incomplete; mark ready only when scoped local checks pass. Review findings: reproduce, add regression, correct on same branch, re-run tests, record new head, obtain fresh independent review. Resolve threads only after verified corrections. Do not disable tests or reclassify findings to make a PR mergeable.
 
-### Merge checklist (maintainer, not implementer)
+### Independent local preparation
+
+While CI or review is pending, fix actionable feedback first. Otherwise record an issue claim, verify current main and isolate a bounded independent slice with git worktree add on a dedicated issue branch. List dependencies and preserve local edits. Commit a recoverable checkpoint. No duplicate worker or concurrent edits to the same checkout. Local preparation grants no publication or integration authority.
+
+Before publishing, confirm ownership, ensure the implementation PR slot is free, compare with current main, reconcile changes and retest. Defer dependent steps until prerequisites are integrated and verified. A larger review queue requires tested single-owner claims, dependency ordering and non-overlapping writes.
+
+### Merge checklist
+
+Codex may execute eligible routine merges, including its own implementation, only under the effective delegation on main. The authority-changing PR itself requires independent review and eligible owner or maintainer integration. Follow the [evidence procedure](../STATUS.md).
 
 - Ready, authorized, exact current head/base, expected target and no conflicts.
 - Complete diff reviewed, scope accepted, no unexpected or risky changes.

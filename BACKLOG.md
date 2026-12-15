@@ -18,7 +18,8 @@ GitHub Issues are the execution queue; keep this document aligned with them. The
 | CO-012 | P2 | Recruitment CRM and CV experiments | CO-009 | Reviewable drafts, manual approval, funnel metrics |
 | CO-013 | P2 | Interview, negotiation and portfolio | CO-012 | Consented input, sanitized case studies |
 | CO-014 | P2 | Production deployment and security | M3 | Owner approval, backups, auth, observability and restore drill |
-
 | CO-015 | Documentation | Engineering handbook and persistent development goal (#18) | None | Reviewed architecture, Git/bug workflow, CI, migration and recovery documents |
+| CO-016 | Documentation | Presentation (#22) | CO-015 | Original binary verification pending after #23 |
+| CO-017 | Governance | Routine integration and reporting (#25) | #24 | Independent adoption, guarded routine integration and verified dashboard events |
 
-Always pick the highest-priority unblocked authorized issue. One active implementation PR at a time under AGENTS.md. CO-004 remains the next implementation; documentation does not activate a second developer.
+Use [#26](https://github.com/mohamedalighouma/careerops-ai/issues/26) for current evidence. CO-001–004 and CO-015 are integrated. #11 has fixture domain and board verification. Prioritize #25, then resume source policies and revalidation on #11. Keep one active implementation PR and one worker. Independent local preparation follows AGENTS.md.
