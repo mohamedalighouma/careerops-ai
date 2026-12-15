@@ -137,12 +137,16 @@ def _latest(company_id: sa.ColumnElement | UUID) -> sa.Select:
 
 
 def verified_domain(conn: sa.Connection, siren: str) -> str | None:
+    return conn.scalar(current_domain(siren))
+
+
+def current_domain(siren: str) -> sa.Select:
     """Filter only after choosing the latest decision so conflicts revoke visibility."""
     company = companies.c
     latest = _latest(company.id).correlate(companies).lateral()
     check = latest.c
-    return conn.scalar(
-        sa.select(check.domain)
+    return (
+        sa.select(check.domain, check.company_id, check.observed_at)
         .select_from(companies.join(latest, sa.true()))
         .where(
             company.siren == siren,

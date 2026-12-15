@@ -4,7 +4,7 @@ Date: 2026-12-13
 Historical baseline: CO-002 merged in #16. CO-003 was in review on #17 at the time of the original entry. See the latest appended entry and GitHub for current state.
 
 ## Next action
-Reconcile the latest GitHub state and [resume checkpoint](docs/engineering/RESUME_STATE.md). CO-004 merged in #20. CO-011 domain verification is in progress. Check current CI and independent review before integration.
+Reconcile the latest GitHub state and [resume checkpoint](docs/engineering/RESUME_STATE.md). CO-004 merged in #20. CO-011 domain evidence merged in #21. Career links are in progress. Check current CI and independent review before integration.
 
 ## Blockers / owner approvals
 - Original entry reported local hourly Codex checks. Current execution status must be verified; do not assume schedules remain active.
@@ -138,3 +138,24 @@ Claimed #11 on feat/CO-011-domain-evidence. No competing PR or discovery branch.
   alias survived their respective rollback checks.
 - No spend or network provider. Await independent review and CI. Keep #11 open
   for career pages, ATS verification, source policies and revalidation.
+
+## 2026-12-15 · CO-011 career pages and Lever boards
+
+#21 merged at 4947b41396fe871bcaa5d79460455a44fbeb3aeb. Main push run 20
+passed with no file differences from independently reviewed 244ae38. No
+separate formal approval was visible. Continued #11 on feat/CO-011-career-links.
+
+- Added offline link inspection and evidence history tied to the exact verified
+  domain decision. Require independent synthetic owner corroboration. No changes
+  to source settings, jobs or collection permission. No spending or live requests.
+- python -m pytest tests/test_careers.py -k text_containers failed four cases
+  before restricting fixture markup. python -m pytest -q passed 59 after the fix
+  locally and in Compose. Ruff check and format --check backend tests migrations
+  passed on 31 files.
+- Disposable Compose pytest on tests/schema_integration.py tests/sirene_integration.py
+  tests/collection_integration.py tests/discovery_integration.py tests/careers_integration.py
+  passed 11. API health, Alembic current --check-heads and check passed. Downgrade
+  through 0005, 0004, 0003, 0001 and base retained domain evidence, original
+  company domain and alias at their respective checks. Upgrade head passed.
+- Await independent review and CI. Keep #11 open for policy registration,
+  revalidation, additional providers and hiring signals. See docs/DISCOVERY.md.

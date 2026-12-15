@@ -64,5 +64,56 @@ Run the unit suite and tests/discovery_integration.py against a fresh database.
 The integration test imports synthetic Parquet, exercises replay and revocation,
 and leaves an existing domain for CI to verify after downgrade. Before a live
 pilot, separately review the provider, evidence authority, retention, shared
-domains, daily quotas, expiry and outbound access. Career pages, ATS detection,
-policy registration and recurring validation remain open under #11.
+domains, daily quotas, expiry and outbound access. Policy registration, additional providers and
+recurring validation remain open under #11.
+
+## From a verified domain to a Lever board
+
+Using the synthetic company and domain verified above, provide two complete
+HTML fixtures and a separate synthetic directory mapping board URLs to SIRENs.
+
+```python
+from backend.careers import current_board, inspect_careers
+
+board = "https://jobs.lever.co/independent-tenant"
+pages = {
+    "https://sample.invalid/": '<a href="/jobs">Jobs</a>',
+    "https://sample.invalid/jobs": f'<a href="{board}">Open roles</a>',
+}
+inspect_careers(
+    engine,
+    "001234567",
+    pages,
+    {board: "001234567"},
+    datetime(2026, 4, 2, tzinfo=UTC),
+)
+with engine.connect() as conn:
+    assert current_board(conn, "001234567") == board
+```
+
+The parser reads only simple fixture markup and explicit anchor links.
+It accepts one distinct same-origin /jobs, /careers, /recrutement or /carrieres
+path, root-relative or absolute. The next page must link to one distinct
+canonical global Lever board with the tenant syntax used by the adapter.
+An independent fixture entry for that exact URL must supply the same SIREN.
+There is no network transport, browser, script execution or URL guessing.
+
+Each check allows two pages, 65,536 characters per inspected page, 64 links
+per page, 512 characters per link and one owner lookup. Missing required
+pages, unsupported tags, ambiguous href attributes or budget errors abort the
+transaction. Only supply complete fixtures. This parser does not verify HTML
+completeness, browser rendering, ownership in the real world or live policy.
+
+An absent or ambiguous link, missing owner or conflicting identity produces
+a negative decision that suppresses an earlier match. The database keeps the
+decision, domain reference, UTC instant, selected canonical links and synthetic
+owner where available. Raw HTML is discarded. Older scans are ignored within
+a domain snapshot. A different decision at the latest timestamp is rejected.
+Even a successful domain refresh requires a new board check. The candidate
+never grants collection permission, creates jobs or modifies source cursors.
+
+Migration 0006 adds career_checks. Stop readers and writers before reverting.
+Downgrade to 0005 drops career history and retains domain verification.
+CI exercises tests/careers_integration.py and checks domain evidence after
+rollback. Further providers, policy controls and live verification require
+separate work.
