@@ -1,12 +1,14 @@
 # CareerOps AI
 
+[Project dashboard #26](https://github.com/mohamedalighouma/careerops-ai/issues/26) · [Reporting procedure](docs/STATUS.md) · [Resume checkpoint](docs/engineering/RESUME_STATE.md)
+
 A personal, AI-assisted career acquisition and recruitment intelligence platform for the French DevOps market.
 
 ## Mission
 Find high-quality direct-employer CDI opportunities in Montpellier and the surrounding 30 km first, then France-wide. Discover jobs and companies, identify hiring signals, support tailored applications, and measure conversion to interviews and offers. Target DevOps, Kubernetes, SRE, Platform Engineering, Cloud, CI/CD and DevSecOps roles. Prefer client final over ESN; distinguish recruiters hiring directly for clients from staffing intermediaries and unknown employers.
 
 ## Status
-Verified baseline (2026-12-15): CO-001–004 merged. The Lever adapter and [domain evidence workflow](docs/DISCOVERY.md) use synthetic fixtures. No authorized live collector or production deployment is evidenced. Automation status is dynamic; native Goal and dispatch/resume must be verified before relying on them.
+Verified baseline (2026-12-15): CO-001–004 and the first two CO-011 discovery increments merged. The Lever adapter and [domain evidence workflow](docs/DISCOVERY.md) use synthetic fixtures. No authorized live collector or production deployment is evidenced. Automation status is dynamic; native Goal and dispatch/resume must be verified before relying on them.
 
 ## Start here
 - [Project presentation](docs/presentations/README.md): English 28-slide overview, technical architecture and dated delivery snapshot.
@@ -26,7 +28,7 @@ Verified baseline (2026-12-15): CO-001–004 merged. The Lever adapter and [doma
 Python, FastAPI, PostgreSQL, DuckDB, Docker Compose, pytest, GitHub Actions. Use PostgreSQL-backed durable tasks/events in V1; introduce RabbitMQ, Redis and other infrastructure when justified by the progressive V2 migration. Use an API-first collection strategy. Prefer free sources; proposed initial hosting budget EUR 10–20/month, subject to owner approval.
 
 ## Development
-Read AGENTS.md, pick one ready issue, branch from main, implement and test, update progress, and open a PR. Do not merge your own PR. ChatGPT has delegated authority to merge routine PRs only under the gates in AGENTS.md; deployment still requires owner approval. Use synthetic fixtures; never commit secrets, CVs, mailbox data, private interview recordings or bulk source datasets.
+Read [AGENTS.md](AGENTS.md) on trusted main. One worker may prepare independent local commits in isolated worktrees during review. Keep one implementation PR. Routine integration requires independent review, required approvals, passing checks and a guarded merge. Codex cannot approve its own work or integrate its delegation. Use synthetic fixtures and keep private data and secrets outside Git.
 
 The 500,000+ company registry is a scale target, not a count of DevOps employers or live jobs. Coverage is measured rather than guaranteed.
 

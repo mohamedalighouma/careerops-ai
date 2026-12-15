@@ -26,8 +26,8 @@ Owner-approved scope and [AGENTS.md](../../AGENTS.md) govern permissions and mer
 
 ## Current baseline
 
-Verified on 2026-12-15: main 203fa696cbcd4832e4a84a943846b8e767d3148a, CO-001–003 merged (#15–17), CO-004 (#4) open. No open PRs at the time of the preflight, before this documentation change. No live ATS pilot or production deployment is evidenced by those merged changes. Main was reported unprotected; branch-protection recommendations are not active settings. AgentOps Bridge is separate; its actual launch capability must be verified before depending on it.
+Verified at [main 44381cf](https://github.com/mohamedalighouma/careerops-ai/commit/44381cff6858c7345773a761ee6d8577f0b8b146). The foundation, schema, synthetic SIRENE import, Lever collection, domain evidence and career links are integrated. See [#26](https://github.com/mohamedalighouma/careerops-ai/issues/26) for current work. No live pilot, deployment or automated dispatch is implied.
 
 ## Quick start for Codex
 
-Read the master goal and resume state, reconcile current branches/PRs/CI and active execution ownership, continue the existing CO-004 scope from current main, and never self-merge. Native Goal and recovery configuration are conditional on supported, verified controls in the actual environment. See the [recovery runbook](GOAL_RECOVERY.md).
+Read the master goal and resume state. Reconcile GitHub state and worker ownership, then follow [AGENTS.md](../../AGENTS.md) on main. Use [status reporting](../STATUS.md) and the [recovery runbook](GOAL_RECOVERY.md).

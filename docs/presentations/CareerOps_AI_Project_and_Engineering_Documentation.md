@@ -1,5 +1,7 @@
 # CareerOps AI — Project & Engineering Documentation
 
+> Historical presentation. Its governance statements describe the original snapshot. Consult [AGENTS.md](../../AGENTS.md) on trusted main for the current integration policy.
+
 **English presentation · 28 slides · historical snapshot: 15 December 2026**
 
 This is a GitHub-readable adaptation of the original PowerPoint, retaining the slide sequence, content, status and planning caveats. Layouts and diagrams have been adapted to Markdown; this is not the original binary PowerPoint. Current implementation evidence remains in GitHub Issues, PRs and CI, not this dated snapshot.

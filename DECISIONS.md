@@ -62,3 +62,11 @@ agree before returning a Lever board. Bind each check to its domain evidence
 by composite foreign key. A newer domain decision invalidates old board
 results, even for an unchanged domain. Keep discovery independent of collection
 authority and never retain raw HTML. See [discovery](docs/DISCOVERY.md).
+
+## ADR-014 — Conditional routine integration and local continuity
+
+Owner direction recorded in [#25](https://github.com/mohamedalighouma/careerops-ai/issues/25). Effective only after independent review and eligible owner or maintainer integration into main. Supersedes only conflicting routine integration and waiting provisions in ADR-004, ADR-005, ADR-006 and ADR-010. Earlier records remain historical. [AGENTS.md](AGENTS.md) controls every merge.
+
+Standing authorization removes repeated routine confirmation. Codex may execute a guarded routine merge of its implementation only after independent review, all required separate approvals and successful current CI. Never self-approve or integrate delegation changes. ChatGPT retains its existing independent role. Preserve one published implementation and one worker. Isolate independent local preparation and reconcile before publication. [Dashboard #26](https://github.com/mohamedalighouma/careerops-ai/issues/26) records evidence without rewriting main. Automatic reporting is a separate change.
+
+Rollback by owner revocation or independently reviewed revert. Stop affected merges immediately on revocation. No runtime, credential, protection, spending or deployment changes.

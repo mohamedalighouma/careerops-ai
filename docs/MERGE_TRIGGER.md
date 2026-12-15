@@ -37,7 +37,7 @@ the event, with latency for runner availability, CI and review gates.
    binaries and policy edits. Never execute generated code with write credentials.
    Publish only to the claimed branch and open a focused PR. Require all current
    AGENTS.md gates including independent review and CI before delegated merge.
-   No auto-approval, self-merge, deployment or recursive dispatch.
+   The proposed dispatch job cannot approve, merge, deploy or dispatch recursively.
 
 ## Authentication and cost controls
 

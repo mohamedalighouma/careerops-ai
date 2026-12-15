@@ -4,15 +4,15 @@ The [engineering handbook](engineering/README.md) and [master goal](engineering/
 
 ## Roles
 
-Codex implements, tests, opens and corrects focused PRs; never self-approves or self-merges. ChatGPT/Habibi coordinates and independently reviews routine eligible work under AGENTS.md. The owner authorizes external permissions, spending, production, real private data, outbound recruitment and changes to approval policy. AgentOps Bridge is the separate orchestration control plane; never assume its live dispatch works without actual execution receipts.
+Codex implements, tests, opens and corrects focused PRs; never approves its own work. Only the effective [AGENTS.md](../AGENTS.md) on main can permit routine guarded integration after independent review and required approvals. Codex cannot integrate changes to its authority. ChatGPT/Habibi coordinates and independently reviews routine eligible work under AGENTS.md. The owner authorizes external permissions, spending, production, real private data, outbound recruitment and changes to approval policy. AgentOps Bridge is the separate orchestration control plane; never assume its live dispatch works without actual execution receipts.
 
 ## Start/resume
 
-Connect the correct private repository in Codex using supported authorization. Inspect the active Goal, local/cloud workers, branch/PR claims and current main. Read MASTER_GOAL, EXECUTION_PLAN and RESUME_STATE. Continue the highest-priority unfinished authorized task; CO-004 (#4) was next at 2026-12-15 preflight. Keep one implementation owner/PR, record exact SHA/test evidence and checkpoints. Use native Goal controls only if supported. See [recovery](engineering/GOAL_RECOVERY.md) for optional inactive fallback prompt and quota-limit handling.
+Connect the correct private repository in Codex using supported authorization. Inspect the active Goal, local/cloud workers, branch/PR claims and current main. Read MASTER_GOAL, EXECUTION_PLAN and RESUME_STATE. Continue the highest-priority unfinished authorized task. Follow the [evidence procedure](STATUS.md). Keep one implementation owner/PR, record exact SHA/test evidence and checkpoints. Use native Goal controls only if supported. See [recovery](engineering/GOAL_RECOVERY.md) for optional inactive fallback prompt and quota-limit handling.
 
 ## Review and next task
 
-Verify complete diff, exact-head CI and independent review, security, migration/rollback, legitimate approval and resolved findings. Recheck head/base immediately before guarded merge; no self-merge or bypass. Verify post-merge CI before unblocking dependent tasks. A GitHub comment is a handoff, not proof of running Codex. Wake on verified supported events; if CI completion or dispatch is unavailable, record blocker and do not invent receipt or launch duplicate workers.
+Verify complete diff, exact-head CI and independent review, security, migration/rollback, legitimate approval and resolved findings. Recheck head/base immediately before guarded merge. Never bypass controls. Verify post-merge CI before unblocking dependent tasks. A GitHub comment is a handoff, not proof of running Codex. Wake on verified supported events; if CI completion or dispatch is unavailable, record blocker and do not invent receipt or launch duplicate workers.
 
 ## Configuration boundaries
 

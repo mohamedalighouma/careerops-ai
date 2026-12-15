@@ -1,6 +1,6 @@
 # V1 architecture — modular monolith, extraction-ready
 
-Status: target design; existing functionality is limited to the merged foundation, normalized schema and synthetic SIRENE importer. No full UI, live collector or AI inference is implied.
+Status: target design; existing functionality is the foundation, normalized schema, synthetic SIRENE importer, fixture Lever collector and offline domain and career checks. No full UI, live collector or AI inference is implied.
 
 ## Context and runtime
 

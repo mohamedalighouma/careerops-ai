@@ -11,7 +11,8 @@ stateDiagram-v2
   Reconcile --> Blocked: ownership or permission unknown
   Running --> Checkpoint: coherent increment
   Checkpoint --> Running: capacity and work remain
-  Running --> WaitingForReview: PR ready
+  Running --> Running: independent local preparation during review
+  Running --> WaitingForReview: no independent work remains
   Running --> WaitingForCapacity: usage limit
   Running --> Blocked: genuine dependency
   WaitingForReview --> Reconcile: supported relevant event
@@ -59,6 +60,6 @@ Do not rotate identities/accounts or switch to separately billed APIs to circumv
 
 Prefer verified native resumption or AgentOps Bridge event-driven dispatch. If unavailable, a single controlled recovery check (e.g. hourly) may be evaluated with owner authorization, not as the primary coding loop. It must not overlap existing local/cloud/AgentOps workers or the active Goal. Disable duplicate schedules before activation and test single-flight behavior.
 
-> Inspect existing Goal and actual execution ownership. If complete, owner-paused, active, capacity unavailable or prior execution ambiguous, exit without changes. If stopped and an authorized supported resume route is confirmed, reconcile main/branches/PRs/CI/review/RESUME_STATE and resume the existing task only. No duplicate starts, paid fallback, unsupported APIs, permission changes or self-merge. Checkpoint and report meaningful changes or real blockers.
+> Inspect existing Goal and actual execution ownership. If complete, owner-paused, active, capacity unavailable or prior execution ambiguous, exit without changes. If stopped and an authorized supported resume route is confirmed, reconcile main/branches/PRs/CI/review/RESUME_STATE and resume the existing task only. No duplicate starts, paid fallback, unsupported APIs, permission changes or unguarded integration. Never approve your own work or integrate your delegation. Checkpoint and report meaningful changes or real blockers.
 
 A scheduler that merely runs a prompt is not a verified Codex resumer. If unsupported, document the smallest manual owner action. AgentOps Bridge is a separate control plane, not a CareerOps runtime dependency. Its real dispatch, independent approval, CI event reconciliation and recovery must be demonstrated before activation. Do not modify its repository from this Goal.

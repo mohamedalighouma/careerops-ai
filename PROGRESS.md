@@ -4,7 +4,7 @@ Date: 2026-12-13
 Historical baseline: CO-002 merged in #16. CO-003 was in review on #17 at the time of the original entry. See the latest appended entry and GitHub for current state.
 
 ## Next action
-Reconcile the latest GitHub state and [resume checkpoint](docs/engineering/RESUME_STATE.md). CO-004 merged in #20. CO-011 domain evidence merged in #21. Career links are in progress. Check current CI and independent review before integration.
+Reconcile the latest GitHub state and [resume checkpoint](docs/engineering/RESUME_STATE.md). CO-004 merged in #20. CO-011 domain evidence merged in #21. Career links merged in #24. CO-017 governance needs independent review and eligible owner or maintainer integration before reporting automation.
 
 ## Blockers / owner approvals
 - Original entry reported local hourly Codex checks. Current execution status must be verified; do not assume schedules remain active.
@@ -182,3 +182,22 @@ Merged main 61ae5e8b873fcd99ce6e27099c4696fdc515826f into the feature branch
 after push CI 24 passed. Preserved both progress entries and the presentation
 files. Markdown-only reconciliation. Recheck CI and independent review before
 integration. No new runtime changes, migration or spending.
+
+## 2026-12-15 19:10 UTC · CO-017 governance and continuity
+
+Verified [#24](https://github.com/mohamedalighouma/careerops-ai/pull/24) integrated at 44381cff6858c7345773a761ee6d8577f0b8b146
+with no file changes from reviewed eec8a6a. [Push CI 26](https://github.com/mohamedalighouma/careerops-ai/actions/runs/49622372817)
+passed. One local checkout on docs/CO-017-routine-integration for [#25](https://github.com/mohamedalighouma/careerops-ai/issues/25).
+[Dashboard #26](https://github.com/mohamedalighouma/careerops-ai/issues/26) refreshed manually.
+
+- Proposed ADR-014 and updated the handbook, reporting procedure and roadmap.
+  The original 29-section brief is preserved as an explicitly historical source.
+  Its UTF-8 SHA-256 is e492ea68a56f6ec6d22c02ea393b9fb0466e4746b68c5d147ba0287c9fa04f6e.
+- Local python -m pytest -q passed 62. Ruff check and format --check on backend,
+  migrations and tests passed for 31 files. Local Python compared the embedded
+  text with the original, checked all section numbers, policy clauses and relative
+  file targets. No runtime changes. PostgreSQL validation runs in PR CI.
+- No migration, spend, permission changes or deployment. Rollback by revocation
+  and independent revert. Existing policy controls this PR. No self-approval.
+  Link the exact commit, CI and review in the issue and PR as evidence arrives.
+  Prepare offline reporting fixtures separately. No activation before adoption.
