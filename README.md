@@ -6,9 +6,10 @@ A personal, AI-assisted career acquisition and recruitment intelligence platform
 Find high-quality direct-employer CDI opportunities in Montpellier and the surrounding 30 km first, then France-wide. Discover jobs and companies, identify hiring signals, support tailored applications, and measure conversion to interviews and offers. Target DevOps, Kubernetes, SRE, Platform Engineering, Cloud, CI/CD and DevSecOps roles. Prefer client final over ESN; distinguish recruiters hiring directly for clients from staffing intermediaries and unknown employers.
 
 ## Status
-Local foundation only. No live collectors, real job counts, production deployment or paid subscriptions are active yet. Hourly ChatGPT coordination is active; Codex local scheduling is reported active, cloud scheduling unverified.
+Verified baseline (2026-12-15): CO-001–003 merged; local foundation, schema and SIRENE importer tested with synthetic data. CO-004 (first ATS adapter) is next. No authorized live collector or production deployment is evidenced. Automation status is dynamic; native Goal and dispatch/resume must be verified before relying on them.
 
 ## Start here
+- [Engineering handbook](docs/engineering/README.md): persistent Codex goal, V1 architecture, ATS design, Git/PR workflow, bug fixing, CI, V2 migration and recovery.
 - [AGENTS.md](AGENTS.md): mandatory agent operating instructions.
 - [VISION.md](VISION.md): product requirements and success metrics.
 - [ARCHITECTURE.md](ARCHITECTURE.md): proposed technical and data design.
@@ -21,7 +22,7 @@ Local foundation only. No live collectors, real job counts, production deploymen
 - [docs/SECURITY.md](docs/SECURITY.md): privacy and approval boundaries.
 
 ## Initial stack
-Python, FastAPI, PostgreSQL, DuckDB, Docker Compose, pytest, GitHub Actions. Add asynchronous workers, Redis and n8n when justified. Use an API-first collection strategy. Prefer free sources; proposed initial hosting budget EUR 10–20/month, subject to owner approval.
+Python, FastAPI, PostgreSQL, DuckDB, Docker Compose, pytest, GitHub Actions. Use PostgreSQL-backed durable tasks/events in V1; introduce RabbitMQ, Redis and other infrastructure when justified by the progressive V2 migration. Use an API-first collection strategy. Prefer free sources; proposed initial hosting budget EUR 10–20/month, subject to owner approval.
 
 ## Development
 Read AGENTS.md, pick one ready issue, branch from main, implement and test, update progress, and open a PR. Do not merge your own PR. ChatGPT has delegated authority to merge routine PRs only under the gates in AGENTS.md; deployment still requires owner approval. Use synthetic fixtures; never commit secrets, CVs, mailbox data, private interview recordings or bulk source datasets.
