@@ -136,4 +136,7 @@ def test_replay_and_provenance(db: sa.Connection, alias: dict[str, Any]) -> None
     record_observation(
         db, **(alias | {"job_id": other, "observed_at": NOW + timedelta(days=2)})
     )
-    assert db.execute(sa.select(job_sources)).mappings().one() == newer
+    assert (
+        db.execute(sa.select(*(job_sources.c[key] for key in newer))).mappings().one()
+        == newer
+    )

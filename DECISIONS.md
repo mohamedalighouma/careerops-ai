@@ -34,3 +34,9 @@ from a filtered stock. See docs/SIRENE.md for diffusion and retention limits.
 Department cursors order imports within one source. Since a SIRET can occur
 in multiple departments, compare its own stock date atomically on conflict.
 A company observation may cover a different site and cannot date every address.
+
+## ADR-009 — Complete scans and source-scoped absence
+Proposed for #4. Accept a bounded complete result or a controlled failure.
+Keep missing evidence per source alias. A failure cannot advance a cursor or
+close a job. Replay is keyed by board and UTC scan instant. The mock adapter
+uses a source row lock. Revisit network isolation and leases before live use.

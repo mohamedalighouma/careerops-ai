@@ -1,10 +1,10 @@
 # Progress and agent handoff
 
 Date: 2026-12-13
-State: CO-002 merged in #16. CO-003 is in review on #17 against main.
+State: #17 merged. CO-004 Lever fixture adapter implemented for independent review.
 
 ## Next action
-Verify fresh CI and independent review of the latest #17 commit before delegated approval.
+Review #4 changes against current main and verify exact-head CI before delegated approval.
 
 ## Blockers / owner approvals
 - Hourly Codex development checks are active on the local device. Cloud scheduling is unverified.
@@ -73,3 +73,11 @@ Verify fresh CI and independent review of the latest #17 commit before delegated
 - Ruff check and format --check passed on backend, migrations and tests (17 files). uv pip check passed. python -m pytest -q passed 8 locally and in Docker. Explicit pytest on tests/schema_integration.py and tests/sirene_integration.py passed 6 on disposable PostgreSQL 17.
 - Alembic current --check-heads and check passed at 0003 before and after rollback. Tested 0003 → 0002 → head → 0001 (zero domain tables) → base (empty version table) → head.
 - Compose build hit a package TLS trust error. Used the cached checks image with current source and pinned DuckDB from uv. ChatGPT should verify fresh PR CI including clean Compose startup and request independent review. Synthetic data only, no paid activation or access changes. CI uses repository quota.
+
+## 2026-12-15 · CO-004 (#4) · feat/CO-004-lever-fixtures
+
+- Verified #17 merged at 203fa69 with a resolved thread and passing PR run 10. No separate main run was visible. Revalidated that GitHub tree locally with Compose, 8 unit and 6 PostgreSQL tests and migration rollback/re-upgrade.
+- Implemented fixture-only Lever pagination and retries, source-scoped persistence and absence evidence. See docs/LEVER.md and ADR-009. No live integrations or application submissions.
+- Native and Compose python -m pytest -q passed 22 tests each. Compose pytest on tests/schema_integration.py tests/sirene_integration.py tests/collection_integration.py passed 7. API startup and /health passed. Alembic check reported no drift before or after 0004 → 0003 → 0001 → base → head. The fixture alias survived the first downgrade. Disposable stack and volume removed.
+- Ruff check, format --check and uv pip check passed. CI consumes repository quota. No purchases, deployment or permissions changes.
+- Next step is fresh CI and independent review. Live collection is blocked pending provider verification and authorization. No automatic closure on real listings is enabled.
