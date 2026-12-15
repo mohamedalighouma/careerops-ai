@@ -99,3 +99,21 @@ Reconcile the latest GitHub state and [resume checkpoint](docs/engineering/RESUM
 ## 2026-12-15 · CO-004 handbook synchronization
 
 - #19 merged at 72a16e1 with passing main push run 15. Preserved both progress entries and renumbered the collection decision ADR-011. Application code and test inputs are unchanged from 0265921, which passed run 14. Require new CI and independent review on the synchronized head.
+
+## 2026-12-15 · CO-004 delayed board regression on #20
+
+On febf67f, Compose pytest tests/collection_integration.py -k concurrent failed
+for 10 days of skew (ACTIVE with both aliases closed) and passed for equal times.
+The locked alias state now governs closure. A delayed reappearance restores
+visibility while retaining newer job content and last_seen_at. Replay checks remain.
+
+- python -m pytest -q passed 22. Docker Compose checks passed. Disposable
+  PostgreSQL pytest across schema, SIRENE and collection passed 9 including
+  both timing cases, delayed reopening and the live alias guard.
+- API health, Alembic current --check-heads and check passed before and after
+  downgrade through 0003, 0001 and base and upgrade head. Alias retained at 0003.
+- Ruff check . and format --check backend tests migrations passed. Optional
+  format --check . also flags one existing Markdown example in ATS_ENGINE.md,
+  left unchanged to keep this correction scoped.
+- No new migration or spend. Revert this correction to roll back, which restores
+  the delayed closure bug. Await fresh CI and independent review on #20.

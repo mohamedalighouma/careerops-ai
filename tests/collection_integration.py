@@ -11,6 +11,7 @@ import pytest
 import sqlalchemy as sa
 from test_lever import ROW, fixture
 
+from backend.collection import Posting
 from backend.collection.service import _apply, collect
 from backend.database import database_url
 from backend.schema import ingestion_runs, job_sources, jobs, sources
@@ -124,21 +125,23 @@ def test_scan_lifecycle(monkeypatch: pytest.MonkeyPatch) -> None:
     engine.dispose()
 
 
-def test_concurrent_last_alias_closures() -> None:
+@pytest.mark.parametrize("skew", [0, 10])
+def test_concurrent_last_alias_closures(skew: int) -> None:
     """Hold the first closure open until the other finishes or waits on it."""
     engine = sa.create_engine(database_url())
     seen = datetime(2026, 1, 1, tzinfo=UTC)
+    latest = seen + timedelta(days=skew)
     with engine.begin() as conn:
         job = conn.execute(
             jobs.insert()
             .values(
-                title="Shared", status="ACTIVE", first_seen_at=seen, last_seen_at=seen
+                title="Shared", status="ACTIVE", first_seen_at=seen, last_seen_at=latest
             )
             .returning(jobs.c.id)
         ).scalar_one()
         ids = []
-        for board in ("first", "second"):
-            url = f"https://{board}.invalid"
+        for board, stamp in (("first", latest), ("second", seen)):
+            url = f"https://{board}-{skew}.invalid"
             source = conn.execute(
                 sources.insert().values(kind="fixture", url=url).returning(sources.c.id)
             ).scalar_one()
@@ -150,8 +153,8 @@ def test_concurrent_last_alias_closures() -> None:
                     external_id="one",
                     url=url + "/one",
                     content_hash="synthetic",
-                    observed_at=seen,
-                    missing_since=seen + timedelta(days=1),
+                    observed_at=stamp,
+                    missing_since=stamp + timedelta(days=1),
                     missing_scans=1,
                 )
             )
@@ -159,7 +162,8 @@ def test_concurrent_last_alias_closures() -> None:
     pids: Queue[int] = Queue()
 
     def close(conn: sa.Connection, source_id: UUID) -> None:
-        _apply(conn, source_id, [], seen + timedelta(days=4), 2, timedelta(days=2))
+        stamp = latest if source_id == ids[0] else seen
+        _apply(conn, source_id, [], stamp + timedelta(days=4), 2, timedelta(days=2))
 
     def second() -> None:
         with engine.begin() as conn:
@@ -187,5 +191,15 @@ def test_concurrent_last_alias_closures() -> None:
             sa.select(job_sources.c.closed_at).where(job_sources.c.job_id == job)
         ).all()
         assert len(stamps) == 2 and all(stamps)
-        assert conn.scalar(sa.select(jobs.c.status).where(jobs.c.id == job)) == "CLOSED"
+        state = sa.select(jobs.c.status, jobs.c.title, jobs.c.last_seen_at).where(
+            jobs.c.id == job
+        )
+        assert conn.execute(state).one() == ("CLOSED", "Shared", latest)
+        if skew:
+            # A delayed reappearance is fresh for board two only.
+            item = Posting(
+                "one", "Older", f"https://second-{skew}.invalid/one", None, None, None
+            )
+            _apply(conn, ids[1], [item], seen + timedelta(days=5), 2, timedelta(days=2))
+            assert conn.execute(state).one() == ("REOPENED", "Shared", latest)
     engine.dispose()

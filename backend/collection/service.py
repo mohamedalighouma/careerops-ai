@@ -113,10 +113,21 @@ def _apply(
                 status = "REOPENED"
             elif old.content_hash != digest:
                 status = "UPDATED"
+            # A delayed board can restore visibility without replacing newer content.
+            fresh = jobs.c.last_seen_at <= observed
             conn.execute(
                 jobs.update()
-                .where(jobs.c.id == job_id, jobs.c.last_seen_at <= observed)
-                .values(**fields, status=status)
+                .where(
+                    jobs.c.id == job_id,
+                    fresh | jobs.c.status.in_(["CLOSED", "MISSING"]),
+                )
+                .values(
+                    **{
+                        key: sa.case((fresh, value), else_=jobs.c[key])
+                        for key, value in fields.items()
+                    },
+                    status=status,
+                )
             )
         record_observation(
             conn,
@@ -154,7 +165,8 @@ def _apply(
                 closed_at=observed if close else None,
             )
         )
-        # One missing alias cannot hide a vacancy observed on another feed.
+        # The locked aliases determine visibility across boards. last_seen_at
+        # only orders positive observations and may belong to a closed alias.
         other_live = sa.exists().where(
             aliases.job_id == old.job_id,
             aliases.closed_at.is_(None),
@@ -164,6 +176,6 @@ def _apply(
         )
         conn.execute(
             jobs.update()
-            .where(jobs.c.id == old.job_id, jobs.c.last_seen_at < observed, ~other_live)
+            .where(jobs.c.id == old.job_id, ~other_live)
             .values(status="CLOSED" if close else "MISSING")
         )
