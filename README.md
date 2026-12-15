@@ -4,6 +4,8 @@
 
 A personal, AI-assisted career acquisition and recruitment intelligence platform for the French DevOps market.
 
+The [reporter](docs/STATUS.md#event-reporting) separates GitHub evidence from maintainer notes. Confirm live delivery using a linked Actions receipt in #26. Development recovery and reporting are separate.
+
 ## Mission
 Find high-quality direct-employer CDI opportunities in Montpellier and the surrounding 30 km first, then France-wide. Discover jobs and companies, identify hiring signals, support tailored applications, and measure conversion to interviews and offers. Target DevOps, Kubernetes, SRE, Platform Engineering, Cloud, CI/CD and DevSecOps roles. Prefer client final over ESN; distinguish recruiters hiring directly for clients from staffing intermediaries and unknown employers.
 

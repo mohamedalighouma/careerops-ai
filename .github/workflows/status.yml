@@ -1,0 +1,43 @@
+name: Project status
+on:
+  issues:
+    types: [opened, reopened, closed, edited, deleted, transferred]
+  issue_comment:
+    types: [created, edited, deleted]
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: [CI, Status signal]
+    types: [completed]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  report:
+    if: >-
+      github.repository == 'mohamedalighouma/careerops-ai' &&
+      github.ref == 'refs/heads/main' &&
+      github.event.repository.default_branch == 'main' &&
+      github.event.issue.number != 26 &&
+      (github.event_name != 'issue_comment' || github.event.issue.pull_request != null)
+    concurrency:
+      group: careerops-status-26
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      issues: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: reporting
+      - name: Reconcile issue 26
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 -I reporting/status.py
