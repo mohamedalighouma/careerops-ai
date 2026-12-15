@@ -4,7 +4,9 @@ M2 design for [CO-018](https://github.com/mohamedalighouma/careerops-ai/issues/3
 
 **Target: 5,000 successful job observations per hour.** This is a capacity requirement. Market supply determines the number of new vacancies. Prioritize direct employers within 30 km of Montpellier, then DevOps roles across France.
 
-At baseline f96b991, company discovery and source registration use synthetic evidence. The [Lever adapter](../LEVER.md) runs offline. [PR #30](https://github.com/mohamedalighouma/careerops-ai/pull/30) proposes scheduler reservations. A reservation proves a worker can claim work. The end-to-end gate below requires persisted observations. No production throughput is established.
+At baseline f96b991, company discovery and source registration use synthetic evidence. The [Lever adapter](../LEVER.md) runs offline. [PR #30](https://github.com/mohamedalighouma/careerops-ai/pull/30) added [offline scheduler reservations](../CAPACITY.md) on main at 169d837. A reservation proves a worker can claim work. The end-to-end gate below requires persisted observations. No production throughput is established.
+
+See [Machine learning, salary and TJM](MACHINE_LEARNING.md) for downstream analysis. Collection remains independent of inference.
 
 ## Measurement contract
 

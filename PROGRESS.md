@@ -1,8 +1,10 @@
 # Progress and agent handoff
 
-## 2026-12-15 · CO-018 acquisition design
+## 2026-12-15 · CO-018 and CO-019 design
 
-[CO-018](https://github.com/mohamedalighouma/careerops-ai/issues/31) tracks the [Job acquisition architecture](docs/engineering/JOB_ACQUISITION_ENGINE.md). Documentation only on f96b991. Checked relative links and capacity arithmetic. No migration, runtime benchmark, spend or live collection. Reconcile #30 before integrating the worker. Use #31 for evidence and keep fixture and live counts separate.
+[Acquisition](docs/engineering/JOB_ACQUISITION_ENGINE.md) (#31) and [ML with salary and TJM](docs/engineering/MACHINE_LEARNING.md) (#33) in #32. Main 169d837 includes #30 offline scheduling. Checked new links, capacity, scoring and compensation examples. No runtime, trained models, migration, spend or live collection. Next, reconcile ownership and implement offline evidence and benchmark tasks separately.
+
+## Original baseline
 
 Date: 2026-12-13
 Historical baseline: CO-002 merged in #16. CO-003 was in review on #17 at the time of the original entry. See the latest appended entry and GitHub for current state.
@@ -231,3 +233,39 @@ The [review receipt](https://github.com/mohamedalighouma/careerops-ai/pull/27#is
 - [Reproduced disputed ownership](https://github.com/mohamedalighouma/careerops-ai/issues/11#issuecomment-7748421246) with two incorrectly attributed postings. Registration and signals now reject current competing claims. Tests cover revocation, renewal replay, missing and reopened listings, and paging after earlier entries disappear.
 - Final Compose checks passed 72 unit and 14 PostgreSQL tests, health, preservation queries and 0007 → base → head with no drift. Isolated reporter suite passed 15 tests. Ruff check and format --check backend migrations tests passed on Windows and the Linux Git archive. Windows Docker context alone misreported executable bits. Git modes were 100644.
 - See [policy and rollback](docs/DISCOVERY.md). No live provider, paid service, scheduler or production change. Request independent review, verify exact revision CI and check #26. Keep #11 open pending pilot scope. No self-merge.
+
+## 2026-12-15 20:39 UTC · CO-010 scheduling integration preview
+
+- Local codex/co-010-scheduling uses the reviewed #29 snapshot fe7d31d (GitHub 15d6691) while #29 remains open. Preserved original scheduler checkpoint d540055. [#10 evidence](https://github.com/mohamedalighouma/careerops-ai/issues/10#issuecomment-7749057096).
+- [Synthetic benchmark](docs/CAPACITY.md) exercised 500k companies and 1M historical jobs. The local scheduler reserves weighted batches, debits fixture quotas and fences expired claims. Scheduled fixture scans roll back on stale completion. No live access, activation or paid services.
+- Migration 0008 follows 0007. Disposable Compose passed 87 unit, 17 PostgreSQL and 15 isolated reporter tests, concurrency repeat, health, downgrade through base, registration preservation and upgrade to head. No drift. Ruff check and format passed locally and in Linux on 40 files.
+- Verify main matches the reviewed base after external integration. Reconcile any changes before publishing #10. Preserve quota state before downgrade. Concurrent scale, provider controls and pilot approval remain open.
+
+## 2026-12-15 20:43 UTC · CO-010 scheduled ownership validation
+
+- Reproduced a revoked board accepting a previously issued lease (16 PostgreSQL tests passed, one failed). Added registration, age and ownership checks before reservation, scan and completion. The regression verifies no additional quota debit after revocation.
+- Disposable rerun passed 87 unit, 17 PostgreSQL and 15 isolated reporter tests, concurrency repeat and health. Ruff passed locally and in Linux on 40 files. No schema changes or provider calls. Disable scheduled fixtures before any rollback to avoid accepting revoked claims.
+- The synthetic queue timing excludes the new ownership query. Profile separately. Verify main after #29 before publication.
+
+## 2026-12-15 20:46 UTC · CO-010 ownership read costs
+
+- Scoped scheduled scan and completion checks to source board history. Verified that unregistered rivals still block both queries and that withdrawal restores eligibility. The provider-wide reservation path remains unoptimized.
+- [Synthetic sample](docs/CAPACITY.md) on 500k companies, 10k claims and one registered source measured 2.007 ms targeted versus 574.309 ms full median over three reads each. No live operations or costs.
+- Compose passed 87 unit, 17 PostgreSQL, 15 reporter tests, concurrency repeat, health, migration rollback and drift. Ruff passed locally and in Linux on 40 files. Revert this increment to restore full verification without schema changes. Await #29 before publication.
+
+## 2026-12-15 20:50 UTC · CO-010 provider reservation
+
+- Replaced four repeated ownership queries with one statement restricted to due sources and their historical claimants. Regression verifies an unscheduled rival blocks reservation.
+- [Benchmark](docs/CAPACITY.md) measured one due source at 1,623.135 ms median before and 14.575 ms after, three trials each. Dense queues remain unmeasured.
+- Compose passed 87 unit, 17 PostgreSQL and 15 reporter tests, health, migration rollback and drift. Ruff passed locally and in Linux on 40 files. No schema change or live cost. Revert this increment to restore the previous reservation path. Reconcile after #29.
+
+## 2026-12-15 20:52 UTC · CO-010 dense provider reservations
+
+- [Full benchmark](docs/CAPACITY.md) exercised the scheduler with 10,000 due registrations, 500k synthetic companies and 1M historical jobs. Three trials verified exact persisted tokens, 150 leases across four tiers and exhaustion of 900 simulated credits. Median reserve time was 1,125.736 ms. No provider calls or costs.
+- Disposable Compose passed 87 unit, 17 PostgreSQL and 15 reporter tests, health, migration rollback and drift. Ruff passed locally and in Linux on 40 files. Benchmark-only change, reversible without schema changes. Next measure concurrent contention and reconcile #29 before publication.
+
+## 2026-12-15 20:55 UTC · CO-010 independent review handoff
+
+- [#29](https://github.com/mohamedalighouma/careerops-ai/pull/29) merged externally at f96b9916b45decc7642185d39d9fdd0803f14446. Zero changed files against the tested base 15d6691. [Main CI](https://github.com/mohamedalighouma/careerops-ai/actions/runs/49644874201) and [reporting](https://github.com/mohamedalighouma/careerops-ai/actions/runs/49644874239) passed.
+- [Two-session experiment](docs/CAPACITY.md) verified 150 distinct leases in 1.607 seconds including both commits on 10,000 due fixtures. One trial only. No live calls, deployment or new costs.
+- Final Compose passed 87 unit, 17 PostgreSQL and 15 isolated reporter tests, health, downgrade through 0007 to base, registration preservation, upgrade to 0008 and drift checks. Ruff passed locally and in Linux on 40 files. Stop consumers and preserve quotas before downgrade. Require independent review and CI before integration.
