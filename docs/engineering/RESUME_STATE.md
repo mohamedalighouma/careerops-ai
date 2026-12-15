@@ -1,13 +1,13 @@
-# Resume checkpoint · 2026-12-15 21:14 UTC
+# Resume checkpoint · 2026-12-15 21:23 UTC
 
-V1 M2 · one local worker. Verify [dashboard](https://github.com/mohamedalighouma/careerops-ai/issues/26), PRs,
+V1 M2 · one local worker. Verify open PRs, [dashboard](https://github.com/mohamedalighouma/careerops-ai/issues/26),
 issue claims and [recovery](GOAL_RECOVERY.md) before resuming.
 
-- Main 169d8374f4384f94cf72b5461e17b32968333d5e includes #30. Local e52d6f0
-  matches tree b31cceca5875cf373133690962b433c9caf0cce0. Never push synthetic local history.
-- [#6](https://github.com/mohamedalighouma/careerops-ai/issues/6) local codex/co-006-shared-quotas in co006-feeds/careerops-ai.
-  [Tests](../../PROGRESS.md) and [contracts](../FEEDS.md) cover fixture
-  ingestion through migration 0009. Continue [#34](https://github.com/mohamedalighouma/careerops-ai/pull/34) after timestamp correction.
-  Verify head CI and independent review. No self-approval or self-merge.
-- Reconcile documentation #32 and acquisition requirements #31. Keep
-  providers disabled. No live pilot or automatic restart verified.
+- Main c3b8ed33f8d1bb9eed6e4bea72bc11d0727cf999 includes #32 and #34. Local 5940271
+  matches tree e63e83a18e0553dac0443c8f94e0a2c640e2b51c. Never push synthetic history.
+- [#31](https://github.com/mohamedalighouma/careerops-ai/issues/31) local codex/co-018-observations in co018-worker/careerops-ai.
+  [Checks](../../PROGRESS.md) cover the [worker and receipt API](../FIXTURE_WORKER.md).
+  Check for an existing PR before publishing. Recheck exact head CI,
+  independent review and integration. No self-approval or self-merge.
+- Keep #31 open for acquisition history, replay and sustained measurement.
+  No hourly target verified. Keep live providers disabled. No verified restart.

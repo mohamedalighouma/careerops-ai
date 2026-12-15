@@ -41,6 +41,8 @@ jobs:
           docker compose run --rm --no-deps migrate alembic current --check-heads
           docker compose run --rm --no-deps migrate alembic check
           docker compose run --rm --no-deps -e POSTGRES_PASSWORD -e POSTGRES_HOST=postgres -e POSTGRES_DB=careerops -e POSTGRES_USER=careerops checks python -m pytest -q -p no:cacheprovider tests/schema_integration.py tests/sirene_integration.py tests/collection_integration.py tests/discovery_integration.py tests/careers_integration.py tests/feeds_integration.py
+          docker compose run --rm --no-deps migrate alembic downgrade 0009
+          docker compose exec -T postgres psql -U careerops -d careerops -Atc "SELECT count(*) FROM job_sources WHERE url='https://jobs.lever.co/scheduled/a'" | grep -qx 1
           docker compose run --rm --no-deps migrate alembic downgrade 0008
           docker compose exec -T postgres psql -U careerops -d careerops -Atc "SELECT count(*) FROM job_sources WHERE url='https://jobs.invalid/feed-a'" | grep -qx 1
           docker compose run --rm --no-deps migrate alembic downgrade 0007

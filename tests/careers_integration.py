@@ -10,9 +10,11 @@ from test_lever import ROW
 
 from backend.careers import current_board, inspect_careers
 from backend.collection import service
+from backend.collection.accounting import capture_commits, hourly_count
 from backend.collection.lever import Lever
 from backend.collection.reservations import registered_sources, reserve
 from backend.collection.service import collect
+from backend.collection.worker import run_batch
 from backend.database import database_url
 from backend.discovery import discover
 from backend.registration import (
@@ -24,6 +26,7 @@ from backend.registration import (
 from backend.schema import (
     career_checks,
     companies,
+    fixture_observations,
     ingestion_runs,
     job_sources,
     jobs,
@@ -399,18 +402,88 @@ def test_scheduled_collection(monkeypatch: pytest.MonkeyPatch) -> None:
             )
             == "a"
         )
+
+    # Fund the worker and simulate the next due interval.
+    def make_due() -> None:
+        with engine.begin() as conn:
+            conn.execute(
+                scan_queue.update()
+                .where(scan_queue.c.source_id == source)
+                .values(due_at=stamp, expires_at=None, token=None)
+            )
+
+    make_due()
+    with engine.begin() as conn:
+        conn.execute(
+            scan_quotas.update()
+            .where(scan_quotas.c.provider == "lever")
+            .values(requests=18, credits=18)
+        )
+    with engine.connect() as conn:
+        assert reserve(conn, "lever", slots=1, source_ids=frozenset()) == []
+    failed = http.MockTransport(lambda _: http.Response(503))
+    assert run_batch(engine, {source: failed}, slots=1, enable_fixtures=True) == {
+        source: "failed"
+    }
+    with engine.connect() as conn:
+        assert (
+            conn.scalar(
+                sa.select(sources.c.last_success_at).where(sources.c.id == source)
+            )
+            == stamp
+        )
+    make_due()
+    responses = iter(
+        [
+            http.Response(429),
+            http.Response(
+                200, json=[ROW | {"hostedUrl": "https://jobs.lever.co/scheduled/a"}]
+            ),
+            http.Response(200, json=[]),
+        ]
+    )
+    transport = http.MockTransport(lambda _: next(responses))
+    assert run_batch(engine, {source: transport}, slots=1, enable_fixtures=True) == {
+        source: "succeeded"
+    }
+    assert run_batch(engine, {source: transport}, slots=1, enable_fixtures=True) == {}
+    with engine.connect() as conn:
+        assert (
+            conn.scalar(
+                sa.select(sa.func.count())
+                .select_from(ingestion_runs)
+                .where(ingestion_runs.c.source_id == source)
+            )
+            == 3
+        )
+        assert (
+            conn.scalar(
+                sa.select(scan_quotas.c.credits).where(
+                    scan_quotas.c.provider == "lever"
+                )
+            )
+            == 6
+        )
+    make_due()
     with engine.begin() as conn:
         conn.execute(
             scan_quotas.update()
             .where(scan_quotas.c.provider == "lever")
             .values(requests=12, credits=12)
         )
-        conn.execute(
-            scan_queue.update()
-            .where(scan_queue.c.source_id == source)
-            .values(due_at=stamp)
-        )
         (second,) = reserve(conn, "lever", slots=1)
+    with engine.connect() as conn, pytest.raises(RuntimeError, match="Unresolved"):
+        hourly_count(conn, stamp.replace(minute=0, second=0, microsecond=0))
+    assert capture_commits(engine) == 2
+    assert capture_commits(engine) == 0
+    with engine.connect() as conn:
+        receipts = conn.execute(sa.select(fixture_observations)).all()
+        assert len(receipts) == 2 and len({row.job_id for row in receipts}) == 1
+        for row in receipts:
+            assert row.committed_at > stamp
+            hour = row.committed_at.replace(minute=0, second=0, microsecond=0)
+            assert hourly_count(conn, hour) == 1
+            assert hourly_count(conn, hour - timedelta(hours=2)) == 0
     rival = "005555564"
     with engine.begin() as conn:
         conn.execute(

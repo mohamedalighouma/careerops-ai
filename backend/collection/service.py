@@ -18,7 +18,14 @@ from backend.collection.reservations import (
     registered_sources,
 )
 from backend.provenance import record_observation
-from backend.schema import ingestion_runs, job_sources, jobs, scan_queue, sources
+from backend.schema import (
+    fixture_observations,
+    ingestion_runs,
+    job_sources,
+    jobs,
+    scan_queue,
+    sources,
+)
 
 
 def collect(
@@ -88,15 +95,17 @@ def collect(
             error = str(exc)
             listings = []
         else:
-            _apply(conn, source.id, listings, observed, misses, grace)
+            applied = _apply(conn, source.id, listings, observed, misses, grace)
             conn.execute(
                 sources.update()
                 .where(sources.c.id == source.id)
                 .values(last_success_at=observed, cursor=observed.isoformat())
             )
         status = "failed" if error is not None else "succeeded"
-        conn.execute(
-            ingestion_runs.insert().values(
+        run_id = conn.scalar(
+            ingestion_runs.insert()
+            .returning(ingestion_runs.c.id)
+            .values(
                 source_id=source.id,
                 started_at=started,
                 finished_at=datetime.now(UTC),
@@ -111,6 +120,14 @@ def collect(
             and not complete(conn, lease, next_due)
         ):
             raise RuntimeError("Lease completion rejected")
+        if lease is not None and status == "succeeded" and applied:
+            conn.execute(
+                fixture_observations.insert(),
+                [
+                    {"run_id": run_id, "external_id": key, "job_id": job}
+                    for key, job in applied
+                ],
+            )
         return status
 
 
@@ -123,7 +140,8 @@ def _apply(
     grace: timedelta,
     *,
     incremental: bool = False,
-) -> None:
+) -> list[tuple[str, UUID]]:
+    applied = []
     aliases = job_sources.c
     scope = aliases.source_id == source_id
     if incremental:
@@ -186,6 +204,7 @@ def _apply(
                     status=status,
                 )
             )
+        applied.append((item.external_id, job_id))
         record_observation(
             conn,
             source_id=source_id,
@@ -209,7 +228,7 @@ def _apply(
         )
 
     if incremental:
-        return
+        return applied
 
     for old in existing.values():
         if old.closed_at or old.observed_at >= observed:
@@ -240,3 +259,4 @@ def _apply(
             .where(jobs.c.id == old.job_id, ~other_live)
             .values(status="CLOSED" if close else "MISSING")
         )
+    return applied

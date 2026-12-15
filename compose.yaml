@@ -1,6 +1,7 @@
 services:
   postgres:
     image: postgres:17-alpine
+    command: ["postgres", "-c", "track_commit_timestamp=on"]
     environment: &database
       POSTGRES_DB: ${POSTGRES_DB:-careerops}
       POSTGRES_USER: ${POSTGRES_USER:-careerops}

@@ -285,3 +285,10 @@ The [review receipt](https://github.com/mohamedalighouma/careerops-ai/pull/27#is
 
 - [Review finding](https://github.com/mohamedalighouma/careerops-ai/pull/34#discussion_r4936854847) reproduced in tests/feeds_integration.py. TheirStack discovery evidence returned null before correction. Added nullable UTC source_discovered_at in pending revision 0009. Preserve existing adapter hashes when absent. Export discovery metadata before downgrade.
 - Regression covers non-UTC input distinct from observation and publication, plus Adzuna creation time. Disposable Compose passed 100 unit, 19 PostgreSQL and 15 reporter tests. Ruff passed locally and in Linux on 45 files. No live operations. Request fresh review on #34.
+
+## 2026-12-15 21:23 UTC · CO-018 bounded fixture worker and committed receipts
+
+- [#32](https://github.com/mohamedalighouma/careerops-ai/pull/32) and [#34](https://github.com/mohamedalighouma/careerops-ai/pull/34) integrated externally. Main c3b8ed33f8d1bb9eed6e4bea72bc11d0727cf999 passed [CI](https://github.com/mohamedalighouma/careerops-ai/actions/runs/49650121411) and [reporting](https://github.com/mohamedalighouma/careerops-ai/actions/runs/49650121276).
+- [#31](https://github.com/mohamedalighouma/careerops-ai/issues/31) reuses the scheduler and fixture-only Lever adapter. Migration 0010 records applied listings with each successful leased run. Local Compose enables PostgreSQL commit timestamps. See [accounting, limitations and rollback](docs/FIXTURE_WORKER.md).
+- Disposable Compose passed 101 unit, 19 PostgreSQL and 15 isolated reporter tests. Verified registration, failed transport, retry, lease fencing, restart, timestamp capture and distinct hourly counts. Ruff passed locally and in Linux on 49 files. No live access, paid services or throughput claim.
+- Next verify independent review and CI. Keep #31 open for export, recovery and three-hour capacity evidence.
