@@ -141,6 +141,10 @@ def verified_domain(conn: sa.Connection, siren: str) -> str | None:
 
 
 def current_domain(siren: str) -> sa.Select:
+    return verified_domains().where(companies.c.siren == siren)
+
+
+def verified_domains() -> sa.Select:
     """Filter only after choosing the latest decision so conflicts revoke visibility."""
     company = companies.c
     latest = _latest(company.id).correlate(companies).lateral()
@@ -149,7 +153,6 @@ def current_domain(siren: str) -> sa.Select:
         sa.select(check.domain, check.company_id, check.observed_at)
         .select_from(companies.join(latest, sa.true()))
         .where(
-            company.siren == siren,
             company.active.is_(True),
             company.siren == check.siren,
             company.legal_name == check.legal_name,

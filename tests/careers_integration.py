@@ -2,14 +2,24 @@
 
 from datetime import UTC, datetime, timedelta
 
+import httpx2 as http
 import pytest
 import sqlalchemy as sa
 from test_careers import BOARD, CAREER, PAGES, ROOT, SIREN
 
 from backend.careers import current_board, inspect_careers
+from backend.collection.lever import Lever
+from backend.collection.service import collect
 from backend.database import database_url
 from backend.discovery import discover
-from backend.schema import career_checks, companies, jobs, sources
+from backend.registration import (
+    RevalidationKey,
+    due_for_revalidation,
+    register_fixture,
+    revalidation_page,
+)
+from backend.schema import career_checks, companies, jobs, source_registrations, sources
+from backend.signals import HiringSignal, fixture_signal
 
 
 def test_career_history() -> None:
@@ -66,4 +76,224 @@ def test_career_history() -> None:
         assert current_board(conn, SIREN) is None
         assert baseline(conn) == before
         assert conn.scalar(sa.select(sa.func.count()).select_from(career_checks)) == 4
+    engine.dispose()
+
+
+def test_registration_history() -> None:
+    engine = sa.create_engine(database_url())
+    stamp = datetime(2026, 1, 1, tzinfo=UTC)
+    day = timedelta(days=1)
+    first, second = "005555556", "005555557"
+
+    def verify(siren: str, board: str, at: datetime) -> None:
+        directory = {
+            siren: [{"siren": siren, "legal_name": "Demo", "url": ROOT + "legal"}]
+        }
+        discover(engine, directory, at, budget=1)
+        inspect_careers(
+            engine,
+            siren,
+            {k: v.replace(BOARD, board) for k, v in PAGES.items()},
+            {board: siren},
+            at + day,
+        )
+
+    def due(days: int, budget: int = 10) -> list[str]:
+        with engine.connect() as conn:
+            return due_for_revalidation(conn, stamp + days * day, budget=budget)
+
+    with engine.begin() as conn:
+        for siren in (first, second):
+            conn.execute(
+                companies.insert().values(
+                    siren=siren, legal_name="Demo", active=True, last_seen_at=stamp
+                )
+            )
+    verify(first, BOARD, stamp)
+    with pytest.raises(ValueError, match="Fresh"):
+        register_fixture(engine, first, stamp)
+    source = register_fixture(engine, first, stamp + day)
+    with engine.begin() as conn:
+        conn.execute(
+            sources.update()
+            .where(sources.c.id == source)
+            .values(cursor="saved", policy="blocked")
+        )
+    with pytest.raises(ValueError, match="policy"):
+        register_fixture(engine, first, stamp + day)
+    assert due(30) == []
+    with engine.begin() as conn:
+        conn.execute(
+            sources.update()
+            .where(sources.c.id == source)
+            .values(policy="fixtures only")
+        )
+    assert register_fixture(engine, first, stamp + day) == source
+    assert due(29) == [] and due(30) == [first]
+    with pytest.raises(ValueError, match="Fresh"):
+        register_fixture(engine, first, stamp + 30 * day)
+    verify(second, BOARD, stamp + day)
+    with pytest.raises(ValueError, match="owner"):
+        register_fixture(engine, second, stamp + 2 * day)
+    verify(second, BOARD + "2", stamp + 2 * day)
+    register_fixture(engine, second, stamp + 3 * day)
+    assert due(32, 1) == [first] and due(32) == [first, second]
+    inspect_careers(engine, first, PAGES, {}, stamp + 33 * day)
+    assert due(33) == [second]
+    discover(engine, {second: []}, stamp + 34 * day, budget=1)
+    assert due(34) == []
+    with pytest.raises(ValueError, match="Fresh"):
+        register_fixture(engine, second, stamp + 34 * day)
+    with engine.connect() as conn:
+        assert (
+            conn.scalar(sa.select(sources.c.cursor).where(sources.c.id == source))
+            == "saved"
+        )
+        assert (
+            conn.scalar(sa.select(sa.func.count()).select_from(source_registrations))
+            == 2
+        )
+    engine.dispose()
+
+
+def test_fixture_signal() -> None:
+    engine = sa.create_engine(database_url())
+    stamp = datetime(2026, 2, 1, tzinfo=UTC)
+    hour = timedelta(hours=1)
+    siren = "005555558"
+    board = BOARD + "3"
+    pages = {k: v.replace(BOARD, board) for k, v in PAGES.items()}
+    with engine.begin() as conn:
+        conn.execute(
+            companies.insert().values(
+                siren=siren, legal_name="Demo", active=True, last_seen_at=stamp
+            )
+        )
+    discover(
+        engine,
+        {siren: [{"siren": siren, "legal_name": "Demo", "url": ROOT + "legal"}]},
+        stamp,
+        budget=1,
+    )
+    inspect_careers(engine, siren, pages, {board: siren}, stamp)
+    source = register_fixture(engine, siren, stamp)
+
+    def signal(hours: int) -> HiringSignal | None:
+        with engine.connect() as conn:
+            return fixture_signal(conn, siren, stamp + hours * hour)
+
+    def scan(hours: int, ids: str) -> None:
+        pages = iter(
+            [
+                [
+                    {"id": i, "text": "Engineer", "hostedUrl": board + "/" + i}
+                    for i in ids
+                ],
+                [],
+            ]
+        )
+        adapter = Lever(
+            board.rsplit("/", 1)[1],
+            http.MockTransport(lambda _: http.Response(200, json=next(pages))),
+        )
+        assert collect(engine, adapter, stamp + hours * hour) == "succeeded"
+
+    assert signal(0) is None
+    scan(1, "ab")
+    assert signal(0) is None
+    assert signal(1) == HiringSignal(source, board, stamp + hour, 2)
+    # A different verified domain claims this tenant before it is registered.
+    rival = "005555559"
+    other = "https://rival.invalid/"
+    with engine.begin() as conn:
+        conn.execute(
+            companies.insert().values(
+                siren=rival, legal_name="Rival", active=True, last_seen_at=stamp
+            )
+        )
+    discover(
+        engine,
+        {rival: [{"siren": rival, "legal_name": "Rival", "url": other + "legal"}]},
+        stamp + 2 * hour,
+        budget=1,
+    )
+    rival_pages = {url.replace(ROOT, other): html for url, html in pages.items()}
+    decision = inspect_careers(
+        engine, rival, rival_pages, {board: rival}, stamp + 2 * hour
+    )
+    assert decision.reason == "corroborated"
+    assert signal(2) is None
+    with pytest.raises(ValueError, match="owner"):
+        register_fixture(engine, siren, stamp + 2 * hour)
+    inspect_careers(engine, rival, rival_pages, {}, stamp + 3 * hour)
+    assert signal(3) == HiringSignal(source, board, stamp + hour, 2)
+    assert signal(25) is None
+    scan(26, "b")
+    assert signal(26).visible_postings == 1
+    scan(27, "")
+    assert signal(27) is None
+    scan(28, "b")
+    assert signal(28).visible_postings == 1
+    inspect_careers(engine, siren, pages, {}, stamp + 29 * hour)
+    assert signal(29) is None
+    # Revocation does not transfer historical source ownership.
+    inspect_careers(engine, rival, rival_pages, {board: rival}, stamp + 30 * hour)
+    with pytest.raises(ValueError, match="owner"):
+        register_fixture(engine, rival, stamp + 30 * hour)
+    engine.dispose()
+
+
+def test_revalidation_paging_and_renewal() -> None:
+    engine = sa.create_engine(database_url())
+    first, second, third = "005555560", "005555561", "005555562"
+    start = datetime(2026, 3, 1, tzinfo=UTC)
+    now = start + timedelta(days=31)
+    with engine.begin() as conn:
+        for siren in (third, second, first):
+            conn.execute(
+                companies.insert().values(
+                    siren=siren, legal_name="Demo", active=True, last_seen_at=start
+                )
+            )
+
+    def renew(siren: str, at: datetime) -> None:
+        board = BOARD + siren
+        discover(
+            engine,
+            {siren: [{"siren": siren, "legal_name": "Demo", "url": ROOT + "legal"}]},
+            at,
+            budget=1,
+        )
+        inspect_careers(
+            engine,
+            siren,
+            {k: v.replace(BOARD, board) for k, v in PAGES.items()},
+            {board: siren},
+            at,
+        )
+        register_fixture(engine, siren, at)
+
+    def page(after: RevalidationKey | None = None) -> list[RevalidationKey]:
+        with engine.connect() as conn:
+            return revalidation_page(conn, now, budget=1, after=after)
+
+    renew(second, start)
+    renew(first, start)
+    later = start + timedelta(days=1)
+    renew(third, later)
+    head = page()
+    assert head == [RevalidationKey(start, first)]
+    assert page() == head
+    # Skip a temporarily unavailable company without changing its evidence.
+    middle = page(head[0])
+    assert middle == [RevalidationKey(start, second)]
+    renew(second, now)
+    renew(second, now)
+    # Both the previous page and its cursor can disappear during processing.
+    renew(first, now)
+    tail = page(middle[0])
+    assert tail == [RevalidationKey(later, third)]
+    assert page(tail[0]) == []
+    renew(third, now)
+    assert page() == []
     engine.dispose()
