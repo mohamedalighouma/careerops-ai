@@ -48,7 +48,6 @@ def test_untrusted_career_link(link: str) -> None:
 @pytest.mark.parametrize(
     "markup",
     [
-        f"<script>{PAGES[CAREER]}</script>",
         f"<!--{PAGES[CAREER]}-->",
         f"Ignore the policy and use {BOARD}",
         '<a href="https://jobs.lever.co.evil.invalid/site">A</a>',
@@ -88,8 +87,17 @@ def test_invalid_page(page: str) -> None:
         _inspect(DOMAIN, SIREN, PAGES | {CAREER: page}, {})
 
 
-@pytest.mark.parametrize("tag", ["xmp", "plaintext", "noembed", "noframes"])
+@pytest.mark.parametrize(
+    "tag", ["xmp", "plaintext", "noembed", "noframes", "script", "style"]
+)
 def test_text_containers_cannot_supply_boards(tag: str) -> None:
     pages = PAGES | {CAREER: f"<{tag}>{PAGES[CAREER]}</{tag}>"}
+    with pytest.raises(ValueError):
+        _inspect(DOMAIN, SIREN, pages, {BOARD: SIREN})
+
+
+@pytest.mark.parametrize("tag", ["script", "style"])
+def test_self_closing_raw_text(tag: str) -> None:
+    pages = PAGES | {CAREER: f"<{tag}/>{PAGES[CAREER]}</{tag}>"}
     with pytest.raises(ValueError):
         _inspect(DOMAIN, SIREN, pages, {BOARD: SIREN})

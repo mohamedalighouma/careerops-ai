@@ -159,3 +159,13 @@ separate formal approval was visible. Continued #11 on feat/CO-011-career-links.
   company domain and alias at their respective checks. Upgrade head passed.
 - Await independent review and CI. Keep #11 open for policy registration,
   revalidation, additional providers and hiring signals. See docs/DISCOVERY.md.
+
+### #24 correction for review thread 4934841639
+
+On 61d54ea, python -m pytest -q tests/test_careers.py -k self_closing
+failed for script and style. Removed both tags from the supported fixture
+format and covered ordinary and self-closing forms. Explicit links still pass.
+Local and Compose python -m pytest -q passed 62. Ruff lint and format passed
+on 31 files. Repeated the disposable Compose checks above with 11 PostgreSQL
+tests, health, downgrade, retention, re-upgrade and drift checks passing.
+No migration change or spend. Request fresh CI and independent review.

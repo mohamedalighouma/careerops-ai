@@ -100,7 +100,8 @@ There is no network transport, browser, script execution or URL guessing.
 
 Each check allows two pages, 65,536 characters per inspected page, 64 links
 per page, 512 characters per link and one owner lookup. Missing required
-pages, unsupported tags, ambiguous href attributes or budget errors abort the
+pages, unsupported tags (including script and style in any form), ambiguous
+href attributes or budget errors abort the
 transaction. Only supply complete fixtures. This parser does not verify HTML
 completeness, browser rendering, ownership in the real world or live policy.
 

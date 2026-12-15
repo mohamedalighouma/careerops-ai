@@ -50,8 +50,6 @@ class _Links(HTMLParser):
             "strong",
             "h1",
             "h2",
-            "script",
-            "style",
         }:
             raise ValueError("Unsupported fixture markup")
         if tag != "a":
