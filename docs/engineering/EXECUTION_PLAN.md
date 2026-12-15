@@ -25,8 +25,8 @@ Verified main 44381cff6858c7345773a761ee6d8577f0b8b146 includes #19, #20, #21, #
 
 ## Near-term sequencing
 
-1. CO-017 governance needs independent review and eligible owner or maintainer integration. Verify main CI and reconcile the effective policy.
-2. Test reporting fixtures offline and integrate reporting separately. Verify a real event and guarded routine merge or record the precise missing capability.
+1. #27 merged and main CI 28 passed. Verify adoption because the independent review receipt followed the merge.
+2. Reporting fixtures passed locally. Verify independent integration and actual delivery on #26. Verify a real event and guarded routine merge or record the precise missing capability.
 3. Resume #11 source registration, policy and revalidation. Keep collection disabled until separately authorized.
 4. Add durable collection scheduling, lifecycle and domain-event foundations as small reviewed slices. Capture funnel events early even before analytics UI.
 5. Complete first usable regional Job Radar before national expansion and advanced infrastructure.

@@ -4,7 +4,7 @@ Date: 2026-12-13
 Historical baseline: CO-002 merged in #16. CO-003 was in review on #17 at the time of the original entry. See the latest appended entry and GitHub for current state.
 
 ## Next action
-Reconcile the latest GitHub state and [resume checkpoint](docs/engineering/RESUME_STATE.md). CO-004 merged in #20. CO-011 domain evidence merged in #21. Career links merged in #24. CO-017 governance needs independent review and eligible owner or maintainer integration before reporting automation.
+Reconcile the latest GitHub state and [resume checkpoint](docs/engineering/RESUME_STATE.md). CO-004 merged in #20. CO-011 domain evidence merged in #21. Career links merged in #24. CO-017 governance merged in #27. Confirm adoption and verify the separate reporting PR and delivery.
 
 ## Blockers / owner approvals
 - Original entry reported local hourly Codex checks. Current execution status must be verified; do not assume schedules remain active.
@@ -201,3 +201,21 @@ passed. One local checkout on docs/CO-017-routine-integration for [#25](https://
   and independent revert. Existing policy controls this PR. No self-approval.
   Link the exact commit, CI and review in the issue and PR as evidence arrives.
   Prepare offline reporting fixtures separately. No activation before adoption.
+
+## 2026-12-15 19:21 UTC · CO-017 event reporting
+
+[Governance PR #27](https://github.com/mohamedalighouma/careerops-ai/pull/27) merged externally at 5a0fbdea248bedc3c196eb8c2625af969cc65cf5.
+[CI 27](https://github.com/mohamedalighouma/careerops-ai/actions/runs/49624057724) and [main CI 28](https://github.com/mohamedalighouma/careerops-ai/actions/runs/49624241303) passed.
+The [review receipt](https://github.com/mohamedalighouma/careerops-ai/pull/27#issuecomment-7746729141) arrived 64 seconds after merge.
+[Requested confirmation](https://github.com/mohamedalighouma/careerops-ai/pull/27#issuecomment-7746753956) before using delegated merge authority.
+
+- Prepared feat/CO-017-event-reporting in a separate worktree from verified main.
+  Default-branch reconciliation uses the built-in token, a fixed issue target,
+  no PR execution and a read-only summary on write failure. No paid service,
+  repository setting, personal credential, deployment or application migration.
+- python -I -m unittest discover -s reporting -p 'test_*.py' passed 15 offline.
+  Ruff passed on reporting. PyYAML 6.0.3 in a temporary directory parsed three
+  workflows. This verifies syntax only. See [operations](docs/STATUS.md).
+- Existing local heartbeat now checks this thread only. No automatic recovery
+  receipt. Reporting delivery remains unverified until a real main event.
+  Revert the workflow and use manual #26 updates if needed.

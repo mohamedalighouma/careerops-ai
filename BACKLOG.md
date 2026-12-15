@@ -22,4 +22,4 @@ GitHub Issues are the execution queue; keep this document aligned with them. The
 | CO-016 | Documentation | Presentation (#22) | CO-015 | Original binary verification pending after #23 |
 | CO-017 | Governance | Routine integration and reporting (#25) | #24 | Independent adoption, guarded routine integration and verified dashboard events |
 
-Use [#26](https://github.com/mohamedalighouma/careerops-ai/issues/26) for current evidence. CO-001–004 and CO-015 are integrated. #11 has fixture domain and board verification. Prioritize #25, then resume source policies and revalidation on #11. Keep one active implementation PR and one worker. Independent local preparation follows AGENTS.md.
+Use [#26](https://github.com/mohamedalighouma/careerops-ai/issues/26) for current evidence. CO-001–004 and CO-015 are integrated. #11 has fixture domain and board verification. Governance #27 merged. Confirm its review timing and verify automatic delivery on #25, then resume source policies and revalidation on #11. Keep one active implementation PR and one worker. Independent local preparation follows AGENTS.md.

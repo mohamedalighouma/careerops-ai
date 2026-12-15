@@ -70,3 +70,7 @@ Owner direction recorded in [#25](https://github.com/mohamedalighouma/careerops-
 Standing authorization removes repeated routine confirmation. Codex may execute a guarded routine merge of its implementation only after independent review, all required separate approvals and successful current CI. Never self-approve or integrate delegation changes. ChatGPT retains its existing independent role. Preserve one published implementation and one worker. Isolate independent local preparation and reconcile before publication. [Dashboard #26](https://github.com/mohamedalighouma/careerops-ai/issues/26) records evidence without rewriting main. Automatic reporting is a separate change.
 
 Rollback by owner revocation or independently reviewed revert. Stop affected merges immediately on revocation. No runtime, credential, protection, spending or deployment changes.
+
+## ADR-015 — Default-branch status reporting
+
+For #25, keep #26 as the only status target. Separate the unprivileged PR signal from the trusted metadata reader and writer. Hash only stable evidence. Preserve operator notes and report missing facts as unknown. Use manual dispatch and read-only job summaries for recovery. No main rewrites, development dispatch, approvals, merges or payments. See [status operations](docs/STATUS.md).

@@ -1,6 +1,6 @@
 # CareerOps AI status and evidence
 
-[Project dashboard #26](https://github.com/mohamedalighouma/careerops-ai/issues/26) is the single reporting record. Keep it open. Use the timestamp and source links to assess freshness. The current procedure is manual. [CO-017](https://github.com/mohamedalighouma/careerops-ai/issues/25) tracks the separate event-driven workflow and real delivery test. No automatic refresh or unattended execution is established here.
+[Project dashboard #26](https://github.com/mohamedalighouma/careerops-ai/issues/26) is the single reporting record. Keep it open. Use the timestamp and source links to assess freshness. Use manual refresh until the default-branch workflow has a verified delivery receipt. [CO-017](https://github.com/mohamedalighouma/careerops-ai/issues/25) tracks the separate event-driven workflow and real delivery test. A successful fixture test alone establishes no live delivery.
 
 ## Refresh after each meaningful increment
 
@@ -27,3 +27,27 @@ Keep stable instructions and architecture in Git. Attach the resulting SHA and l
 ## Integration and recovery
 
 [AGENTS.md](../AGENTS.md) on trusted main governs integration. A feature branch cannot authorize its own merge. A failed or unsupported guard, unclear actor eligibility or missing review evidence blocks the merge. Record the precise failure without exposing credentials. Continue isolated local preparation under the [Git workflow](engineering/GIT_WORKFLOW.md). Before a limit, checkpoint the exact next operation, tests and dependencies. Follow [recovery](engineering/GOAL_RECOVERY.md) and never launch a duplicate session.
+
+## Event reporting
+
+[Project status](https://github.com/mohamedalighouma/careerops-ai/actions/workflows/status.yml) runs after integration on issue changes, PR conversation comments, main pushes, completion of CI or Status signal, and manual dispatch on main. The unprivileged Status signal job handles PR changes and submitted, edited or dismissed reviews. It receives no repository permissions and performs no checkout. Review thread resolution alone may require a manual refresh. No periodic runner or new account is needed.
+
+The writer checks the repository and main ref, uses pinned checkout at the event SHA with credentials discarded and runs only the main revision of reporting/status.py in isolated Python. It reads no artifacts, cache, PR code or executable event input. Only this reporting job requests issues write plus read access to contents, PRs and Actions. The token comes from GitHub. No repository setting or permanent token is required. GitHub issue write is repository-wide, so the script fixes its PATCH target to #26 and refuses redirects. Do not grant broader rights to work around a failure.
+
+### Dashboard ownership
+
+The managed region starts at the first line with `<!-- careerops-status-dashboard:v1 -->` and ends at `<!-- careerops-status-end:v1 -->`. Both must occur exactly once. Keep dated operator notes after the end marker. The reporter preserves those notes and rechecks the body before writing. GitHub offers no transaction coupling the reads to the write. Avoid concurrent manual edits and compare issue history if a conflict is suspected.
+
+- Automated evidence covers issue counts, main and PR revisions, matching CI runs, active issue by unambiguous CO branch convention, technical review status, GitHub review decision, unresolved thread counts and the five most recently updated merged PRs. Unknown decisions do not imply approval. The report never authorizes merges.
+- Maintainers record milestones, component readiness, local work, test details, approval constraints, actual execution state, owner decisions and next action below the marker. Link implementation claims to evidence. Never infer live collection, staffing, hiring outcomes or token balance from GitHub.
+- The report reads at most five pages of 100 issues, five open PRs, 100 threads per PR, the last 20 comments per PR and up to 20 matching workflow runs per revision. Excess issue or PR pages fail closed. Missing review summaries, truncated threads and unmatched CI are marked unknown. CI links are evidence of the named workflow only. Verify all required checks separately.
+- A single concurrency group serializes writers. New events can supersede pending runs. Every run re-reads current state. Ignore dashboard events and exclude the reporting workflow from its completion triggers. A SHA-256 digest and exact content check suppress unchanged writes. The timestamp and linked trigger identify the last changed snapshot. See job summaries for subsequent unchanged checks.
+- Reads retry transient failures at most twice. No retry on throttling or uncertain writes. HTTP timeout 12 seconds, job timeout four minutes. Runner minutes and API quotas still apply. No paid fallback.
+
+### Test, verify and recover
+
+Run `python -I -m unittest discover -s reporting -p 'test_*.py'` offline. Mock responses exercise updates without credentials. Once integrated, check the main push run and subsequent CI completion. Compare the summary, #26 history, timestamp, main SHA, CI run and preserved operator notes. Record the event and run links on #25. An unchanged run proves reconciliation only. A changed issue body with matching receipt proves delivery.
+
+If evidence is incomplete, inspect the read-only summary. On a failed write, re-read #26 before retrying. Reconcile manually using the procedure above or choose **Run workflow** on main. A stale event cannot publish against a newer main. If an event is missed or the workflow is unavailable, keep the last verified time and mark the report stale manually. Revert the reporting change through review to stop automatic updates and retain the issue. No branch or data rollback is required.
+
+[GitHub event semantics](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows) · [Token recursion behavior](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow)
