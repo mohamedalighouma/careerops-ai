@@ -1,13 +1,18 @@
 """Explicitly run against an isolated, migrated PostgreSQL instance."""
 
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta, timezone
+from threading import Barrier
 from typing import Any
 from uuid import UUID, uuid4
 
 import pytest
 import sqlalchemy as sa
+from capacity import measure
 
+from backend.collection.planning import ScanBudget
+from backend.collection.reservations import Lease, complete, reserve
 from backend.database import database_url
 from backend.provenance import record_observation
 from backend.schema import (
@@ -16,6 +21,8 @@ from backend.schema import (
     ingestion_runs,
     job_sources,
     jobs,
+    scan_queue,
+    scan_quotas,
     sources,
 )
 
@@ -140,3 +147,112 @@ def test_replay_and_provenance(db: sa.Connection, alias: dict[str, Any]) -> None
         db.execute(sa.select(*(job_sources.c[key] for key in newer))).mappings().one()
         == newer
     )
+
+
+def test_capacity_smoke(db: sa.Connection) -> None:
+    result = measure(db, 1000, ScanBudget(30, 18, 8, 3, 1, 1))
+    assert result["companies"] == 1000 and result["jobs"] == 2000
+    assert result["queued"] == 1000 and result["disabled"] == 200
+    assert 3 < result["due"] <= 800
+    assert result["selected"] == 3 and result["deferred"] == result["due"] - 3
+    assert result["reserved_requests"] == result["reserved_credits"] == 18
+    assert result["provider_calls"] == 0 and result["storage_bytes"] > 0
+    assert result["by_priority"] == (2, 1, 0, 0)
+
+
+def test_concurrent_queue_budget() -> None:
+    engine = sa.create_engine(database_url())
+    provider = "fixture-" + uuid4().hex
+    ids = [uuid4() for _ in range(40)]
+    stamp = datetime(2025, 1, 1, tzinfo=UTC)
+    with engine.begin() as conn:
+        conn.execute(
+            scan_quotas.insert().values(provider=provider, requests=66, credits=60)
+        )
+        conn.execute(
+            sources.insert(),
+            [
+                {
+                    "id": i,
+                    "kind": provider,
+                    "url": f"https://{i}.invalid",
+                    "policy": "fixtures only",
+                }
+                for i in ids
+            ],
+        )
+        conn.execute(
+            scan_queue.insert(),
+            [
+                {
+                    "source_id": i,
+                    "tier": n % 4,
+                    "provider": provider,
+                    "due_at": stamp,
+                    "enabled": True,
+                }
+                for n, i in enumerate(ids)
+            ],
+        )
+    ready = Barrier(2)
+
+    def consumer() -> list[Lease]:
+        with engine.begin() as conn:
+            ready.wait(timeout=10)
+            return reserve(conn, provider, slots=6)
+
+    with engine.connect() as conn:
+        abandoned = reserve(conn, provider, slots=6)
+        conn.rollback()
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        batches = [pool.submit(consumer) for _ in range(2)]
+        first, second = [future.result(timeout=20) for future in batches]
+    assert sorted([len(first), len(second)]) == [4, 6]
+    assert len({item.source_id for item in first + second}) == 10
+    assert {item.source_id for item in abandoned} <= {
+        item.source_id for item in first + second
+    }
+    with engine.begin() as conn:
+        q = scan_queue.c
+        quota = scan_quotas.c
+        assert reserve(conn, provider, slots=6) == []
+        assert tuple(
+            conn.execute(
+                sa.select(quota.requests, quota.credits, quota.cursor).where(
+                    quota.provider == provider
+                )
+            ).one()
+        ) == (6, 0, 0)
+        assert conn.execute(
+            sa.select(q.tier, sa.func.count())
+            .where(q.provider == provider, q.token.is_not(None))
+            .group_by(q.tier)
+            .order_by(q.tier)
+        ).all() == [(0, 4), (1, 3), (2, 2), (3, 1)]
+        old = first[0]
+        conn.execute(
+            scan_queue.update()
+            .where(q.provider == provider)
+            .values(enabled=q.source_id == old.source_id)
+        )
+        conn.execute(
+            scan_quotas.update().where(quota.provider == provider).values(credits=6)
+        )
+        assert reserve(conn, provider, slots=1) == []
+        conn.execute(
+            scan_queue.update()
+            .where(q.source_id == old.source_id)
+            .values(expires_at=stamp)
+        )
+        future = datetime.now(UTC) + timedelta(days=1)
+        assert not complete(conn, old, future)
+        (replacement,) = reserve(conn, provider, slots=1)
+        assert replacement.source_id == old.source_id and replacement.token != old.token
+        assert not complete(conn, old, future)
+        assert complete(conn, replacement, future)
+        assert not complete(conn, replacement, future)
+        # Later integration cases share this disposable database.
+        conn.execute(scan_queue.delete().where(q.provider == provider))
+        conn.execute(scan_quotas.delete().where(quota.provider == provider))
+        conn.execute(sources.delete().where(sources.c.id.in_(ids)))
+    engine.dispose()

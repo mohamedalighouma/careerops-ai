@@ -6,9 +6,12 @@ import httpx2 as http
 import pytest
 import sqlalchemy as sa
 from test_careers import BOARD, CAREER, PAGES, ROOT, SIREN
+from test_lever import ROW
 
 from backend.careers import current_board, inspect_careers
+from backend.collection import service
 from backend.collection.lever import Lever
+from backend.collection.reservations import registered_sources, reserve
 from backend.collection.service import collect
 from backend.database import database_url
 from backend.discovery import discover
@@ -18,7 +21,17 @@ from backend.registration import (
     register_fixture,
     revalidation_page,
 )
-from backend.schema import career_checks, companies, jobs, source_registrations, sources
+from backend.schema import (
+    career_checks,
+    companies,
+    ingestion_runs,
+    job_sources,
+    jobs,
+    scan_queue,
+    scan_quotas,
+    source_registrations,
+    sources,
+)
 from backend.signals import HiringSignal, fixture_signal
 
 
@@ -296,4 +309,160 @@ def test_revalidation_paging_and_renewal() -> None:
     assert page(tail[0]) == []
     renew(third, now)
     assert page() == []
+    engine.dispose()
+
+
+def test_scheduled_collection(monkeypatch: pytest.MonkeyPatch) -> None:
+    engine = sa.create_engine(database_url())
+    stamp = datetime.now(UTC) - timedelta(hours=1)
+    due = datetime.now(UTC) + timedelta(days=1)
+
+    def adapter() -> Lever:
+        pages = iter([[ROW | {"hostedUrl": "https://jobs.lever.co/scheduled/a"}], []])
+        return Lever(
+            "scheduled",
+            http.MockTransport(lambda _: http.Response(200, json=next(pages))),
+            requests=6,
+            retries=1,
+        )
+
+    siren = "005555563"
+    board = "https://jobs.lever.co/scheduled"
+    pages = {k: v.replace(BOARD, board) for k, v in PAGES.items()}
+    with engine.begin() as conn:
+        conn.execute(
+            companies.insert().values(
+                siren=siren, legal_name="Demo", active=True, last_seen_at=stamp
+            )
+        )
+    discover(
+        engine,
+        {siren: [{"siren": siren, "legal_name": "Demo", "url": ROOT + "legal"}]},
+        stamp,
+        budget=1,
+    )
+    inspect_careers(engine, siren, pages, {board: siren}, stamp)
+    source = register_fixture(engine, siren, stamp)
+    with engine.begin() as conn:
+        conn.execute(
+            scan_quotas.insert().values(provider="lever", requests=6, credits=6)
+        )
+        conn.execute(
+            scan_queue.insert().values(
+                source_id=source, provider="lever", tier=0, due_at=stamp, enabled=True
+            )
+        )
+        (lease,) = reserve(conn, "lever", slots=1)
+    with pytest.raises(ValueError, match="lease"):
+        collect(engine, adapter(), stamp)
+    oversized = adapter()
+    oversized.requests = 7
+    with pytest.raises(ValueError, match="budget"):
+        collect(engine, oversized, stamp, lease=lease, next_due=due)
+    with monkeypatch.context() as patch:
+        finish = service.complete
+
+        def expire(conn: sa.Connection, *args: object) -> bool:
+            conn.execute(
+                scan_queue.update()
+                .where(scan_queue.c.source_id == source)
+                .values(expires_at=stamp)
+            )
+            return finish(conn, lease, due)
+
+        patch.setattr(service, "complete", expire)
+        with pytest.raises(RuntimeError, match="completion"):
+            collect(engine, adapter(), stamp, lease=lease, next_due=due)
+    with engine.connect() as conn:
+        assert (
+            conn.scalar(sa.select(sources.c.cursor).where(sources.c.id == source))
+            is None
+        )
+        for table in (job_sources, ingestion_runs):
+            assert not conn.scalar(
+                sa.select(sa.exists().where(table.c.source_id == source))
+            )
+    assert collect(engine, adapter(), stamp, lease=lease, next_due=due) == "succeeded"
+    with pytest.raises(ValueError, match="lease"):
+        collect(engine, adapter(), stamp, lease=lease, next_due=due)
+    with engine.connect() as conn:
+        assert conn.execute(
+            sa.select(scan_queue.c.token, scan_queue.c.due_at).where(
+                scan_queue.c.source_id == source
+            )
+        ).one() == (None, due)
+        assert (
+            conn.scalar(
+                sa.select(job_sources.c.external_id).where(
+                    job_sources.c.source_id == source
+                )
+            )
+            == "a"
+        )
+    with engine.begin() as conn:
+        conn.execute(
+            scan_quotas.update()
+            .where(scan_quotas.c.provider == "lever")
+            .values(requests=12, credits=12)
+        )
+        conn.execute(
+            scan_queue.update()
+            .where(scan_queue.c.source_id == source)
+            .values(due_at=stamp)
+        )
+        (second,) = reserve(conn, "lever", slots=1)
+    rival = "005555564"
+    with engine.begin() as conn:
+        conn.execute(
+            companies.insert().values(
+                siren=rival, legal_name="Rival", active=True, last_seen_at=stamp
+            )
+        )
+    discover(
+        engine,
+        {rival: [{"siren": rival, "legal_name": "Rival", "url": ROOT + "legal"}]},
+        stamp,
+        budget=1,
+    )
+    inspect_careers(engine, rival, pages, {board: rival}, stamp)
+
+    def check_claim(expected: bool) -> None:
+        with engine.connect() as conn:
+            assert (
+                conn.scalar(sa.select(registered_sources(source).exists())) is expected
+            )
+            assert (source in conn.scalars(registered_sources()).all()) is expected
+
+    check_claim(False)
+    # Even though the rival has no queue row, the due-source filter must
+    # retain its ownership evidence. Roll back the simulated expiry.
+    with engine.connect() as conn:
+        conn.execute(
+            scan_queue.update()
+            .where(scan_queue.c.source_id == source)
+            .values(expires_at=stamp)
+        )
+        assert reserve(conn, "lever", slots=1) == []
+        conn.rollback()
+    inspect_careers(engine, rival, pages, {}, stamp + timedelta(minutes=1))
+    check_claim(True)
+    later = stamp + timedelta(minutes=5)
+    inspect_careers(engine, siren, pages, {}, later)
+    with pytest.raises(ValueError, match="registration"):
+        collect(engine, adapter(), later, lease=second, next_due=due)
+    with engine.begin() as conn:
+        conn.execute(
+            scan_queue.update()
+            .where(scan_queue.c.source_id == source)
+            .values(expires_at=stamp)
+        )
+        assert reserve(conn, "lever", slots=1) == []
+        assert (
+            conn.scalar(
+                sa.select(scan_quotas.c.credits).where(
+                    scan_quotas.c.provider == "lever"
+                )
+            )
+            == 6
+        )
     engine.dispose()
