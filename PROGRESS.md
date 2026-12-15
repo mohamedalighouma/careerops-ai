@@ -270,3 +270,8 @@ The [review receipt](https://github.com/mohamedalighouma/careerops-ai/pull/27#is
 - [#6](https://github.com/mohamedalighouma/careerops-ai/issues/6) adds opt-in synthetic TheirStack and Adzuna parsing, positive-only observations, provider-wide identity and query-specific checkpoints. Migration 0009 follows 0008. Shared quotas lock before sources. Concurrent searches cannot spend the same credit. No live calls, credentials or cost.
 - Disposable Compose passed 100 unit, 19 PostgreSQL and 15 isolated reporter tests, health, downgrade to base with retained job link, upgrade to 0009 and both drift checks. Ruff check and format passed locally and in Linux on 45 files.
 - See [contracts and rollback](docs/FEEDS.md). Preserve checkpoints before downgrade. Validate terms, pricing and failed-request accounting before any live use. Coordinate documentation overlap with #32. Independent review required.
+
+## 2026-12-15 21:14 UTC · CO-006 review correction
+
+- [Review finding](https://github.com/mohamedalighouma/careerops-ai/pull/34#discussion_r4936854847) reproduced in tests/feeds_integration.py. TheirStack discovery evidence returned null before correction. Added nullable UTC source_discovered_at in pending revision 0009. Preserve existing adapter hashes when absent. Export discovery metadata before downgrade.
+- Regression covers non-UTC input distinct from observation and publication, plus Adzuna creation time. Disposable Compose passed 100 unit, 19 PostgreSQL and 15 reporter tests. Ruff passed locally and in Linux on 45 files. No live operations. Request fresh review on #34.

@@ -44,8 +44,10 @@ record pages and rows read before overlap filtering. Window checkpoints,
 job links and run evidence commit together. The same or older window end
 for that scope is ignored. Another scope can discover additional IDs at
 the same time. A stale listing cannot replace a newer observation. Missing
-IDs do not trigger lifecycle changes. Discovery timestamps are not stored
-as original posting dates. Failed attempts roll back and require retry.
+IDs do not trigger lifecycle changes. Adzuna created maps to job_sources.source_created_at.
+TheirStack discovered_at maps to job_sources.source_discovered_at.
+Both retain UTC provider evidence separately from observed_at, which
+uses the window end. Neither field sets jobs.posted_at. Failed attempts roll back and require retry.
 Each provider needs its own scan_quotas row keyed by adzuna or theirstack.
 Without one, ingestion fails closed. One committed page consumes one
 request and each input row consumes one simulated credit, including rows
@@ -56,6 +58,7 @@ There is no automatic replenishment. A real network adapter would need
 pre-request reservations and accounting for failed requests.
 
 Migration 0009 follows 0008.
-Stop writers and export checkpoints before downgrade. Dropping feed_windows
+Stop writers and export checkpoints and discovery timestamps before downgrade.
+Downgrade drops source_discovered_at. Dropping feed_windows
 removes scope history but preserves sources, job links and run rows.
 Restore checkpoints before resuming to avoid reprocessing completed windows.

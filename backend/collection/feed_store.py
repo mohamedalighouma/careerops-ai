@@ -94,8 +94,9 @@ def ingest(
                 lead.title,
                 lead.url,
                 None,
-                lead.event_time if provider is Feed.ADZUNA else None,
-                None,
+                created_at=lead.event_time if provider is Feed.ADZUNA else None,
+                posted_at=None,
+                discovered_at=lead.event_time if provider is Feed.THEIRSTACK else None,
             )
             for lead in result.leads
         ]

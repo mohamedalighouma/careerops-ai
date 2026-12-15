@@ -65,6 +65,11 @@ def test_search_windows(monkeypatch: pytest.MonkeyPatch) -> None:
         source = conn.execute(
             sa.select(sources).where(sources.c.kind == "adzuna")
         ).one()
+        assert conn.execute(
+            sa.select(
+                job_sources.c.source_created_at, job_sources.c.source_discovered_at
+            ).where(job_sources.c.source_id == source.id)
+        ).one() == (datetime(2026, 1, 3, tzinfo=UTC), None)
         assert source.last_success_at == stamp + timedelta(hours=4)
         assert conn.execute(
             sa.select(
@@ -100,7 +105,7 @@ def test_shared_feed_quota() -> None:
         "id": 123,
         "job_title": "Developer",
         "url": "https://jobs.invalid/123",
-        "discovered_at": stamp.isoformat(),
+        "discovered_at": "2026-01-03T11:15:00+02:00",
     }
 
     def ingest(scope: str, empty: bool = False) -> str:
@@ -138,6 +143,21 @@ def test_shared_feed_quota() -> None:
     with pytest.raises(IncompleteScan, match="feed_quota_exhausted"):
         ingest("empty2", True)
     with engine.connect() as conn:
+        evidence = (
+            conn.execute(
+                sa.select(job_sources, jobs.c.posted_at)
+                .join_from(job_sources, jobs)
+                .join_from(job_sources, sources)
+                .where(sources.c.kind == "theirstack")
+            )
+            .mappings()
+            .one()
+        )
+        assert evidence["source_discovered_at"] == stamp - timedelta(
+            hours=2, minutes=45
+        )
+        assert evidence["observed_at"] == stamp
+        assert evidence["posted_at"] is None and evidence["source_created_at"] is None
         assert conn.execute(
             sa.select(scan_quotas.c.requests, scan_quotas.c.credits).where(
                 scan_quotas.c.provider == "theirstack"

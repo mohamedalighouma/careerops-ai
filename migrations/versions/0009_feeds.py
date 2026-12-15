@@ -8,6 +8,9 @@ down_revision = "0008"
 
 
 def upgrade() -> None:
+    op.add_column(
+        "job_sources", sa.Column("source_discovered_at", sa.DateTime(timezone=True))
+    )
     op.create_table(
         "feed_windows",
         sa.Column(
@@ -33,3 +36,4 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_table("feed_windows")
+    op.drop_column("job_sources", "source_discovered_at")
