@@ -1,13 +1,13 @@
 # Progress and agent handoff
 
 Date: 2026-12-13
-State: CO-002 merged in #16. CO-003 is in review on #17 against main.
+Historical baseline: CO-002 merged in #16. CO-003 was in review on #17 at the time of the original entry. See the latest appended entry and GitHub for current state.
 
 ## Next action
-Verify fresh CI and independent review of the latest #17 commit before delegated approval.
+Reconcile the latest GitHub state and [resume checkpoint](docs/engineering/RESUME_STATE.md). CO-004 is the next verified open implementation issue; preserve review and execution ownership gates.
 
 ## Blockers / owner approvals
-- Hourly Codex development checks are active on the local device. Cloud scheduling is unverified.
+- Original entry reported local hourly Codex checks. Current execution status must be verified; do not assume schedules remain active.
 - GitHub Actions executed successfully on PR #15.
 - Provider credentials, terms and quotas must be verified before enabling adapters.
 - Hosting, paid APIs, live personal data and outbound communication need separate approval.
@@ -73,3 +73,10 @@ Verify fresh CI and independent review of the latest #17 commit before delegated
 - Ruff check and format --check passed on backend, migrations and tests (17 files). uv pip check passed. python -m pytest -q passed 8 locally and in Docker. Explicit pytest on tests/schema_integration.py and tests/sirene_integration.py passed 6 on disposable PostgreSQL 17.
 - Alembic current --check-heads and check passed at 0003 before and after rollback. Tested 0003 → 0002 → head → 0001 (zero domain tables) → base (empty version table) → head.
 - Compose build hit a package TLS trust error. Used the cached checks image with current source and pinned DuckDB from uv. ChatGPT should verify fresh PR CI including clean Compose startup and request independent review. Synthetic data only, no paid activation or access changes. CI uses repository quota.
+
+## 2026-12-15 · CO-015 documentation proposal (#18)
+
+- Verified preflight main 203fa696cbcd4832e4a84a943846b8e767d3148a; CO-001–003 closed and PRs #15–17 merged. CO-004 open. No open PRs at preflight; local/cloud execution ownership not established.
+- Proposed engineering handbook covering persistent Goal, V1 architecture, ATS design, Git/bug workflow, CI, V2 migration and safe resume, with linked root documents. Documentation only; no app implementation or new live integration.
+- No branch protection, credentials, paid services or execution automation changed. No application tests run by documentation author. Verify documentation diff, links and CI in the PR before eligible independent review and merge. Do not self-merge.
+- Next: reconcile #18 documentation review, then resume existing authorized #4 work without duplication. Automatic Codex dispatch and quota-reset resume require separate verified capability.

@@ -3,6 +3,9 @@
 ## Mission and authority
 Build CareerOps AI for direct-employer DevOps recruitment in Montpellier first and France next. Read README, VISION, ARCHITECTURE, ROADMAP, BACKLOG, PROGRESS, DECISIONS and the relevant issue before editing. English is mandatory for code, issues and documentation; French is appropriate for generated candidate-facing messages.
 
+## Persistent engineering handbook
+Read [docs/engineering/MASTER_GOAL.md](docs/engineering/MASTER_GOAL.md), [EXECUTION_PLAN.md](docs/engineering/EXECUTION_PLAN.md) and [RESUME_STATE.md](docs/engineering/RESUME_STATE.md) in addition to the existing project files. Use the [engineering handbook](docs/engineering/README.md) for detailed architecture, Git workflow, bug fixing, quality and recovery. Reconcile actual active local/cloud/AgentOps execution ownership before starting or resuming; never launch overlapping developers. Checkpoint meaningful increments; native Goal resumption is conditional on supported verified capability. Continue authorized unblocked work without unnecessary interruptions, but respect the one-active-implementation-PR rule and every merge/security/owner gate below. No authority is expanded by these documents.
+
 ## Daily development loop
 1. Inspect main, open PRs, CI failures and open issues. Resume an existing PR before opening overlapping work.
 2. Select the highest-priority unblocked issue, record the plan and acceptance criteria in its issue or PR.

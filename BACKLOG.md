@@ -1,6 +1,6 @@
 # Prioritized backlog
 
-GitHub Issues are the execution queue; keep this document aligned with them. P0 = immediate, P1 = next, P2 = later.
+GitHub Issues are the execution queue; keep this document aligned with them. The [execution plan](docs/engineering/EXECUTION_PLAN.md) proposes early discovery and V1 → V2 sequencing; reconcile priority/dependencies through reviewed issue changes before expanding scope. P0 = immediate, P1 = next, P2 = later.
 
 | Key | Priority | Task | Dependencies | Acceptance |
 |---|---|---|---|---|
@@ -19,4 +19,6 @@ GitHub Issues are the execution queue; keep this document aligned with them. P0 
 | CO-013 | P2 | Interview, negotiation and portfolio | CO-012 | Consented input, sanitized case studies |
 | CO-014 | P2 | Production deployment and security | M3 | Owner approval, backups, auth, observability and restore drill |
 
-Always pick the highest-priority unblocked issue. One active implementation PR at a time until the foundation is stable.
+| CO-015 | Documentation | Engineering handbook and persistent development goal (#18) | None | Reviewed architecture, Git/bug workflow, CI, migration and recovery documents |
+
+Always pick the highest-priority unblocked authorized issue. One active implementation PR at a time under AGENTS.md. CO-004 remains the next implementation; documentation does not activate a second developer.
