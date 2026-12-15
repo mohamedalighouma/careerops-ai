@@ -4,7 +4,7 @@ Date: 2026-12-13
 Historical baseline: CO-002 merged in #16. CO-003 was in review on #17 at the time of the original entry. See the latest appended entry and GitHub for current state.
 
 ## Next action
-Reconcile the latest GitHub state and [resume checkpoint](docs/engineering/RESUME_STATE.md). CO-004 is in review on #20. Check current CI and independent review before integration.
+Reconcile the latest GitHub state and [resume checkpoint](docs/engineering/RESUME_STATE.md). CO-004 merged in #20. CO-011 domain verification is in progress. Check current CI and independent review before integration.
 
 ## Blockers / owner approvals
 - Original entry reported local hourly Codex checks. Current execution status must be verified; do not assume schedules remain active.
@@ -117,3 +117,24 @@ visibility while retaining newer job content and last_seen_at. Replay checks rem
   left unchanged to keep this correction scoped.
 - No new migration or spend. Revert this correction to roll back, which restores
   the delayed closure bug. Await fresh CI and independent review on #20.
+
+## 2026-12-15 · CO-011 offline domain evidence
+
+Verified #20 merged at fd46bf6eabaae79ae31f8cb76e1f220d74e156ac with zero
+file differences from 7c5b9d3. Main push run 18 passed. Independent review
+and resolved threads were visible. No separate formal approval was visible.
+Claimed #11 on feat/CO-011-domain-evidence. No competing PR or discovery branch.
+
+- Added bounded fixture verification, evidence history and latest-decision
+  lookup tied to registry identity. No company or source writes by discovery.
+- First startup exposed a missing explicit UUID in 0005. Corrected it and
+  checked alembic upgrade head --sql. Fresh disposable Compose run passed.
+- python -m pytest -q passed 35 locally and in Compose. Ruff check and format
+  --check backend tests migrations passed on 27 files. API health passed.
+- Compose python -m pytest -q tests/schema_integration.py tests/sirene_integration.py
+  tests/collection_integration.py tests/discovery_integration.py passed 10.
+  Alembic current --check-heads and check passed before and after downgrades
+  through 0004, 0003, 0001 and base and upgrade head. Existing domain and
+  alias survived their respective rollback checks.
+- No spend or network provider. Await independent review and CI. Keep #11 open
+  for career pages, ATS verification, source policies and revalidation.

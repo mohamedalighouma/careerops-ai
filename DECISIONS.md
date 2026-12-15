@@ -46,3 +46,11 @@ Proposed for #4. Accept a bounded complete result or a controlled failure.
 Keep missing evidence per source alias. A failure cannot advance a cursor or
 close a job. Replay is keyed by board and UTC scan instant. The mock adapter
 uses a source row lock. Revisit network isolation and leases before live use.
+
+## ADR-012 — Separate domain evidence from collection authority
+
+Proposed for #11. Append bounded synthetic verification results to domain_checks.
+Resolve the newest decision against current company identity at read time.
+Never overwrite companies.domain or register a collection source as a side effect.
+This preserves evidence and allows a later conflict to invalidate an earlier match.
+See [domain verification](docs/DISCOVERY.md) for rollback and limits.
