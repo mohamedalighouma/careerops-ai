@@ -10,8 +10,15 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 
 from backend.collection import Adapter, IncompleteScan, Posting
+from backend.collection.lever import Lever
+from backend.collection.reservations import (
+    MAX_ATTEMPTS,
+    Lease,
+    complete,
+    registered_sources,
+)
 from backend.provenance import record_observation
-from backend.schema import ingestion_runs, job_sources, jobs, sources
+from backend.schema import ingestion_runs, job_sources, jobs, scan_queue, sources
 
 
 def collect(
@@ -19,12 +26,22 @@ def collect(
     adapter: Adapter,
     observed: datetime,
     *,
+    lease: Lease | None = None,
+    next_due: datetime | None = None,
     misses: int = 2,
     grace: timedelta = timedelta(days=2),
 ) -> str:
     """A scan instant is also the idempotency key for this source."""
     if observed.utcoffset() is None or misses < 2 or grace < timedelta(0):
         raise ValueError("Invalid collection policy or observation time")
+    if (lease is None) != (next_due is None):
+        raise ValueError("Lease and next due time required together")
+    if lease is not None and (
+        not isinstance(adapter, Lever)
+        or adapter.requests > MAX_ATTEMPTS
+        or adapter.retries > 1
+    ):
+        raise ValueError("Invalid reserved adapter budget")
     observed = observed.astimezone(UTC)
     with engine.begin() as conn:
         conn.execute(
@@ -37,7 +54,31 @@ def collect(
         ).one()
         if source.kind != adapter.kind:
             raise ValueError("Source kind mismatch")
+        schedule = conn.execute(
+            sa.select(scan_queue)
+            .where(scan_queue.c.source_id == source.id)
+            .with_for_update()
+        ).one_or_none()
+        if source.policy != "fixtures only":
+            raise ValueError("Fixture policy required")
+        if (schedule is not None or lease is not None) and (
+            schedule is None
+            or lease is None
+            or not schedule.enabled
+            or schedule.provider != source.kind
+            or lease.source_id != source.id
+            or schedule.token != lease.token
+            or schedule.expires_at is None
+            or schedule.expires_at <= conn.scalar(sa.select(sa.func.clock_timestamp()))
+        ):
+            raise ValueError("Current lease required")
+        if lease is not None and not conn.scalar(
+            sa.select(registered_sources(source.id).exists())
+        ):
+            raise ValueError("Current registration required")
         if source.last_success_at and source.last_success_at >= observed:
+            if lease is not None:
+                raise ValueError("Stale scheduled observation")
             return "ignored"
         started = datetime.now(UTC)
         error = None
@@ -64,6 +105,12 @@ def collect(
                 records_seen=len(listings),
             )
         )
+        if (
+            lease is not None
+            and next_due is not None
+            and not complete(conn, lease, next_due)
+        ):
+            raise RuntimeError("Lease completion rejected")
         return status
 
 

@@ -14,7 +14,12 @@ from test_lever import ROW, fixture
 from backend.collection import Posting
 from backend.collection.service import _apply, collect
 from backend.database import database_url
-from backend.schema import ingestion_runs, job_sources, jobs, sources
+from backend.schema import (
+    ingestion_runs,
+    job_sources,
+    jobs,
+    sources,
+)
 
 
 def test_scan_lifecycle(monkeypatch: pytest.MonkeyPatch) -> None:
