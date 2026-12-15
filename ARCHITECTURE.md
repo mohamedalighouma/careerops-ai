@@ -2,6 +2,8 @@
 
 Owner-selected direction: deliver the full career intelligence vision as a modular monolith first, then extract independently deployable domains through a hybrid V1.5 and V2 event-driven microservices. Detailed design is proposed in the [engineering handbook](docs/engineering/README.md); the implemented baseline covers foundation, schema, synthetic SIRENE import, fixture Lever collection, domain evidence and career links.
 
+- [Job acquisition architecture](docs/engineering/JOB_ACQUISITION_ENGINE.md) — discovery, parallel collection, lifecycle, historical data and the 5,000/hour acceptance test.
+- [Machine learning and compensation](docs/engineering/MACHINE_LEARNING.md) — CDI pay, freelance TJM, matching and evaluation.
 - [V1 architecture](docs/engineering/ARCHITECTURE_V1.md): context, runtime, domains, ownership, events, APIs, AI and persistence.
 - [ATS engine](docs/engineering/ATS_ENGINE.md): verified employer endpoints, adapters, complete-scan lifecycle, identity, scheduler and source health.
 - [Migration V2](docs/engineering/MIGRATION_V2.md): Strangler Fig, contracts, data transfer, single writer, shadow verification and cutover.

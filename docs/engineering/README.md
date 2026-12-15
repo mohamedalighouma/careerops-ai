@@ -11,6 +11,8 @@ Status: proposed in CO-015 (#18), 2026-12-15. The owner selected V1 first, progr
 | [Master goal](MASTER_GOAL.md) | Durable Codex mission, authority, acceptance and continuation rules |
 | [V1 architecture](ARCHITECTURE_V1.md) | Runtime, domain boundaries, persistence, APIs, events and security |
 | [ATS collection design](ATS_ENGINE.md) | Discovery, provider interface, scan consistency, deduplication and scheduling |
+| [Job acquisition engine](JOB_ACQUISITION_ENGINE.md) | Three engines, historical storage, scaling and 5,000 observations/hour benchmark |
+| [Machine learning](MACHINE_LEARNING.md) | Salary and TJM, skills, ranking, feedback and model validation |
 | [Delivery plan](EXECUTION_PLAN.md) | Dependency-aware roadmap and measurable exit gates |
 | [Git workflow](GIT_WORKFLOW.md) | Trunk-based development, worktrees, PRs, approval and release policy |
 | [Bug and incident playbook](BUG_MANAGEMENT.md) | Regression tests, prioritization, hotfixes, RCA and recovery |

@@ -1,5 +1,11 @@
 # Progress and agent handoff
 
+## 2026-12-15 · CO-018 and CO-019 design
+
+[Acquisition](docs/engineering/JOB_ACQUISITION_ENGINE.md) (#31) and [ML with salary and TJM](docs/engineering/MACHINE_LEARNING.md) (#33) in #32. Main 169d837 includes #30 offline scheduling. Checked new links, capacity, scoring and compensation examples. No runtime, trained models, migration, spend or live collection. Next, reconcile ownership and implement offline evidence and benchmark tasks separately.
+
+## Original baseline
+
 Date: 2026-12-13
 Historical baseline: CO-002 merged in #16. CO-003 was in review on #17 at the time of the original entry. See the latest appended entry and GitHub for current state.
 
