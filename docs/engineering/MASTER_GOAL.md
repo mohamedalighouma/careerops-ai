@@ -4,6 +4,8 @@
 
 ## Objective
 
+**V1 requires working Big Data and machine learning.** Follow the [V1 release checklist](https://github.com/mohamedalighouma/careerops-ai/issues/40). V1.5 and V2 may change infrastructure after V1 delivers the features. Preserve separate live access, model validation, spending and deployment gates. The [current sequence](../../BACKLOG.md#required-v1-delivery-sequence) supersedes the older one-million final target in the archived text below.
+
 Deliver a useful, secure, data-driven career acquisition platform as a modular monolith (V1), then progressively extract independently deployable services (V1.5/V2) without rewriting validated features. Prioritize direct-employer DevOps, Kubernetes, SRE, Platform, Cloud and CI/CD roles in Montpellier + 30 km, then Occitanie, nationwide remote/hybrid and France. Freelance is configurable. Preserve the existing repository, migrations, tests and provenance.
 
 The five product domains are market intelligence (companies, discovery, ATS, market/skills/salary signals), positioning (verified profile, CVs, LinkedIn, portfolio), acquisition (matching, targeting, prospecting drafts, CRM and follow-ups), conversion (interview, objection, negotiation and offer comparison), and performance (funnel analytics, comparable-cohort experiments and recommendations). The outcome is qualified opportunities and successful recruitment, not inflated record counts.
@@ -31,7 +33,7 @@ Use the native Codex Goal feature only if actually supported by the installed en
 
 ## Acceptance
 
-**V1 integrated:** all planned authorized domains implemented, tested and reviewed; one useful authorized regional source-to-dashboard pilot; reliable data provenance, lifecycle, deduplication, matching, market and acquisition analytics; reproducible Compose, security controls, migrations and restore evidence; benchmark 500k synthetic companies and 1M historical vacancy records, recording actual performance. Live gates must be explicitly distinguished from fixture verification.
+**V1 integrated:** all planned authorized domains implemented, tested and reviewed; one useful authorized regional source-to-dashboard pilot; reliable data provenance, lifecycle, deduplication, matching, market and acquisition analytics; reproducible Compose, security controls, migrations and restore evidence; verify [#40](https://github.com/mohamedalighouma/careerops-ai/issues/40) including the historical lake, implemented ML and 500k companies, 10k boards, 5M historical vacancies and 5,000 observations/hour in each of three hours. Live gates must be explicitly distinguished from fixture verification.
 
 **V2 integrated:** approved extraction milestones independently deployable, owned persistence and versioned contracts, V1 behavior preserved, tested distributed failure and recovery, validated Helm/Kubernetes in an authorized test environment, reviewed GitOps configuration and measured operational behavior. External production deployment remains owner-gated.
 

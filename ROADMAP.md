@@ -1,5 +1,7 @@
 # Roadmap — V1 → V1.5 → V2
 
+**V1 requires working Big Data and machine learning.** Follow the [V1 release checklist](https://github.com/mohamedalighouma/careerops-ai/issues/40). V1.5 and V2 may change infrastructure after V1 delivers the features. Preserve separate live access, model validation, spending and deployment gates.
+
 See the [dependency-aware execution plan](docs/engineering/EXECUTION_PLAN.md) for detailed issue mapping, exit criteria and evidence. GitHub Issues are authoritative; this proposed sequence does not automatically alter issue scope or priority.
 
 | Milestone | Scope | Exit criteria |
@@ -12,7 +14,8 @@ See the [dependency-aware execution plan](docs/engineering/EXECUTION_PLAN.md) fo
 | M5 | Acquisition | Prospecting drafts, CRM, follow-up and approval |
 | M6 | Performance | Funnel events, experiments, strategy recommendations |
 | M7 | Conversion | Consented interview inputs, negotiation, offer comparison |
-| M8 | V1 readiness | Security, synthetic scale benchmarks, backup/restore and authorized deployment gates |
+| M8 | V1 readiness | Big Data and ML evidence [#40](https://github.com/mohamedalighouma/careerops-ai/issues/40), 5M historical vacancies, 5,000 observations/hour for three hours, security, restore and approved deployment gates |
+| M2–M7 cross-cutting | [V1 implementation sequence](BACKLOG.md#required-v1-delivery-sequence) | Working lake, compensation, ranking, competition, map, skills, forecasts and feedback models |
 | H1–H4 | V1.5 hybrid | Incremental extraction of collection, discovery, AI gateway and workers when justified |
 | V2 | Microservices | Independent deployability, owned data, validated contracts and migration, approved Kubernetes/GitOps test |
 
