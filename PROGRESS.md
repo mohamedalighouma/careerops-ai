@@ -4,7 +4,7 @@ Date: 2026-12-13
 Historical baseline: CO-002 merged in #16. CO-003 was in review on #17 at the time of the original entry. See the latest appended entry and GitHub for current state.
 
 ## Next action
-Reconcile the latest GitHub state and [resume checkpoint](docs/engineering/RESUME_STATE.md). CO-004 is the next verified open implementation issue; preserve review and execution ownership gates.
+Reconcile the latest GitHub state and [resume checkpoint](docs/engineering/RESUME_STATE.md). CO-004 is in review on #20. Check current CI and independent review before integration.
 
 ## Blockers / owner approvals
 - Original entry reported local hourly Codex checks. Current execution status must be verified; do not assume schedules remain active.
@@ -80,3 +80,40 @@ Reconcile the latest GitHub state and [resume checkpoint](docs/engineering/RESUM
 - Proposed engineering handbook covering persistent Goal, V1 architecture, ATS design, Git/bug workflow, CI, V2 migration and safe resume, with linked root documents. Documentation only; no app implementation or new live integration.
 - No branch protection, credentials, paid services or execution automation changed. No application tests run by documentation author. Verify documentation diff, links and CI in the PR before eligible independent review and merge. Do not self-merge.
 - Next: reconcile #18 documentation review, then resume existing authorized #4 work without duplication. Automatic Codex dispatch and quota-reset resume require separate verified capability.
+
+## 2026-12-15 · CO-004 (#4) · feat/CO-004-lever-fixtures
+
+- Verified #17 merged at 203fa69 with a resolved thread and passing PR run 10. Confirmed main push CI run 11 passed using the push event filter. Revalidated that GitHub tree locally with Compose, 8 unit and 6 PostgreSQL tests and migration rollback/re-upgrade.
+- Implemented fixture-only Lever pagination and retries, source-scoped persistence and absence evidence. See docs/LEVER.md and ADR-011. No live integrations or application submissions.
+- Native and Compose python -m pytest -q passed 22 tests each. Compose pytest on tests/schema_integration.py tests/sirene_integration.py tests/collection_integration.py passed 7. API startup and /health passed. Alembic check reported no drift before or after 0004 → 0003 → 0001 → base → head. The fixture alias survived the first downgrade. Disposable stack and volume removed.
+- Ruff check, format --check and uv pip check passed. CI consumes repository quota. No purchases, deployment or permissions changes.
+- Next step is fresh CI and independent review. Live collection is blocked pending provider verification and authorization. No automatic closure on real listings is enabled.
+
+## 2026-12-15 · CO-004 (#4) · PR #20 concurrency correction
+
+- Reproduced review finding 4933039448 on a9243d0 with two concurrent PostgreSQL transactions. Both aliases closed while the shared job stayed ACTIVE. Board-level locks alone did not serialize writers across boards.
+- Lock existing jobs in UUID order before processing each board. Separate liveness queries at READ COMMITTED now observe prior committed closures. No additional migration. Large shared boards can increase lock contention. Benchmark before a live pilot.
+- The focused regression failed before the fix. Afterward, 22 unit and 8 PostgreSQL tests passed in Compose. Native pytest passed 22. Ruff lint and formatting passed. Startup, alias retention, Alembic rollback, re-upgrade and drift checks passed on a disposable database.
+- No live data, paid activation or deployment. Request fresh review and passing CI for the new head. Reverting the fix would restore the race, so keep concurrent collection disabled if reverted.
+
+## 2026-12-15 · CO-004 handbook synchronization
+
+- #19 merged at 72a16e1 with passing main push run 15. Preserved both progress entries and renumbered the collection decision ADR-011. Application code and test inputs are unchanged from 0265921, which passed run 14. Require new CI and independent review on the synchronized head.
+
+## 2026-12-15 · CO-004 delayed board regression on #20
+
+On febf67f, Compose pytest tests/collection_integration.py -k concurrent failed
+for 10 days of skew (ACTIVE with both aliases closed) and passed for equal times.
+The locked alias state now governs closure. A delayed reappearance restores
+visibility while retaining newer job content and last_seen_at. Replay checks remain.
+
+- python -m pytest -q passed 22. Docker Compose checks passed. Disposable
+  PostgreSQL pytest across schema, SIRENE and collection passed 9 including
+  both timing cases, delayed reopening and the live alias guard.
+- API health, Alembic current --check-heads and check passed before and after
+  downgrade through 0003, 0001 and base and upgrade head. Alias retained at 0003.
+- Ruff check . and format --check backend tests migrations passed. Optional
+  format --check . also flags one existing Markdown example in ATS_ENGINE.md,
+  left unchanged to keep this correction scoped.
+- No new migration or spend. Revert this correction to roll back, which restores
+  the delayed closure bug. Await fresh CI and independent review on #20.

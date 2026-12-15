@@ -19,4 +19,6 @@ References for implementation discovery:
 - https://theirstack.com/
 - https://docs.firecrawl.dev/
 
-Record provider, policy, license, URL, retrieval time, source status, pagination cursor and freshness. Verify SIRENE schema and NAF classification version at import time. Validate counts and field mapping on a sample before national import. Never present registry entities as active recruiters without supporting evidence. 
+Record provider, policy, license, URL, retrieval time, source status, pagination cursor and freshness. Verify SIRENE schema and NAF classification version at import time. Validate counts and field mapping on a sample before national import. Never present registry entities as active recruiters without supporting evidence.
+
+[Lever fixture contract, limits and pilot gates](LEVER.md). Live access remains disabled.

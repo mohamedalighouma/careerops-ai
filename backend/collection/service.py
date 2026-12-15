@@ -1,0 +1,181 @@
+"""Apply a bounded full scan under a per-source lock."""
+
+import hashlib
+import json
+from dataclasses import asdict
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
+
+import sqlalchemy as sa
+from sqlalchemy.dialects.postgresql import insert
+
+from backend.collection import Adapter, IncompleteScan, Posting
+from backend.provenance import record_observation
+from backend.schema import ingestion_runs, job_sources, jobs, sources
+
+
+def collect(
+    engine: sa.Engine,
+    adapter: Adapter,
+    observed: datetime,
+    *,
+    misses: int = 2,
+    grace: timedelta = timedelta(days=2),
+) -> str:
+    """A scan instant is also the idempotency key for this source."""
+    if observed.utcoffset() is None or misses < 2 or grace < timedelta(0):
+        raise ValueError("Invalid collection policy or observation time")
+    observed = observed.astimezone(UTC)
+    with engine.begin() as conn:
+        conn.execute(
+            insert(sources)
+            .values(kind=adapter.kind, url=adapter.url, policy="fixtures only")
+            .on_conflict_do_nothing(index_elements=[sources.c.url])
+        )
+        source = conn.execute(
+            sa.select(sources).where(sources.c.url == adapter.url).with_for_update()
+        ).one()
+        if source.kind != adapter.kind:
+            raise ValueError("Source kind mismatch")
+        if source.last_success_at and source.last_success_at >= observed:
+            return "ignored"
+        started = datetime.now(UTC)
+        error = None
+        try:
+            listings = adapter.scan()
+        except IncompleteScan as exc:
+            error = str(exc)
+            listings = []
+        else:
+            _apply(conn, source.id, listings, observed, misses, grace)
+            conn.execute(
+                sources.update()
+                .where(sources.c.id == source.id)
+                .values(last_success_at=observed, cursor=observed.isoformat())
+            )
+        status = "failed" if error is not None else "succeeded"
+        conn.execute(
+            ingestion_runs.insert().values(
+                source_id=source.id,
+                started_at=started,
+                finished_at=datetime.now(UTC),
+                status=status,
+                error_code=error,
+                records_seen=len(listings),
+            )
+        )
+        return status
+
+
+def _apply(
+    conn: sa.Connection,
+    source_id: UUID,
+    listings: list[Posting],
+    observed: datetime,
+    misses: int,
+    grace: timedelta,
+) -> None:
+    aliases = job_sources.c
+    scope = aliases.source_id == source_id
+    existing = {
+        row.external_id: row
+        for row in conn.execute(sa.select(job_sources).where(scope).with_for_update())
+    }
+    # Other sources can point at the same jobs. Lock in UUID order before any
+    # updates to avoid opposite scan orders deadlocking. At READ COMMITTED the
+    # subsequent liveness queries then see the preceding writer's committed aliases.
+    conn.execute(
+        sa.select(jobs.c.id)
+        .where(jobs.c.id.in_(sa.select(aliases.job_id).where(scope)))
+        .order_by(jobs.c.id)
+        .with_for_update(key_share=True)
+    ).all()
+    for item in listings:
+        old = existing.pop(item.external_id, None)
+        if old and old.observed_at >= observed:
+            continue
+        digest = hashlib.sha256(
+            json.dumps(asdict(item), sort_keys=True, default=str).encode()
+        ).hexdigest()
+        fields = {"title": item.title, "last_seen_at": observed}
+        if item.posted_at is not None:
+            fields["posted_at"] = item.posted_at
+        if old is None:
+            job_id = conn.execute(
+                jobs.insert()
+                .values(**fields, first_seen_at=observed, status="DISCOVERED")
+                .returning(jobs.c.id)
+            ).scalar_one()
+        else:
+            job_id = old.job_id
+            status = "ACTIVE"
+            if old.closed_at:
+                status = "REOPENED"
+            elif old.content_hash != digest:
+                status = "UPDATED"
+            # A delayed board can restore visibility without replacing newer content.
+            fresh = jobs.c.last_seen_at <= observed
+            conn.execute(
+                jobs.update()
+                .where(
+                    jobs.c.id == job_id,
+                    fresh | jobs.c.status.in_(["CLOSED", "MISSING"]),
+                )
+                .values(
+                    **{
+                        key: sa.case((fresh, value), else_=jobs.c[key])
+                        for key, value in fields.items()
+                    },
+                    status=status,
+                )
+            )
+        record_observation(
+            conn,
+            source_id=source_id,
+            external_id=item.external_id,
+            job_id=job_id,
+            url=item.url,
+            content_hash=digest,
+            observed_at=observed,
+        )
+        conn.execute(
+            job_sources.update()
+            .where(scope, aliases.external_id == item.external_id)
+            .values(
+                apply_url=item.apply_url,
+                source_created_at=item.created_at,
+                missing_since=None,
+                missing_scans=0,
+                closed_at=None,
+            )
+        )
+
+    for old in existing.values():
+        if old.closed_at or old.observed_at >= observed:
+            continue
+        since = old.missing_since or observed
+        count = old.missing_scans + 1
+        close = count >= misses and observed - since >= grace
+        conn.execute(
+            job_sources.update()
+            .where(scope, aliases.external_id == old.external_id)
+            .values(
+                missing_since=since,
+                missing_scans=count,
+                closed_at=observed if close else None,
+            )
+        )
+        # The locked aliases determine visibility across boards. last_seen_at
+        # only orders positive observations and may belong to a closed alias.
+        other_live = sa.exists().where(
+            aliases.job_id == old.job_id,
+            aliases.closed_at.is_(None),
+            sa.or_(
+                aliases.source_id != source_id, aliases.external_id != old.external_id
+            ),
+        )
+        conn.execute(
+            jobs.update()
+            .where(jobs.c.id == old.job_id, ~other_live)
+            .values(status="CLOSED" if close else "MISSING")
+        )

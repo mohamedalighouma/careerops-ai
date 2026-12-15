@@ -3,6 +3,8 @@
 !alembic.ini
 !backend/
 !backend/*.py
+!backend/collection/
+!backend/collection/*.py
 !tests/
 !tests/*.py
 !migrations/

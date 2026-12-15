@@ -1,0 +1,205 @@
+"""Run against the disposable migrated CI database."""
+
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+from queue import Queue
+from uuid import UUID
+
+import httpx2 as http
+import pytest
+import sqlalchemy as sa
+from test_lever import ROW, fixture
+
+from backend.collection import Posting
+from backend.collection.service import _apply, collect
+from backend.database import database_url
+from backend.schema import ingestion_runs, job_sources, jobs, sources
+
+
+def test_scan_lifecycle(monkeypatch: pytest.MonkeyPatch) -> None:
+    engine = sa.create_engine(database_url())
+    start = datetime(2026, 1, 1, tzinfo=UTC)
+
+    def scan(day: int, *pages: object) -> str:
+        return collect(engine, fixture(*pages), start + timedelta(days=day))
+
+    def state() -> sa.Row:
+        with engine.connect() as conn:
+            return conn.execute(
+                sa.select(
+                    jobs.c.id,
+                    jobs.c.title,
+                    jobs.c.status,
+                    jobs.c.posted_at,
+                    jobs.c.company_id,
+                    job_sources.c.missing_scans,
+                    job_sources.c.url,
+                    job_sources.c.apply_url,
+                    job_sources.c.observed_at,
+                    sources.c.cursor,
+                )
+                .select_from(job_sources.join(jobs).join(sources))
+                .where(sources.c.kind == "lever")
+            ).one()
+
+    item = ROW | {"applyUrl": ROW["hostedUrl"] + "/apply"}
+    assert scan(0, [item], []) == "succeeded"
+    initial = state()
+    assert (
+        initial.status == "DISCOVERED"
+        and initial.posted_at is initial.company_id is None
+    )
+    assert initial.url == item["hostedUrl"] and initial.apply_url == item["applyUrl"]
+    assert initial.observed_at == start
+    assert scan(0, []) == "ignored"
+    assert scan(1, [item], []) == "succeeded"
+    assert state().status == "ACTIVE"
+    assert scan(2, [item | {"text": "Updated"}], []) == "succeeded"
+    assert state().status == "UPDATED" and state().title == "Updated"
+    assert scan(3, []) == "succeeded"
+    before = state()
+    assert before.status == "MISSING" and before.missing_scans == 1
+    assert scan(6, [item], http.Response(403)) == "failed"
+    assert scan(6, [item], [item]) == "failed"
+    with pytest.raises(InterruptedError):
+        scan(6, [item], InterruptedError())
+    assert state() == before
+    assert scan(4, []) == "succeeded"
+    assert state().status == "MISSING"
+    assert scan(5, []) == "succeeded"
+    assert state().status == "CLOSED"
+    assert scan(6, [item], []) == "succeeded"
+    final = state()
+    assert (
+        final.id == initial.id
+        and final.status == "REOPENED"
+        and final.missing_scans == 0
+    )
+    assert scan(1, []) == "ignored" and state() == final
+    with engine.connect() as conn:
+        assert conn.scalar(sa.select(sa.func.count()).select_from(jobs)) == 1
+        assert (
+            conn.scalar(
+                sa.select(sa.func.count())
+                .select_from(ingestion_runs)
+                .where(ingestion_runs.c.status == "failed")
+            )
+            == 2
+        )
+    # A persistence failure after creating a job must roll back that job too.
+    another = {
+        "id": "b",
+        "text": "Other",
+        "hostedUrl": "https://jobs.lever.co/sample/b",
+    }
+
+    def interrupt(*args: object, **kwargs: object) -> None:
+        raise InterruptedError
+
+    with monkeypatch.context() as patch:
+        patch.setattr("backend.collection.service.record_observation", interrupt)
+        with pytest.raises(InterruptedError):
+            scan(7, [another], [])
+    assert state() == final
+    with engine.begin() as conn:
+        assert conn.scalar(sa.select(sa.func.count()).select_from(jobs)) == 1
+        other = conn.execute(
+            sources.insert()
+            .values(kind="fixture", url="https://other.invalid")
+            .returning(sources.c.id)
+        ).scalar_one()
+        conn.execute(
+            job_sources.insert().values(
+                source_id=other,
+                external_id="a",
+                job_id=final.id,
+                url="https://other.invalid/a",
+                content_hash="synthetic",
+                observed_at=final.observed_at,
+            )
+        )
+    assert scan(7, []) == "succeeded"
+    assert scan(10, []) == "succeeded"
+    assert state().status == "REOPENED"
+    engine.dispose()
+
+
+@pytest.mark.parametrize("skew", [0, 10])
+def test_concurrent_last_alias_closures(skew: int) -> None:
+    """Hold the first closure open until the other finishes or waits on it."""
+    engine = sa.create_engine(database_url())
+    seen = datetime(2026, 1, 1, tzinfo=UTC)
+    latest = seen + timedelta(days=skew)
+    with engine.begin() as conn:
+        job = conn.execute(
+            jobs.insert()
+            .values(
+                title="Shared", status="ACTIVE", first_seen_at=seen, last_seen_at=latest
+            )
+            .returning(jobs.c.id)
+        ).scalar_one()
+        ids = []
+        for board, stamp in (("first", latest), ("second", seen)):
+            url = f"https://{board}-{skew}.invalid"
+            source = conn.execute(
+                sources.insert().values(kind="fixture", url=url).returning(sources.c.id)
+            ).scalar_one()
+            ids.append(source)
+            conn.execute(
+                job_sources.insert().values(
+                    job_id=job,
+                    source_id=source,
+                    external_id="one",
+                    url=url + "/one",
+                    content_hash="synthetic",
+                    observed_at=stamp,
+                    missing_since=stamp + timedelta(days=1),
+                    missing_scans=1,
+                )
+            )
+
+    pids: Queue[int] = Queue()
+
+    def close(conn: sa.Connection, source_id: UUID) -> None:
+        stamp = latest if source_id == ids[0] else seen
+        _apply(conn, source_id, [], stamp + timedelta(days=4), 2, timedelta(days=2))
+
+    def second() -> None:
+        with engine.begin() as conn:
+            conn.exec_driver_sql("SET LOCAL lock_timeout = '10s'")
+            pids.put(conn.exec_driver_sql("SELECT pg_backend_pid()").scalar_one())
+            close(conn, ids[1])
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with engine.begin() as first:
+            close(first, ids[0])
+            future = pool.submit(second)
+            pid = pids.get(timeout=5)
+            deadline = time.monotonic() + 5
+            while not future.done():
+                if first.scalar(
+                    sa.text("SELECT pg_backend_pid() = ANY(pg_blocking_pids(:pid))"),
+                    {"pid": pid},
+                ):
+                    break
+                assert time.monotonic() < deadline, "second reconciliation stalled"
+                time.sleep(0.01)
+        future.result(timeout=10)
+    with engine.connect() as conn:
+        stamps = conn.scalars(
+            sa.select(job_sources.c.closed_at).where(job_sources.c.job_id == job)
+        ).all()
+        assert len(stamps) == 2 and all(stamps)
+        state = sa.select(jobs.c.status, jobs.c.title, jobs.c.last_seen_at).where(
+            jobs.c.id == job
+        )
+        assert conn.execute(state).one() == ("CLOSED", "Shared", latest)
+        if skew:
+            # A delayed reappearance is fresh for board two only.
+            item = Posting(
+                "one", "Older", f"https://second-{skew}.invalid/one", None, None, None
+            )
+            _apply(conn, ids[1], [item], seen + timedelta(days=5), 2, timedelta(days=2))
+            assert conn.execute(state).one() == ("REOPENED", "Shared", latest)
+    engine.dispose()

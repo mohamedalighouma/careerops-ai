@@ -40,3 +40,9 @@ Status: owner-selected direction; detailed implementation proposed in #18. Refin
 
 ## ADR-010 — Trunk-based workflow and persistent goal
 Status: proposed in #18. Short-lived issue-linked branches, regression-first corrections, exact-head CI/review, no self-merge, no permanent develop or V2 branch. Persist the master goal, execution plan and resume checkpoint. Native Codex Goal/resume and AgentOps dispatch remain conditional on supported verified execution and single-flight controls. No change to ADR-006 authority, no branch-rule activation, no paid fallback. See [Git workflow](docs/engineering/GIT_WORKFLOW.md) and [recovery](docs/engineering/GOAL_RECOVERY.md).
+
+## ADR-011 — Complete scans and source-scoped absence
+Proposed for #4. Accept a bounded complete result or a controlled failure.
+Keep missing evidence per source alias. A failure cannot advance a cursor or
+close a job. Replay is keyed by board and UTC scan instant. The mock adapter
+uses a source row lock. Revisit network isolation and leases before live use.

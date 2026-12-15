@@ -4,3 +4,5 @@ alembic
 sqlalchemy
 psycopg[binary]
 duckdb
+httpx2
+pydantic

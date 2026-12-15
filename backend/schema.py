@@ -94,6 +94,11 @@ job_sources = sa.Table(
     sa.Column("url", sa.Text, nullable=False),
     sa.Column("content_hash", sa.Text, nullable=False),
     timestamp("observed_at"),
+    sa.Column("apply_url", sa.Text),
+    timestamp("source_created_at", optional=True),
+    timestamp("missing_since", optional=True),
+    sa.Column("missing_scans", sa.Integer, nullable=False, server_default="0"),
+    timestamp("closed_at", optional=True),
     sa.CheckConstraint("btrim(external_id) <> ''", name="ck_external_id"),
 )
 
