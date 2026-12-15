@@ -21,5 +21,14 @@ GitHub Issues are the execution queue; keep this document aligned with them. The
 | CO-015 | Documentation | Engineering handbook and persistent development goal (#18) | None | Reviewed architecture, Git/bug workflow, CI, migration and recovery documents |
 | CO-016 | Documentation | Presentation (#22) | CO-015 | Original binary verification pending after #23 |
 | CO-017 | Governance | Routine integration and reporting (#25) | #24 | Independent adoption, guarded routine integration and verified dashboard events |
+| [CO-018](https://github.com/mohamedalighouma/careerops-ai/issues/31) | P1 | [Job acquisition architecture](docs/engineering/JOB_ACQUISITION_ENGINE.md) and replayable history | CO-004, verified CO-011 sources, integrated CO-010 leases | 5,000 distinct committed observations in each of 3 hours, 500k companies, 10k boards, 5M historical vacancies, reconciled Parquet replay |
 
-Use [#26](https://github.com/mohamedalighouma/careerops-ai/issues/26) for current evidence. CO-001–004 and CO-015 are integrated. #11 has fixture domain and board verification. Governance #27 merged. Confirm its review timing and verify automatic delivery on #25, then resume source policies and revalidation on #11. Keep one active implementation PR and one worker. Independent local preparation follows AGENTS.md.
+## M2 acquisition handoff
+
+- [ ] CO-011 [#11](https://github.com/mohamedalighouma/careerops-ai/issues/11) — build on #29. Test expiry, disputed associations, revoked policies and the verified-to-enabled funnel.
+- [ ] CO-010 [#10](https://github.com/mohamedalighouma/careerops-ai/issues/10) — reconcile #30 and verify integrated leases, quotas and contention before dependent work. Report reservation rates separately.
+- [ ] CO-018 #31 — connect approved fixture registrations to a bounded offline worker. Test cursor replay, fencing and lifecycle correctness before scaling out.
+- [ ] CO-018 #31 — add historical export, replay and deletion tests, then run the sustained capacity gate. Publish reproducible results and separate first-seen vacancy counts.
+- [ ] CO-006 [#6](https://github.com/mohamedalighouma/careerops-ai/issues/6) — validate additional disabled feed adapters against the collection contract. Record live pilot readiness separately.
+
+Use [#26](https://github.com/mohamedalighouma/careerops-ai/issues/26) for current evidence. Keep one active implementation PR and one development worker. Check ownership before resuming. No live pilot, deployment or spending is enabled by this plan.

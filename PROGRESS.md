@@ -1,5 +1,9 @@
 # Progress and agent handoff
 
+## 2026-12-15 · CO-018 acquisition design
+
+[CO-018](https://github.com/mohamedalighouma/careerops-ai/issues/31) tracks the [Job acquisition architecture](docs/engineering/JOB_ACQUISITION_ENGINE.md). Documentation only on f96b991. Checked relative links and capacity arithmetic. No migration, runtime benchmark, spend or live collection. Reconcile #30 before integrating the worker. Use #31 for evidence and keep fixture and live counts separate.
+
 Date: 2026-12-13
 Historical baseline: CO-002 merged in #16. CO-003 was in review on #17 at the time of the original entry. See the latest appended entry and GitHub for current state.
 
