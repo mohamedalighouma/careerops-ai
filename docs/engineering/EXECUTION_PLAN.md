@@ -1,5 +1,9 @@
 # Execution plan — dependency-aware delivery
 
+**V1 requires working Big Data and machine learning.** Follow the [V1 release checklist](https://github.com/mohamedalighouma/careerops-ai/issues/40). V1.5 and V2 may change infrastructure after V1 delivers the features. Preserve separate live access, model validation, spending and deployment gates.
+
+Use the [V1 implementation sequence](../../BACKLOG.md#required-v1-delivery-sequence) alongside the milestones below. CO-018–024 extend M2 through M8.
+
 GitHub Issues are authoritative. This is the owner-selected sequence proposed for reviewed backlog reconciliation. Do not create duplicates, relabel or close existing issues merely because a planning document changes. All statuses require current repository evidence.
 
 ## Verified baseline (2026-12-15)
@@ -19,7 +23,7 @@ Verified main 44381cff6858c7345773a761ee6d8577f0b8b146 includes #19, #20, #21, #
 | M5 Acquisition workflows | CO-012 | CRM, contact/approach drafts, reminders, authorized communication gate |
 | M6 Performance | CO-012 related; dedicated issues after reconciliation | Funnel events, cohort experiments, denominators, measured source effectiveness |
 | M7 Conversion | CO-013 | Consented interview inputs, simulations, negotiation and comparison |
-| M8 V1 readiness | CO-010 benchmark, CO-014 production/security | 500k synthetic company / 1M job benchmark, restore, security and operational evidence; production owner gate |
+| M8 V1 readiness | CO-010 benchmark, CO-014 production/security | CO-024 [#40](https://github.com/mohamedalighouma/careerops-ai/issues/40), Big Data and ML verified, 500k companies / 10k boards / 5M historical vacancies after 1M checkpoint, restore, security and owner approval |
 | H1–H4 V1.5 | Approved extraction issues after V1 value established | Collection, discovery, AI, scheduler extraction as justified; contract and ownership gates |
 | V2 | Approved migration issues per domain | Independently deployable services, tested migration and distributed reliability, authorized cluster validation |
 

@@ -1,5 +1,7 @@
 # Prioritized backlog
 
+**V1 requires working Big Data and machine learning.** Follow the [V1 release checklist](https://github.com/mohamedalighouma/careerops-ai/issues/40). V1.5 and V2 may change infrastructure after V1 delivers the features. Preserve separate live access, model validation, spending and deployment gates.
+
 GitHub Issues are the execution queue; keep this document aligned with them. The [execution plan](docs/engineering/EXECUTION_PLAN.md) proposes early discovery and V1 → V2 sequencing; reconcile priority/dependencies through reviewed issue changes before expanding scope. P0 = immediate, P1 = next, P2 = later.
 
 | Key | Priority | Task | Dependencies | Acceptance |
@@ -23,6 +25,29 @@ GitHub Issues are the execution queue; keep this document aligned with them. The
 | CO-017 | Governance | Routine integration and reporting (#25) | #24 | Independent adoption, guarded routine integration and verified dashboard events |
 | [CO-018](https://github.com/mohamedalighouma/careerops-ai/issues/31) | P1 | [Job acquisition architecture](docs/engineering/JOB_ACQUISITION_ENGINE.md) and replayable history | CO-004, verified CO-011 sources, integrated CO-010 leases | 5,000 distinct committed observations in each of 3 hours, 500k companies, 10k boards, 5M historical vacancies, reconciled Parquet replay |
 | [CO-019](https://github.com/mohamedalighouma/careerops-ai/issues/33) | P1 | [Salary and TJM intelligence](docs/engineering/MACHINE_LEARNING.md) | CO-004 fixtures, CO-007/008 evidence for ranking | Separate advertised and estimated amounts, validate FR/EN parsing, show comparable counts and abstain on sparse data |
+| [CO-020](https://github.com/mohamedalighouma/careerops-ai/issues/35) | P1 | Competition per vacancy | CO-018 observations, CO-022 models | Distinguish clicks and submissions, age-matched bands, seven-day forecast and abstention |
+| [CO-021](https://github.com/mohamedalighouma/careerops-ai/issues/36) | P1 | Map France and refresh IT projects even without vacancies | CO-011 registry, CO-018 ingestion | Source-linked company, project and technology layers, dated relationship evidence, corrections and stale-data tests |
+| [CO-022](https://github.com/mohamedalighouma/careerops-ai/issues/38) | P1 | Local ML training, inference and evaluation | CO-004 fixtures, CO-018 events for integration | Reproducible fitted models, held-out metrics, asynchronous scoring, drift, deletion and rollback |
+| [CO-023](https://github.com/mohamedalighouma/careerops-ai/issues/39) | P1 | Skills Radar, employer forecasts and shadow scheduling | CO-008, CO-011, CO-018, CO-021 and CO-022 | Skill gaps, salary associations, 30/60/90/180-day posting forecasts and source yield evaluation |
+| [CO-024](https://github.com/mohamedalighouma/careerops-ai/issues/40) | P1 | V1 release evidence | Linked implementation slices and CO-014 checks | Reproducible full-scale and ML demonstrations on reviewed main |
+
+## Required V1 delivery sequence
+
+Priority orders work within V1. It does not move P2 dependencies outside V1. Resume any active slice first. Use the existing worker and link implementation evidence to [#40](https://github.com/mohamedalighouma/careerops-ai/issues/40).
+
+| Stage | Required implementation and acceptance |
+| --- | --- |
+| M2 ingestion | [#6](https://github.com/mohamedalighouma/careerops-ai/issues/6), [#10](https://github.com/mohamedalighouma/careerops-ai/issues/10), [#11](https://github.com/mohamedalighouma/careerops-ai/issues/11), [#31](https://github.com/mohamedalighouma/careerops-ai/issues/31). Verify scoped adapters, revalidation, bounded concurrent workers, adaptive scheduling, backpressure, quota enforcement, idempotent committed counts and recovery. |
+| M2–M4 Big Data | [#31](https://github.com/mohamedalighouma/careerops-ai/issues/31). Export policy-limited Bronze, typed Silver and aggregate Gold Parquet from PostgreSQL. Reconcile with DuckDB by watermark. Exercise versioned manifests, compaction, retention, deletion, crash recovery and replay with no duplicate events. |
+| M2–M4 ML | [#38](https://github.com/mohamedalighouma/careerops-ai/issues/38) with [#33](https://github.com/mohamedalighouma/careerops-ai/issues/33) first. Train and reload separate CDI salary and freelance TJM models. Compare against cohorts, display uncertainty, private negotiation scenarios and turnover with client, supplier and portage distinctions. |
+| M3 search | [#7](https://github.com/mohamedalighouma/careerops-ai/issues/7), [#8](https://github.com/mohamedalighouma/careerops-ai/issues/8), [#9](https://github.com/mohamedalighouma/careerops-ai/issues/9). Test duplicate and republication suggestions, employer classification, bilingual skill extraction, CV evidence, hybrid semantic search, reranking, explainable top ten and digest. |
+| M3–M4 market | [#35](https://github.com/mohamedalighouma/careerops-ai/issues/35), [#36](https://github.com/mohamedalighouma/careerops-ai/issues/36), [#39](https://github.com/mohamedalighouma/careerops-ai/issues/39). Show competition, map, skills, hiring signals and source prioritization. Include procurement, funding and engineering evidence without requiring ads. Separate observed, predicted and unknown values. |
+| M5–M7 feedback | [#12](https://github.com/mohamedalighouma/careerops-ai/issues/12), [#13](https://github.com/mohamedalighouma/careerops-ai/issues/13). Implement dated funnel experiments, response and interview outcome models, profile gaps and offer comparison. Test censoring and consent. Preserve communication gates. |
+| M8 readiness | [#14](https://github.com/mohamedalighouma/careerops-ai/issues/14), [#40](https://github.com/mohamedalighouma/careerops-ai/issues/40). Attach PRs, CI, benchmark commands, model reports, rollback, restore and authorized pilot evidence. Report gaps as open. |
+
+Run the [collection test](docs/engineering/JOB_ACQUISITION_ENGINE.md#acceptance-and-evidence) at 500,000 synthetic companies and 10,000 verified fixture boards. Use 1 million historical vacancies as a checkpoint, then 5 million distinct historical vacancies for V1 acceptance. Require 5,000 distinct committed source/posting pairs in **each** of three consecutive UTC hours. Keep first-ever vacancies separate. Test with ML on, off, slow and unavailable.
+
+For each [ML use case](docs/engineering/MACHINE_LEARNING.md), deliver executable training or a versioned pretrained component as appropriate, held-out evaluation against a baseline, inference, user-visible or shadow integration and rollback. Record coverage, error, uncertainty and failure behavior. Synthetic tests validate operation only. Withhold unsupported predictions and keep outstanding real validation visible. Design documents or mock outputs alone cannot close implementation.
 
 ## M2 acquisition handoff
 

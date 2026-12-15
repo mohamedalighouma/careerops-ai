@@ -22,7 +22,7 @@ Searchable companies and jobs, direct-employer classification with evidence, CV 
 
 ## Scale targets (not existing counts)
 - Registry capacity: 500,000+ French entities; start with 200 validated regional targets.
-- Historical job capacity: 1 million records; no claim that the market contains 500,000 active DevOps jobs.
+- V1 requires the [Big Data and ML deliverables](https://github.com/mohamedalighouma/careerops-ai/issues/40). Test 1 million historical vacancies first, then 5 million. Synthetic scale and verified live coverage are separate.
 - Priority-source freshness target: 15–60 minutes where permitted; measure source lag separately.
 - Initial hosting target: EUR 10–20/month, no paid services without approval.
 

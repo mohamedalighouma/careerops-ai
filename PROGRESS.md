@@ -1,5 +1,9 @@
 # Progress and agent handoff
 
+## 2026-12-15 · CO-024 V1 scope
+
+Owner requested Big Data and ML implementation in V1. [#40](https://github.com/mohamedalighouma/careerops-ai/issues/40) links the existing work and new [#38](https://github.com/mohamedalighouma/careerops-ai/issues/38) and [#39](https://github.com/mohamedalighouma/careerops-ai/issues/39). See the [delivery sequence](BACKLOG.md#required-v1-delivery-sequence). Planning only. Verify issue references, links and scope against GitHub. No application, migration, cost or approval changes. Continue the existing CO-018 slice before dependent work.
+
 ## 2026-12-15 · CO-018 and CO-019 design
 
 [Acquisition](docs/engineering/JOB_ACQUISITION_ENGINE.md) (#31) and [ML with salary and TJM](docs/engineering/MACHINE_LEARNING.md) (#33) in #32. Main 169d837 includes #30 offline scheduling. Checked new links, capacity, scoring and compensation examples. No runtime, trained models, migration, spend or live collection. Next, reconcile ownership and implement offline evidence and benchmark tasks separately.
