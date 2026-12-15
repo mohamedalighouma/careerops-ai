@@ -143,7 +143,7 @@ career_checks = sa.Table(
     sa.Column("observed_at", sa.DateTime(timezone=True), primary_key=True),
     sa.Column("domain_at", sa.DateTime(timezone=True), nullable=False),
     sa.Column("career_url", sa.Text),
-    sa.Column("board_url", sa.Text),
+    sa.Column("board_url", sa.Text, index=True),
     sa.Column("provider", sa.Text),
     sa.Column("tenant", sa.Text),
     sa.Column("owner_siren", sa.String(9)),
@@ -153,4 +153,18 @@ career_checks = sa.Table(
         ["domain_checks.company_id", "domain_checks.observed_at"],
     ),
     sa.CheckConstraint("observed_at >= domain_at", name="ck_career_chronology"),
+)
+
+source_registrations = sa.Table(
+    "source_registrations",
+    metadata,
+    sa.Column("company_id", sa.UUID(), primary_key=True),
+    sa.Column("career_at", sa.DateTime(timezone=True), primary_key=True),
+    sa.Column(
+        "source_id", sa.UUID(), sa.ForeignKey("sources.id"), nullable=False, index=True
+    ),
+    sa.ForeignKeyConstraint(
+        ["company_id", "career_at"],
+        ["career_checks.company_id", "career_checks.observed_at"],
+    ),
 )

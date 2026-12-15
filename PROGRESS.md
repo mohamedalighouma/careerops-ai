@@ -4,7 +4,7 @@ Date: 2026-12-13
 Historical baseline: CO-002 merged in #16. CO-003 was in review on #17 at the time of the original entry. See the latest appended entry and GitHub for current state.
 
 ## Next action
-Reconcile the latest GitHub state and [resume checkpoint](docs/engineering/RESUME_STATE.md). CO-004 merged in #20. CO-011 domain evidence merged in #21. Career links merged in #24. CO-017 governance merged in #27. Confirm adoption and verify the separate reporting PR and delivery.
+Reconcile the latest GitHub state and [resume checkpoint](docs/engineering/RESUME_STATE.md). CO-004 merged in #20. CO-011 domain evidence merged in #21. Career links merged in #24. CO-017 governance merged in #27. Reporting merged in #28. See the latest entry for delivery evidence and #11.
 
 ## Blockers / owner approvals
 - Original entry reported local hourly Codex checks. Current execution status must be verified; do not assume schedules remain active.
@@ -219,3 +219,11 @@ The [review receipt](https://github.com/mohamedalighouma/careerops-ai/pull/27#is
 - Existing local heartbeat now checks this thread only. No automatic recovery
   receipt. Reporting delivery remains unverified until a real main event.
   Revert the workflow and use manual #26 updates if needed.
+
+## 2026-12-15 20:19 UTC · CO-011 registration, revalidation and fixture signals
+
+- [Reporting #28](https://github.com/mohamedalighouma/careerops-ai/pull/28) merged externally at 05eef5e14889506d864fd2ee7a06527721dac6b4. Reviewed tree matched main. [Push refresh](https://github.com/mohamedalighouma/careerops-ai/actions/runs/49637572956) and [completion refresh](https://github.com/mohamedalighouma/careerops-ai/actions/runs/49637826058) updated #26 around [green main CI](https://github.com/mohamedalighouma/careerops-ai/actions/runs/49637572715). [CO-017 evidence and integration restriction](https://github.com/mohamedalighouma/careerops-ai/issues/25#issuecomment-7748555781).
+- Reconciled [#11 local work](https://github.com/mohamedalighouma/careerops-ai/issues/11#issuecomment-7748512917) on codex/co-011-source-policy. Migration 0007 links source and career history. Registration preserves collector state. Revalidation pages use a stable timestamp and SIREN key. Synthetic signals count distinct postings from recent successful scans. The 30-day and 24-hour windows are provisional fixture policy.
+- [Reproduced disputed ownership](https://github.com/mohamedalighouma/careerops-ai/issues/11#issuecomment-7748421246) with two incorrectly attributed postings. Registration and signals now reject current competing claims. Tests cover revocation, renewal replay, missing and reopened listings, and paging after earlier entries disappear.
+- Final Compose checks passed 72 unit and 14 PostgreSQL tests, health, preservation queries and 0007 → base → head with no drift. Isolated reporter suite passed 15 tests. Ruff check and format --check backend migrations tests passed on Windows and the Linux Git archive. Windows Docker context alone misreported executable bits. Git modes were 100644.
+- See [policy and rollback](docs/DISCOVERY.md). No live provider, paid service, scheduler or production change. Request independent review, verify exact revision CI and check #26. Keep #11 open pending pilot scope. No self-merge.

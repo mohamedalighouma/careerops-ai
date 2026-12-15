@@ -118,3 +118,63 @@ Downgrade to 0005 drops career history and retains domain verification.
 CI exercises tests/careers_integration.py and checks domain evidence after
 rollback. Further providers, policy controls and live verification require
 separate work.
+
+## Offline source registration
+
+After domain and career verification, call `register_fixture(engine, siren, now)`
+with an aware UTC observation time. The fixture policy uses a provisional
+30-day interval from the domain check, the older link in the evidence chain.
+At the boundary refresh both checks before registering again. A new source
+uses the Lever API URL and the existing fixtures-only policy. A locked
+source row serializes competing claims. A conflicting historical owner,
+kind or policy requires manual reconciliation. Replay preserves cursors,
+jobs and provenance. Registration grants no permission to fetch.
+
+`due_for_revalidation(conn, now, budget=10)` returns up to 1–100 SIRENs,
+oldest domain check first with SIREN as tie breaker. It reads current
+evidence only. Revoked or superseded decisions drop out of the list.
+It neither schedules work nor performs network requests.
+
+For more than one page use `revalidation_page(conn, now, budget=10, after=key)`.
+Start with `key = None`. Keep the same UTC time for this pass. After inspecting
+each item retain its returned key (domain timestamp and SIREN), even when
+a fixture is temporarily unavailable. The next page starts strictly after
+that key, so refreshing or removing earlier items does not shift the page.
+Stop on an empty page or when the overall budget runs out. Restart from
+the beginning on the next pass to revisit skipped or newly due companies.
+The caller owns the checkpoint. Each query sees current evidence.
+
+To renew, call `discover`, `inspect_careers` and `register_fixture` in order
+with the same fresh observation time and complete synthetic inputs. Retry
+the same inputs after an interruption. A new domain decision invalidates
+the old board and removes it from this queue, so retain the in-progress
+SIREN until renewal completes or a negative decision is recorded.
+
+Migration 0007 links each registration to one source and an exact career
+check. Stop writers and export registrations if needed before downgrading
+to 0006. Migration 0007 also indexes board URLs to find competing claims. Index
+creation may block writes on a populated career history. Downgrade drops
+the links and this index. Source rows, collector state and
+career checks remain. No automatic reassignment or live provider is enabled.
+
+## Synthetic hiring signals
+
+`fixture_signal(conn, siren, now)` returns the registered source ID, public
+board URL, scan time and count of distinct visible jobs. It requires a
+current verified fixture registration and a successful scan at or after
+the career check, less than 24 hours old in UTC. The 24-hour window is
+a provisional fixture default. A missing listing stops contributing on
+the first miss, independently of the collector's grace period for closure.
+A job explicitly assigned to another company is excluded. No result means
+insufficient positive evidence. This query makes no employer assignments
+and sends no alerts. It cannot establish real hiring activity.
+
+### Conflicting claims
+
+A registration or signal requires an uncontested board. Look up companies
+that have ever corroborated this URL, then compare their latest decisions
+against current verified domains. Suppress the signal and reject registration
+if another company still corroborates the same board, including when it
+has never registered. A superseded or revoked rival claim stops blocking
+the original company. The historical source binding still prevents automatic
+transfer. Resolve ownership outside this fixture workflow before any live use.

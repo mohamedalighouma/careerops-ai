@@ -149,21 +149,29 @@ def inspect_careers(
         return candidate
 
 
-def current_board(conn: sa.Connection, siren: str) -> str | None:
-    """Return a corroborated fixture URL only. This grants no collection rights."""
-    domain = current_domain(siren).subquery()
+def current_boards(domains: sa.Select) -> sa.Select:
+    """Choose the latest check per current domain before filtering its verdict."""
+    domain = domains.subquery()
     checks = career_checks.c
-    latest = conn.execute(
-        sa.select(checks.board_url, checks.reason)
-        .join_from(
-            career_checks,
-            domain,
-            sa.and_(
-                checks.company_id == domain.c.company_id,
-                checks.domain_at == domain.c.observed_at,
-            ),
+    latest = (
+        sa.select(career_checks)
+        .where(
+            checks.company_id == domain.c.company_id,
+            checks.domain_at == domain.c.observed_at,
         )
         .order_by(checks.observed_at.desc())
         .limit(1)
-    ).first()
-    return latest.board_url if latest and latest.reason == "corroborated" else None
+        .correlate(domain)
+        .lateral()
+    )
+    return (
+        sa.select(latest)
+        .select_from(domain.join(latest, sa.true()))
+        .where(latest.c.reason == "corroborated")
+    )
+
+
+def current_board(conn: sa.Connection, siren: str) -> str | None:
+    """Return a corroborated fixture URL only. This grants no collection rights."""
+    boards = current_boards(current_domain(siren)).subquery()
+    return conn.scalar(sa.select(boards.c.board_url))
