@@ -1,13 +1,13 @@
 # Progress and agent handoff
 
 Date: 2026-12-13
-State: #17 merged. CO-004 Lever fixture adapter implemented for independent review.
+Historical baseline: CO-002 merged in #16. CO-003 was in review on #17 at the time of the original entry. See the latest appended entry and GitHub for current state.
 
 ## Next action
-Review #4 changes against current main and verify exact-head CI before delegated approval.
+Reconcile the latest GitHub state and [resume checkpoint](docs/engineering/RESUME_STATE.md). CO-004 is in review on #20. Check current CI and independent review before integration.
 
 ## Blockers / owner approvals
-- Hourly Codex development checks are active on the local device. Cloud scheduling is unverified.
+- Original entry reported local hourly Codex checks. Current execution status must be verified; do not assume schedules remain active.
 - GitHub Actions executed successfully on PR #15.
 - Provider credentials, terms and quotas must be verified before enabling adapters.
 - Hosting, paid APIs, live personal data and outbound communication need separate approval.
@@ -74,10 +74,17 @@ Review #4 changes against current main and verify exact-head CI before delegated
 - Alembic current --check-heads and check passed at 0003 before and after rollback. Tested 0003 → 0002 → head → 0001 (zero domain tables) → base (empty version table) → head.
 - Compose build hit a package TLS trust error. Used the cached checks image with current source and pinned DuckDB from uv. ChatGPT should verify fresh PR CI including clean Compose startup and request independent review. Synthetic data only, no paid activation or access changes. CI uses repository quota.
 
+## 2026-12-15 · CO-015 documentation proposal (#18)
+
+- Verified preflight main 203fa696cbcd4832e4a84a943846b8e767d3148a; CO-001–003 closed and PRs #15–17 merged. CO-004 open. No open PRs at preflight; local/cloud execution ownership not established.
+- Proposed engineering handbook covering persistent Goal, V1 architecture, ATS design, Git/bug workflow, CI, V2 migration and safe resume, with linked root documents. Documentation only; no app implementation or new live integration.
+- No branch protection, credentials, paid services or execution automation changed. No application tests run by documentation author. Verify documentation diff, links and CI in the PR before eligible independent review and merge. Do not self-merge.
+- Next: reconcile #18 documentation review, then resume existing authorized #4 work without duplication. Automatic Codex dispatch and quota-reset resume require separate verified capability.
+
 ## 2026-12-15 · CO-004 (#4) · feat/CO-004-lever-fixtures
 
-- Verified #17 merged at 203fa69 with a resolved thread and passing PR run 10. No separate main run was visible. Revalidated that GitHub tree locally with Compose, 8 unit and 6 PostgreSQL tests and migration rollback/re-upgrade.
-- Implemented fixture-only Lever pagination and retries, source-scoped persistence and absence evidence. See docs/LEVER.md and ADR-009. No live integrations or application submissions.
+- Verified #17 merged at 203fa69 with a resolved thread and passing PR run 10. Confirmed main push CI run 11 passed using the push event filter. Revalidated that GitHub tree locally with Compose, 8 unit and 6 PostgreSQL tests and migration rollback/re-upgrade.
+- Implemented fixture-only Lever pagination and retries, source-scoped persistence and absence evidence. See docs/LEVER.md and ADR-011. No live integrations or application submissions.
 - Native and Compose python -m pytest -q passed 22 tests each. Compose pytest on tests/schema_integration.py tests/sirene_integration.py tests/collection_integration.py passed 7. API startup and /health passed. Alembic check reported no drift before or after 0004 → 0003 → 0001 → base → head. The fixture alias survived the first downgrade. Disposable stack and volume removed.
 - Ruff check, format --check and uv pip check passed. CI consumes repository quota. No purchases, deployment or permissions changes.
 - Next step is fresh CI and independent review. Live collection is blocked pending provider verification and authorization. No automatic closure on real listings is enabled.
@@ -88,3 +95,7 @@ Review #4 changes against current main and verify exact-head CI before delegated
 - Lock existing jobs in UUID order before processing each board. Separate liveness queries at READ COMMITTED now observe prior committed closures. No additional migration. Large shared boards can increase lock contention. Benchmark before a live pilot.
 - The focused regression failed before the fix. Afterward, 22 unit and 8 PostgreSQL tests passed in Compose. Native pytest passed 22. Ruff lint and formatting passed. Startup, alias retention, Alembic rollback, re-upgrade and drift checks passed on a disposable database.
 - No live data, paid activation or deployment. Request fresh review and passing CI for the new head. Reverting the fix would restore the race, so keep concurrent collection disabled if reverted.
+
+## 2026-12-15 · CO-004 handbook synchronization
+
+- #19 merged at 72a16e1 with passing main push run 15. Preserved both progress entries and renumbered the collection decision ADR-011. Application code and test inputs are unchanged from 0265921, which passed run 14. Require new CI and independent review on the synchronized head.

@@ -35,7 +35,13 @@ Department cursors order imports within one source. Since a SIRET can occur
 in multiple departments, compare its own stock date atomically on conflict.
 A company observation may cover a different site and cannot date every address.
 
-## ADR-009 — Complete scans and source-scoped absence
+## ADR-009 — Functionally ambitious V1, progressive V2
+Status: owner-selected direction; detailed implementation proposed in #18. Refines ADR-002: modular monolith with explicit domain ownership and versioned event contracts; PostgreSQL transactional outbox/tasks first; extract collection/discovery/AI/worker contexts when justified. Strangler Fig, single authoritative writer, shadow verification, reversible cutover or tested forward recovery. RabbitMQ and Kubernetes later. See [architecture](docs/engineering/ARCHITECTURE_V1.md) and [migration](docs/engineering/MIGRATION_V2.md). No deployment activation.
+
+## ADR-010 — Trunk-based workflow and persistent goal
+Status: proposed in #18. Short-lived issue-linked branches, regression-first corrections, exact-head CI/review, no self-merge, no permanent develop or V2 branch. Persist the master goal, execution plan and resume checkpoint. Native Codex Goal/resume and AgentOps dispatch remain conditional on supported verified execution and single-flight controls. No change to ADR-006 authority, no branch-rule activation, no paid fallback. See [Git workflow](docs/engineering/GIT_WORKFLOW.md) and [recovery](docs/engineering/GOAL_RECOVERY.md).
+
+## ADR-011 — Complete scans and source-scoped absence
 Proposed for #4. Accept a bounded complete result or a controlled failure.
 Keep missing evidence per source alias. A failure cannot advance a cursor or
 close a job. Replay is keyed by board and UTC scan instant. The mock adapter

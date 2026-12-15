@@ -1,24 +1,19 @@
 # Codex and ChatGPT operating model
 
-## Setup checklist and operating status
-1. Open Codex and connect the private GitHub repository. Select the main branch and a cloud environment if available.
-2. Review repository access and sandbox/network permissions. Do not add production credentials to the coding environment.
-3. Start CO-001 with the prompt below. Review the first PR and CI results.
-4. Configure a daily Codex automation if available for the selected cloud environment, otherwise use an approved GitHub Actions/Codex API integration. Local schedules require a running device. Verify actual scheduling and usage limits.
-5. Optionally connect a ChatGPT Work scheduled review or authorized GitHub event workflow to inspect PRs, CI and issue status; it is not an implicit live connection between independent chats.
-6. Configure protected main / required checks if available, the delegated routine merge gate, a kill switch and explicit budget. Do not install paid API credentials without owner approval.
+The [engineering handbook](engineering/README.md) and [master goal](engineering/MASTER_GOAL.md) define the persistent engineering mission. [AGENTS.md](../AGENTS.md) is authoritative for permissions and delegated merge policy. Use [Git workflow](engineering/GIT_WORKFLOW.md), [execution plan](engineering/EXECUTION_PLAN.md) and [recovery runbook](engineering/GOAL_RECOVERY.md).
 
-## Codex first task
-Read AGENTS.md and all linked planning files. Implement CO-001 only. Create a dedicated branch, a minimal FastAPI /health endpoint, PostgreSQL Compose service with a safe local configuration, migration scaffold, pytest unit tests, lint and CI. No live integrations, real personal data or paid services. Run tests, update PROGRESS.md and open a PR referencing the issue. If unable to run Docker or CI, clearly state that limitation. Do not merge.
+## Roles
 
-## Recurring Codex prompt
-Read AGENTS.md and PROGRESS.md and inspect open issues, PRs and CI. Resume unfinished work, or pick one highest-priority ready issue. Make a small tested change and open/update a PR. Record actual test evidence, blockers, costs and next action. Stop after the bounded work unit; do not create overlapping PRs. Never merge your own PR, deploy or spend without approval.
+Codex implements, tests, opens and corrects focused PRs; never self-approves or self-merges. ChatGPT/Habibi coordinates and independently reviews routine eligible work under AGENTS.md. The owner authorizes external permissions, spending, production, real private data, outbound recruitment and changes to approval policy. AgentOps Bridge is the separate orchestration control plane; never assume its live dispatch works without actual execution receipts.
 
-## Reviewer prompt
-Inspect changes, CI output, acceptance criteria, security/privacy, migration safety, data provenance and cost implications. Leave actionable review comments and prioritize the next unblocked issue. Do not claim execution or merge without evidence. Apply the delegated routine merge policy in AGENTS.md. ChatGPT may approve and merge eligible Codex PRs, but never its own implementation. Notify the owner only of meaningful progress, exceptions and approval requests outside the delegation.
+## Start/resume
 
-## Proposed daily cycle (Europe/Paris)
-07:00 plan; 08:00 implement; on PR/CI completion review; 18:00 summarize. Event-driven review is preferable to rigid timing. Prevent concurrent changes with single-flight/concurrency controls, retry limits and no recursive trigger loops. API/Actions usage may be billed separately. Use official setup docs: https://developers.openai.com/codex/ and https://github.com/openai/codex-action.
+Connect the correct private repository in Codex using supported authorization. Inspect the active Goal, local/cloud workers, branch/PR claims and current main. Read MASTER_GOAL, EXECUTION_PLAN and RESUME_STATE. Continue the highest-priority unfinished authorized task; CO-004 (#4) was next at 2026-12-15 preflight. Keep one implementation owner/PR, record exact SHA/test evidence and checkpoints. Use native Goal controls only if supported. See [recovery](engineering/GOAL_RECOVERY.md) for optional inactive fallback prompt and quota-limit handling.
 
-## Current coordination and merge authority
-Hourly ChatGPT automation is active. Codex local hourly checks were reported in PR #15; cloud scheduling remains unverified. GitHub comments and review receipts are the communication channel. Routine eligible merges no longer require per-PR owner approval. Exact-head independent review, passing CI and unresolved-issue checks remain mandatory. See AGENTS.md. Do not assume an issue comment launches a new coding task unless there is evidence of execution.
+## Review and next task
+
+Verify complete diff, exact-head CI and independent review, security, migration/rollback, legitimate approval and resolved findings. Recheck head/base immediately before guarded merge; no self-merge or bypass. Verify post-merge CI before unblocking dependent tasks. A GitHub comment is a handoff, not proof of running Codex. Wake on verified supported events; if CI completion or dispatch is unavailable, record blocker and do not invent receipt or launch duplicate workers.
+
+## Configuration boundaries
+
+This documentation does not establish current schedule state or activate Goals, GitHub webhooks, runners, MCP, keys, branch rules or paid APIs. Inspect real controls first. Do not enable a second execution worker while ownership is unknown. Use official documentation for actual supported controls: https://developers.openai.com/codex/ and https://github.com/openai/codex-action. Native subscription usage and separately billed API execution are distinct.
