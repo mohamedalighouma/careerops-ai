@@ -54,3 +54,11 @@ Resolve the newest decision against current company identity at read time.
 Never overwrite companies.domain or register a collection source as a side effect.
 This preserves evidence and allows a later conflict to invalidate an earlier match.
 See [domain verification](docs/DISCOVERY.md) for rollback and limits.
+
+## ADR-013 — Bind board discovery to a specific domain observation
+
+Proposed for #11. A synthetic owner record and the explicit link chain must
+agree before returning a Lever board. Bind each check to its domain evidence
+by composite foreign key. A newer domain decision invalidates old board
+results, even for an unchanged domain. Keep discovery independent of collection
+authority and never retain raw HTML. See [discovery](docs/DISCOVERY.md).

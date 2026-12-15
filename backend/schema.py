@@ -135,3 +135,22 @@ domain_checks = sa.Table(
         name="ck_domain_decision",
     ),
 )
+
+career_checks = sa.Table(
+    "career_checks",
+    metadata,
+    sa.Column("company_id", sa.UUID(), primary_key=True),
+    sa.Column("observed_at", sa.DateTime(timezone=True), primary_key=True),
+    sa.Column("domain_at", sa.DateTime(timezone=True), nullable=False),
+    sa.Column("career_url", sa.Text),
+    sa.Column("board_url", sa.Text),
+    sa.Column("provider", sa.Text),
+    sa.Column("tenant", sa.Text),
+    sa.Column("owner_siren", sa.String(9)),
+    sa.Column("reason", sa.Text, nullable=False),
+    sa.ForeignKeyConstraint(
+        ["company_id", "domain_at"],
+        ["domain_checks.company_id", "domain_checks.observed_at"],
+    ),
+    sa.CheckConstraint("observed_at >= domain_at", name="ck_career_chronology"),
+)
