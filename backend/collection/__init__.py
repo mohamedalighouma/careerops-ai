@@ -17,6 +17,7 @@ class Posting:
     apply_url: str | None
     created_at: datetime | None
     posted_at: datetime | None
+    discovered_at: datetime | None = None
 
 
 class Adapter(Protocol):

@@ -1,0 +1,174 @@
+"""Run last against disposable PostgreSQL."""
+
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+
+import pytest
+import sqlalchemy as sa
+from test_feeds import ad
+
+from backend.collection import IncompleteScan, feed_store
+from backend.collection.feeds import Feed
+from backend.database import database_url
+from backend.schema import (
+    feed_windows,
+    ingestion_runs,
+    job_sources,
+    jobs,
+    scan_quotas,
+    sources,
+)
+
+
+def test_search_windows(monkeypatch: pytest.MonkeyPatch) -> None:
+    engine = sa.create_engine(database_url())
+    stamp = datetime(2026, 1, 3, 12, tzinfo=UTC)
+
+    def scan(scope: str, hour: int, rows: list, count: int | None = None) -> str:
+        return feed_store.ingest(
+            engine,
+            Feed.ADZUNA,
+            scope,
+            {1: {"count": len(rows) if count is None else count, "results": rows}},
+            stamp + timedelta(hours=hour),
+            page_budget=1,
+            record_budget=10,
+            enable_fixtures=True,
+        )
+
+    with engine.begin() as conn:
+        conn.execute(
+            scan_quotas.insert().values(provider="adzuna", requests=6, credits=4)
+        )
+    item = ad("feed-a")
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda _: scan("regional", 0, [item]), range(2)))
+    assert sorted(results) == ["ignored", "succeeded"]
+    assert scan("regional", 2, [item | {"title": "Updated"}]) == "succeeded"
+    assert scan("national", 1, [item]) == "succeeded"
+    assert scan("regional", 1, [item]) == "ignored"
+    for hour in (3, 4):
+        assert scan("regional", hour, []) == "succeeded"
+    with pytest.raises(IncompleteScan):
+        scan("regional", 5, [item], 2)
+    with monkeypatch.context() as patch:
+        apply = feed_store._apply
+
+        def fail(*args, **kwargs) -> None:
+            apply(*args, **kwargs)
+            raise RuntimeError("interrupted")
+
+        patch.setattr(feed_store, "_apply", fail)
+        with pytest.raises(RuntimeError, match="interrupted"):
+            scan("regional", 5, [ad("rollback")])
+    with engine.connect() as conn:
+        source = conn.execute(
+            sa.select(sources).where(sources.c.kind == "adzuna")
+        ).one()
+        assert conn.execute(
+            sa.select(
+                job_sources.c.source_created_at, job_sources.c.source_discovered_at
+            ).where(job_sources.c.source_id == source.id)
+        ).one() == (datetime(2026, 1, 3, tzinfo=UTC), None)
+        assert source.last_success_at == stamp + timedelta(hours=4)
+        assert conn.execute(
+            sa.select(
+                jobs.c.title, job_sources.c.missing_scans, job_sources.c.closed_at
+            )
+            .join(job_sources)
+            .where(job_sources.c.source_id == source.id)
+        ).one() == ("Updated", 0, None)
+        assert (
+            conn.scalar(
+                sa.select(sa.func.count())
+                .select_from(feed_windows)
+                .where(feed_windows.c.source_id == source.id)
+            )
+            == 5
+        )
+        assert (
+            conn.scalar(
+                sa.select(sa.func.count())
+                .select_from(ingestion_runs)
+                .where(ingestion_runs.c.source_id == source.id)
+            )
+            == 5
+        )
+    assert scan("regional", 5, [item]) == "succeeded"
+    engine.dispose()
+
+
+def test_shared_feed_quota() -> None:
+    engine = sa.create_engine(database_url())
+    stamp = datetime(2026, 1, 3, 12, tzinfo=UTC)
+    row = {
+        "id": 123,
+        "job_title": "Developer",
+        "url": "https://jobs.invalid/123",
+        "discovered_at": "2026-01-03T11:15:00+02:00",
+    }
+
+    def ingest(scope: str, empty: bool = False) -> str:
+        rows = [] if empty else [row]
+        return feed_store.ingest(
+            engine,
+            Feed.THEIRSTACK,
+            scope,
+            {0: {"metadata": {"total_results": len(rows)}, "data": rows}},
+            stamp,
+            page_budget=1,
+            record_budget=10,
+            enable_fixtures=True,
+        )
+
+    with pytest.raises(IncompleteScan, match="missing_feed_quota"):
+        ingest("first")
+    with engine.begin() as conn:
+        conn.execute(
+            scan_quotas.insert().values(provider="theirstack", requests=2, credits=1)
+        )
+
+    def attempt(scope: str) -> str:
+        try:
+            return ingest(scope)
+        except IncompleteScan as error:
+            return str(error)
+
+    scopes = ["regional", "national"]
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outcomes = list(pool.map(attempt, scopes))
+    assert sorted(outcomes) == ["feed_quota_exhausted", "succeeded"]
+    assert ingest(scopes[outcomes.index("succeeded")]) == "ignored"
+    assert ingest("empty", True) == "succeeded"
+    with pytest.raises(IncompleteScan, match="feed_quota_exhausted"):
+        ingest("empty2", True)
+    with engine.connect() as conn:
+        evidence = (
+            conn.execute(
+                sa.select(job_sources, jobs.c.posted_at)
+                .join_from(job_sources, jobs)
+                .join_from(job_sources, sources)
+                .where(sources.c.kind == "theirstack")
+            )
+            .mappings()
+            .one()
+        )
+        assert evidence["source_discovered_at"] == stamp - timedelta(
+            hours=2, minutes=45
+        )
+        assert evidence["observed_at"] == stamp
+        assert evidence["posted_at"] is None and evidence["source_created_at"] is None
+        assert conn.execute(
+            sa.select(scan_quotas.c.requests, scan_quotas.c.credits).where(
+                scan_quotas.c.provider == "theirstack"
+            )
+        ).one() == (0, 0)
+        assert (
+            conn.scalar(
+                sa.select(sa.func.count())
+                .select_from(feed_windows.join(sources))
+                .where(sources.c.kind == "theirstack")
+            )
+            == 2
+        )
+    engine.dispose()

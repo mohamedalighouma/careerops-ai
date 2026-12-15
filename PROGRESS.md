@@ -263,3 +263,15 @@ The [review receipt](https://github.com/mohamedalighouma/careerops-ai/pull/27#is
 - [#29](https://github.com/mohamedalighouma/careerops-ai/pull/29) merged externally at f96b9916b45decc7642185d39d9fdd0803f14446. Zero changed files against the tested base 15d6691. [Main CI](https://github.com/mohamedalighouma/careerops-ai/actions/runs/49644874201) and [reporting](https://github.com/mohamedalighouma/careerops-ai/actions/runs/49644874239) passed.
 - [Two-session experiment](docs/CAPACITY.md) verified 150 distinct leases in 1.607 seconds including both commits on 10,000 due fixtures. One trial only. No live calls, deployment or new costs.
 - Final Compose passed 87 unit, 17 PostgreSQL and 15 isolated reporter tests, health, downgrade through 0007 to base, registration preservation, upgrade to 0008 and drift checks. Ruff passed locally and in Linux on 40 files. Stop consumers and preserve quotas before downgrade. Require independent review and CI before integration.
+
+## 2026-12-15 21:08 UTC · CO-006 offline search windows
+
+- [#30](https://github.com/mohamedalighouma/careerops-ai/pull/30) integrated externally at 169d8374f4384f94cf72b5461e17b32968333d5e, matching the reviewed tree. [Push CI](https://github.com/mohamedalighouma/careerops-ai/actions/runs/49647634285) and [reporting](https://github.com/mohamedalighouma/careerops-ai/actions/runs/49647634414).
+- [#6](https://github.com/mohamedalighouma/careerops-ai/issues/6) adds opt-in synthetic TheirStack and Adzuna parsing, positive-only observations, provider-wide identity and query-specific checkpoints. Migration 0009 follows 0008. Shared quotas lock before sources. Concurrent searches cannot spend the same credit. No live calls, credentials or cost.
+- Disposable Compose passed 100 unit, 19 PostgreSQL and 15 isolated reporter tests, health, downgrade to base with retained job link, upgrade to 0009 and both drift checks. Ruff check and format passed locally and in Linux on 45 files.
+- See [contracts and rollback](docs/FEEDS.md). Preserve checkpoints before downgrade. Validate terms, pricing and failed-request accounting before any live use. Coordinate documentation overlap with #32. Independent review required.
+
+## 2026-12-15 21:14 UTC · CO-006 review correction
+
+- [Review finding](https://github.com/mohamedalighouma/careerops-ai/pull/34#discussion_r4936854847) reproduced in tests/feeds_integration.py. TheirStack discovery evidence returned null before correction. Added nullable UTC source_discovered_at in pending revision 0009. Preserve existing adapter hashes when absent. Export discovery metadata before downgrade.
+- Regression covers non-UTC input distinct from observation and publication, plus Adzuna creation time. Disposable Compose passed 100 unit, 19 PostgreSQL and 15 reporter tests. Ruff passed locally and in Linux on 45 files. No live operations. Request fresh review on #34.

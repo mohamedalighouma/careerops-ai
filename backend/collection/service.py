@@ -121,9 +121,15 @@ def _apply(
     observed: datetime,
     misses: int,
     grace: timedelta,
+    *,
+    incremental: bool = False,
 ) -> None:
     aliases = job_sources.c
     scope = aliases.source_id == source_id
+    if incremental:
+        scope = sa.and_(
+            scope, aliases.external_id.in_([item.external_id for item in listings])
+        )
     existing = {
         row.external_id: row
         for row in conn.execute(sa.select(job_sources).where(scope).with_for_update())
@@ -141,8 +147,12 @@ def _apply(
         old = existing.pop(item.external_id, None)
         if old and old.observed_at >= observed:
             continue
+        payload = asdict(item)
+        # Keep hashes stable for existing adapters without discovery metadata.
+        if item.discovered_at is None:
+            payload.pop("discovered_at")
         digest = hashlib.sha256(
-            json.dumps(asdict(item), sort_keys=True, default=str).encode()
+            json.dumps(payload, sort_keys=True, default=str).encode()
         ).hexdigest()
         fields = {"title": item.title, "last_seen_at": observed}
         if item.posted_at is not None:
@@ -191,11 +201,15 @@ def _apply(
             .values(
                 apply_url=item.apply_url,
                 source_created_at=item.created_at,
+                source_discovered_at=item.discovered_at,
                 missing_since=None,
                 missing_scans=0,
                 closed_at=None,
             )
         )
+
+    if incremental:
+        return
 
     for old in existing.values():
         if old.closed_at or old.observed_at >= observed:

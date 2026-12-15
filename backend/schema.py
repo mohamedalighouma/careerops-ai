@@ -96,6 +96,7 @@ job_sources = sa.Table(
     timestamp("observed_at"),
     sa.Column("apply_url", sa.Text),
     timestamp("source_created_at", optional=True),
+    timestamp("source_discovered_at", optional=True),
     timestamp("missing_since", optional=True),
     sa.Column("missing_scans", sa.Integer, nullable=False, server_default="0"),
     timestamp("closed_at", optional=True),
@@ -200,4 +201,24 @@ sa.Index(
     scan_queue.c.tier,
     scan_queue.c.due_at,
     scan_queue.c.source_id,
+)
+
+feed_windows = sa.Table(
+    "feed_windows",
+    metadata,
+    sa.Column("source_id", sa.UUID(), sa.ForeignKey("sources.id"), primary_key=True),
+    sa.Column("scope", sa.String(64), primary_key=True),
+    sa.Column("through", sa.DateTime(timezone=True), primary_key=True),
+    sa.Column(
+        "run_id",
+        sa.UUID(),
+        sa.ForeignKey("ingestion_runs.id"),
+        nullable=False,
+        unique=True,
+    ),
+    sa.Column("pages", sa.Integer, nullable=False),
+    sa.Column("records", sa.Integer, nullable=False),
+    sa.CheckConstraint(
+        "pages BETWEEN 1 AND 100 AND records BETWEEN 0 AND 10000", name="ck_feed_usage"
+    ),
 )
