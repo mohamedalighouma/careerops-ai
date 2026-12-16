@@ -1,5 +1,7 @@
 # Roadmap — V1 → V1.5 → V2
 
+CO-011 · Review synthetic coverage from active companies through enabled Lever boards. Extend to additional providers only with verified ownership and scheduling tests.
+
 CO-010 · #50 integrated. Adaptive scan timing and suspension prepared for review. Shared provider cooldown and shadow evaluation remain open.
 
 CO-010 · #50 review correction aligns pending export pressure with current registration eligibility.

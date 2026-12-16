@@ -1,5 +1,11 @@
 # Progress and agent handoff
 
+## 2026-12-16 09:04 UTC · CO-011 coverage snapshot
+
+Verified #51 integrated as ce0bde9 with identical files and successful push CI 49759077502. Added a read-only PostgreSQL statement for the discovery funnel, including unregistered rival claims and expired evidence. Only Lever fixture eligibility is measured.
+
+Ruff check and format --check passed after normalizing line endings. pytest -q passed 137, unittest discover -s reporting passed 15, Compose pytest for schema, SIRENE, collection, discovery, careers and feeds passed 21. Alembic check, downgrade 0011, upgrade head, current --check-heads and check passed at 0015 with zero reopened receipts. FIXTURE_CAPACITY=1 FIXTURE_WINDOW=coverage passed on 500,000 synthetic companies, 10,000 eligible and 20 enabled boards in three reads (1.289, 1.289, 1.409 seconds). No migration, live requests or purchases. Revert the change to remove the report. Next verify independent review and CI before extending provider support.
+
 ## 2026-12-16 · CO-010 Adaptive fixture scheduling
 
 #50 merged at 2293558 with [green main CI](https://github.com/mohamedalighouma/careerops-ai/actions/runs/49755864710). Added bounded failure backoff, consecutive empty scan delay, access and malformed-response suspension, numeric and HTTP-date Retry-After handling. Ruff check and format, pytest -q (137), reporting unittest (15), PostgreSQL suites (20), Alembic downgrade 0011 and upgrade 0015 with both drift checks passed. CHECKPOINT_STEP=cadence passed in 0.94 s. FIXTURE_WINDOW=dispatch passed in 4.80 s with 2,000 receipts. No new DDL, live access or spending. To roll back revert the scheduling change and review existing suspensions manually. Next verify CI and independent review.
