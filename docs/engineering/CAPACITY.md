@@ -1,5 +1,9 @@
 # Offline acquisition capacity
 
+## Repeat fault drills on 6064e42 plus test changes
+
+On 2026-12-16 the worker crash test passed in 2.58 s. The separate degraded collection test passed in 32.24 s. Baseline, degraded and recovery batches took 10.661, 9.381 and 10.750 s, consumed 120, 108 and 120 mock requests and committed 5,000, 4,000 and 5,000 observations respectively. Four boards failed only during the degraded batch. These short runs do not establish hourly capacity.
+
 Use a fresh shell in this checkout and a unique disposable Compose project. The explicit test writes synthetic data and refuses populated company, source, job, receipt, queue or quota tables. Never target a shared database.
 
 ```powershell
@@ -118,6 +122,33 @@ At 21:37 UTC on 2026-12-15 all 60 scans succeeded. Each phase consumed 120 mock 
 | Initial | 12.335 | 5,000 | 5,000 |
 | Replay | 12.967 | 0 | 5,000 |
 | Rotation | 13.517 | 20 | 5,020 |
+
+### Degraded collection
+
+Add `-e FIXTURE_WINDOW=degraded` before `checks python` in the short command. Run the three batches sequentially on an empty disposable database. Each reserves six attempts on each of twenty boards. Each response adds 5 ms of synthetic latency. The worker simulates retries without real backoff sleeps. The test advances queue eligibility between batches. Rates cover batch execution including database writes and exclude setup and subsequent receipt auditing.
+
+| Board | Injected fault | Expected outcome |
+| --- | --- | --- |
+| capacity0 | HTTP 429 on first request | Retry succeeds but uses the request needed for the final empty page. Reject the incomplete scan. |
+| capacity1 | HTTP 429 with 60-second Retry-After | Defer without immediate retry. |
+| capacity2 | Repeated timeout on second page | Stop after one retry. |
+| capacity3 | Second page repeats the first | Reject duplicate IDs. |
+
+Failed boards must not publish the modified titles, advance observation times or cursors, mark jobs missing or leave receipts. Unused reserved attempts remain charged. The final clean pass must recover every listing under its original job ID.
+
+The 2026-12-15 22:28 UTC drill passed in 34.77 s with no overdue boards. Recovery restored full coverage. Its measured rate was lower than the baseline, so these short samples do not demonstrate sustained throughput.
+
+| Phase | Successful boards | Requests | Committed receipts | Batch seconds | Receipts/s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Baseline | 20 | 120 | 5,000 | 10.749 | 465.17 |
+| Faults | 16 | 108 | 4,000 | 9.861 | 405.63 |
+| Recovery | 20 | 120 | 5,000 | 12.616 | 396.33 |
+
+### Worker crash drill
+
+Use the short disposable command at the top of this page. Replace `-e FIXTURE_CAPACITY=1` with `-e CHECKPOINT_STEP=crash` and the test path with `tests/worker_crash.py::test_worker_death`. Only the two sequential Python test subprocesses exit abruptly. No other worker is signalled.
+
+The first exit occurs after PostgreSQL executes the receipt insert but before the collection transaction commits. The original job remains unchanged, the new listing is absent and the reservation remains charged. An immediate restart cannot acquire the lease. The harness advances only the test lease expiry. The second process exits after successful collection commit and before timestamp capture. The old token cannot complete again. Both new receipts must have the same PostgreSQL transaction commit time. Hourly counting refuses unresolved timestamps, recovery copies that original time once and replay respects the next due time even with replenished quota.
 
 ### Pre-revocation backup drill
 

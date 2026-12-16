@@ -1,5 +1,7 @@
 # Resume checkpoint · 2026-12-16 01:10 UTC
 
+CO-018 · #47 integrated on 6064e42. Verify independent review and CI for codex/co-018-fault-review. Preserve the active capacity run until the 02:00 UTC boundary. Record terminal metrics before removing its unique test project.
+
 CO-018 · #46 merged at 5be5ab2. codex/co-018-restore-review tests explicit expiry and quarantine at 0014. Recheck review and CI before integration. Keep the existing 23:00–02:00 UTC synthetic run separate. Next reconcile worker crash tests with integrated main.
 
 CO-018 · #45 integrated on bf2a9b3. codex/co-018-layer-review adds fixture checkpoints, migration 0013 and restart checks for #31. Recheck exact-head CI and independent review before integration. Follow with isolated restore quarantine. Preserve the existing 23:00–02:00 UTC synthetic window run until terminal.
