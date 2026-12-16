@@ -1,5 +1,6 @@
 """Opt-in fault injection in a disposable, synthetic PostgreSQL project."""
 
+import json
 import os
 import subprocess
 import sys
@@ -13,7 +14,11 @@ import sqlalchemy as sa
 from checkpoint_recovery import _seed
 from test_careers import BOARD
 
-from backend.collection.accounting import capture_commits, hourly_count
+from backend.collection.accounting import (
+    capture_commits,
+    hourly_count,
+    reservation_usage,
+)
 from backend.collection.reservations import Lease, complete
 from backend.collection.worker import run_batch
 from backend.database import database_url
@@ -24,6 +29,7 @@ from backend.schema import (
     jobs,
     scan_queue,
     scan_quotas,
+    scan_reservations,
 )
 
 
@@ -39,10 +45,15 @@ def _crash(source: UUID, phase: str) -> None:
         ]
     )
     transport = http.MockTransport(lambda _: http.Response(200, json=next(pages)))
-    if phase == "before":
+    if phase == "throttled":
+        transport = http.MockTransport(
+            lambda _: http.Response(429, headers={"Retry-After": "600"})
+        )
+    if phase in ("before", "throttled"):
+        target = "ingestion_runs" if phase == "throttled" else "fixture_observations"
 
         @sa.event.listens_for(engine, "after_cursor_execute")
-        def stop_after_receipts(
+        def stop_after_insert(
             conn: sa.Connection,
             cursor: object,
             statement: str,
@@ -50,12 +61,9 @@ def _crash(source: UUID, phase: str) -> None:
             context: sa.engine.ExecutionContext,
             executemany: bool,
         ) -> None:
-            if (
-                context.isinsert
-                and context.compiled.statement.table.name == "fixture_observations"
-            ):
+            if context.isinsert and context.compiled.statement.table.name == target:
                 # Terminate only this test subprocess, without normal connection cleanup.
-                os._exit(81)
+                os._exit(83 if phase == "throttled" else 81)
 
     result = run_batch(engine, {source: transport}, slots=1, enable_fixtures=True)
     if phase == "after" and result == {source: "succeeded"}:
@@ -94,6 +102,21 @@ def test_worker_death() -> None:
     transport = http.MockTransport(unexpected)
     _run_child(source, "before", 81)
     with engine.begin() as conn:
+        start = conn.scalar(sa.select(sa.func.min(scan_reservations.c.reserved_at)))
+        end = start + timedelta(days=1)
+
+        def usage(connection: sa.Connection) -> dict:
+            return {
+                row.outcome: tuple(row[1:])
+                for row in reservation_usage(connection, "lever", start, end)
+            }
+
+        assert usage(conn) == {
+            "completed": (1, 6, 6, 2, 0),
+            "pending": (1, 6, 6, None, 1),
+        }
+        assert not reservation_usage(conn, "lever", start - timedelta(days=1), start)
+        assert not reservation_usage(conn, "ashby", start, end)
         token = conn.execute(
             sa.select(scan_queue.c.token).with_for_update()
         ).scalar_one()
@@ -114,6 +137,10 @@ def test_worker_death() -> None:
         )
     _run_child(source, "after", 82)
     with engine.begin() as conn:
+        assert usage(conn) == {
+            "completed": (2, 12, 12, 4, 0),
+            "abandoned": (1, 6, 6, None, 1),
+        }
         lease = Lease(source, token)
         assert not complete(
             conn,
@@ -169,6 +196,78 @@ def test_worker_death() -> None:
         conn.execute(scan_quotas.update().values(requests=6, credits=6))
     assert run_batch(engine, {source: transport}, slots=1, enable_fixtures=True) == {}
     assert not calls
+
+    # Terminate after the provider deadline commits but before the failed run does.
+    with engine.begin() as conn:
+        before = conn.scalar(sa.select(sa.func.clock_timestamp()))
+        conn.execute(scan_queue.update().values(due_at=before))
+    _run_child(source, "throttled", 83)
+    with engine.begin() as conn:
+        assert conn.scalar(sa.select(scan_quotas.c.retry_until)) >= before + timedelta(
+            seconds=600
+        )
+        assert conn.scalar(sa.select(sa.func.count()).select_from(ingestion_runs)) == 2
+        assert (
+            conn.scalar(sa.select(sa.func.count()).select_from(fixture_observations))
+            == 3
+        )
+        assert conn.scalar(sa.select(scan_queue.c.token)) is not None
+        assert conn.scalar(sa.select(scan_quotas.c.requests)) == 0
+        conn.execute(scan_queue.update().values(expires_at=before))
+        assert usage(conn) == {
+            "completed": (2, 12, 12, 4, 0),
+            "abandoned": (2, 12, 12, None, 2),
+        }
+        conn.execute(scan_quotas.update().values(requests=6, credits=6))
+    assert run_batch(engine, {source: transport}, slots=1, enable_fixtures=True) == {}
+    assert not calls
+
+    # Reconcile from a fresh interpreter after all worker transactions finish.
+    def report(*args):
+        result = subprocess.run(
+            [sys.executable, "-m", "backend.coverage_report", "--fixtures", *args],
+            capture_output=True,
+            text=True,
+            timeout=40,
+            check=True,
+        )
+        assert not result.stderr
+        assert all(
+            str(secret) not in result.stdout for secret in (source, token, BOARD)
+        )
+        return json.loads(result.stdout)
+
+    assert report()["active"] == 1
+    option = "--reservations"
+    assert (
+        report(option, (start - timedelta(days=1)).isoformat(), start.isoformat())[
+            "outcomes"
+        ]
+        == {}
+    )
+    data = report(option, start.isoformat(), end.isoformat())
+    assert data == {
+        "schema_version": 1,
+        "provider": "lever",
+        "window_start": start.astimezone(UTC).isoformat(),
+        "window_end": end.astimezone(UTC).isoformat(),
+        "outcomes": {
+            "completed": {
+                "reservations": 2,
+                "reserved_requests": 12,
+                "reserved_credits": 12,
+                "measured_attempts": 4,
+                "unmeasured_reservations": 0,
+            },
+            "abandoned": {
+                "reservations": 2,
+                "reserved_requests": 12,
+                "reserved_credits": 12,
+                "measured_attempts": None,
+                "unmeasured_reservations": 2,
+            },
+        },
+    }
 
 
 if __name__ == "__main__" and os.getenv("CHECKPOINT_STEP") == "crash":

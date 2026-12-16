@@ -1,5 +1,9 @@
 # ATS and company discovery — P0 design
 
+### Reservation history
+
+Migration gh04 adds scan_reservations. Drain any active leases first because legacy tokens have no matching ledger row. Each new reservation stores a SHA-256 token fingerprint, provider, source, UTC timestamp and prepaid request and credit amounts. Completion links the run in the same transaction as the queue advance. Use reservation_usage with a provider and timezone-aware start inclusive and end exclusive. Outcomes reflect the current lease state. Completed includes failed scans that completed their lease. Pending and abandoned charges are never refunded automatically. Unmeasured attempts remain unknown. Downgrading to gh03 drops the ledger.
+
 ### Request accounting
 
 Migration gh03 records request_attempts including timeouts and retries on committed ATS scans. request_retries is a subset. Scheduled Lever runs also store reserved_requests, the prepaid upper bound. An interruption before the first request due to a provider pause or expired registration records zero attempts and retains the charge. Legacy and unmeasured records have null counters. A crash before commit can leave a reservation without a run, so summing runs alone cannot establish total spend. Downgrading to gh02 drops these measurements.

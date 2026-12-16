@@ -1,5 +1,6 @@
 """Transactional fixture reservations. No network access or worker launch."""
 
+import hashlib
 from datetime import datetime, timedelta
 from typing import NamedTuple
 from uuid import UUID, uuid4
@@ -13,8 +14,10 @@ from backend.registration import RECHECK
 from backend.schema import (
     career_checks,
     companies,
+    ingestion_runs,
     scan_queue,
     scan_quotas,
+    scan_reservations,
     source_registrations,
     sources,
 )
@@ -145,11 +148,9 @@ def reserve(
     )
     if source_ids is not None:
         due = sa.and_(due, q.source_id.in_(source_ids))
-    eligible = sa.true()
-    if provider == "lever":
-        pending = sa.select(q.source_id).where(due).correlate(None).cte()
-        verified = registered_sources(sa.select(pending.c.source_id)).cte()
-        eligible = q.source_id.in_(sa.select(verified.c.source_id))
+    pending = sa.select(q.source_id).where(due).correlate(None).cte()
+    verified = registered_sources(sa.select(pending.c.source_id)).cte()
+    eligible = q.source_id.in_(sa.select(verified.c.source_id))
     # Bound and lock each priority separately in one statement so all tiers
     # share the same ownership snapshot.
     tiers = sa.values(sa.column("rank", sa.Integer), name="tiers").data(
@@ -193,6 +194,20 @@ def reserve(
         .values(token=sa.bindparam("fence"), expires_at=now + timedelta(minutes=5)),
         [{"target": item.source_id, "fence": item.token} for item in leases],
     )
+    conn.execute(
+        scan_reservations.insert(),
+        [
+            {
+                "fingerprint": hashlib.sha256(item.token.bytes).digest(),
+                "provider": provider,
+                "source_id": item.source_id,
+                "reserved_at": now,
+                "reserved_requests": budget.attempts,
+                "reserved_credits": budget.attempts * budget.credits_per_request,
+            }
+            for item in leases
+        ],
+    )
     attempts = len(leases) * budget.attempts
     conn.execute(
         scan_quotas.update()
@@ -206,27 +221,61 @@ def reserve(
     return leases
 
 
-def complete(conn: sa.Connection, lease: Lease, next_due: datetime) -> bool:
+def open_charge(lease: Lease) -> sa.ColumnElement:
+    charges = scan_reservations.c
+    return sa.and_(
+        charges.fingerprint == hashlib.sha256(lease.token.bytes).digest(),
+        charges.source_id == lease.source_id,
+        charges.completed_at.is_(None),
+    )
+
+
+def complete(
+    conn: sa.Connection, lease: Lease, next_due: datetime, *, run_id: UUID | None = None
+) -> bool:
     """Advance only the current unexpired reservation, once."""
     if next_due.utcoffset() is None:
         raise ValueError("Timezone required")
     q = scan_queue.c
-    return (
-        conn.scalar(
-            scan_queue.update()
-            .where(
-                q.source_id == lease.source_id,
-                q.token == lease.token,
-                sa.or_(
-                    q.provider != "lever",
-                    q.source_id.in_(registered_sources(lease.source_id)),
-                ),
-                q.enabled,
-                q.expires_at > sa.func.clock_timestamp(),
-                next_due > sa.func.clock_timestamp(),
-            )
-            .values(token=None, expires_at=None, due_at=next_due)
-            .returning(q.source_id)
+    charges = scan_reservations.c
+    match = open_charge(lease)
+    if run_id is not None:
+        runs = ingestion_runs.c
+        match = sa.and_(
+            match,
+            sa.exists().where(
+                runs.id == run_id,
+                runs.source_id == lease.source_id,
+                runs.reserved_requests == charges.reserved_requests,
+                runs.started_at >= charges.reserved_at,
+                runs.finished_at.is_not(None),
+            ),
         )
-        is not None
+    provider = conn.scalar(
+        scan_queue.update()
+        .where(
+            q.source_id == lease.source_id,
+            q.token == lease.token,
+            sa.exists().where(match, charges.provider == q.provider),
+            q.provider
+            == sa.select(sources.c.kind)
+            .where(sources.c.id == lease.source_id)
+            .scalar_subquery(),
+            q.source_id.in_(registered_sources(lease.source_id)),
+            q.enabled,
+            q.expires_at > sa.func.clock_timestamp(),
+            next_due > sa.func.clock_timestamp(),
+        )
+        .values(token=None, expires_at=None, due_at=next_due)
+        .returning(q.provider)
     )
+    if provider is None:
+        return False
+    result = conn.execute(
+        scan_reservations.update()
+        .where(match)
+        .values(completed_at=sa.func.clock_timestamp(), run_id=run_id)
+    )
+    if result.rowcount != 1:
+        raise RuntimeError("Reservation completion lost")
+    return True

@@ -18,6 +18,7 @@ from backend.collection.reservations import (
     Lease,
     complete,
     defer_provider,
+    open_charge,
     provider_ready,
     registered_sources,
 )
@@ -31,6 +32,7 @@ from backend.schema import (
     jobs,
     republication_candidates,
     scan_queue,
+    scan_reservations,
     sources,
 )
 
@@ -59,6 +61,15 @@ def _lock_source(
         or schedule.token != lease.token
         or schedule.expires_at is None
         or schedule.expires_at <= conn.scalar(sa.select(sa.func.clock_timestamp()))
+        or not conn.scalar(
+            sa.select(
+                sa.exists().where(
+                    open_charge(lease),
+                    scan_reservations.c.provider == source.kind,
+                    scan_reservations.c.reserved_requests == MAX_ATTEMPTS,
+                )
+            )
+        )
     ):
         raise ValueError("Current lease required")
     if lease is not None and not conn.scalar(
@@ -105,7 +116,7 @@ def collect(
         source, schedule = _lock_source(conn, adapter, lease, observed)
         if source.last_success_at and source.last_success_at >= observed:
             return "ignored"
-        started = datetime.now(UTC)
+        started = conn.scalar(sa.select(sa.func.clock_timestamp()))
         candidates: list[dict[str, object]] = []
         error = None
         retry_seconds = 0
@@ -242,7 +253,7 @@ def collect(
             .values(
                 source_id=source.id,
                 started_at=started,
-                finished_at=datetime.now(UTC),
+                finished_at=sa.func.clock_timestamp(),
                 status=status,
                 error_code=error,
                 records_seen=len(listings),
@@ -254,7 +265,7 @@ def collect(
         if (
             lease is not None
             and next_due is not None
-            and not complete(conn, lease, next_due)
+            and not complete(conn, lease, next_due, run_id=run_id)
         ):
             raise RuntimeError("Lease completion rejected")
         if suspend:

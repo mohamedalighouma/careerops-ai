@@ -1,5 +1,9 @@
 # Offline acquisition capacity
 
+### Inspect fixture charges
+
+Run `python -m backend.coverage_report --fixtures` for discovery totals. For scheduled Lever charges use `python -m backend.coverage_report --fixtures --reservations 2026-12-15T23:00:00Z 2026-12-16T00:00:00Z` with the desired timezone-aware timestamps. The read-only query selects at most 24 hours by reservation time, including the start and excluding the end. Outcomes reflect current lease state. An empty outcomes object means no reservations matched. Measured attempts sum only known values. Check unmeasured_reservations before comparing against reserved_requests. No refunds or retries occur. Exit codes 0, 1 and 2 mean success, database unavailable and invalid arguments respectively.
+
 The dispatch regression withdraws two registry owners while retaining export grants. Pressure follows the oldest uncovered receipt among currently registered sources. Withdrawal does not delete observations or relax archive checks. A mixed partition containing a denied source can still require operator intervention before publishing eligible peers.
 
 ## Competing dispatchers
@@ -174,7 +178,9 @@ The 2026-12-15 22:28 UTC drill passed in 34.77 s with no overdue boards. Recover
 
 ### Worker crash drill
 
-Use the short disposable command at the top of this page. Replace `-e FIXTURE_CAPACITY=1` with `-e CHECKPOINT_STEP=crash` and the test path with `tests/worker_crash.py::test_worker_death`. Only the two sequential Python test subprocesses exit abruptly. No other worker is signalled.
+The third subprocess exits during the failure record insert after a scheduled 429 commits its cooldown. The cooldown survives. After expiry the ledger must show two completed and two abandoned charges, each group totalling 12 requests and 12 credits. Only the completed group has measured attempts (four).
+
+Use the short disposable command at the top of this page. Replace `-e FIXTURE_CAPACITY=1` with `-e CHECKPOINT_STEP=crash` and the test path with `tests/worker_crash.py::test_worker_death`. Only the three sequential Python test subprocesses exit abruptly. No other worker is signalled.
 
 The first exit occurs after PostgreSQL executes the receipt insert but before the collection transaction commits. The original job remains unchanged, the new listing is absent and the reservation remains charged. An immediate restart cannot acquire the lease. The harness advances only the test lease expiry. The second process exits after successful collection commit and before timestamp capture. The old token cannot complete again. Both new receipts must have the same PostgreSQL transaction commit time. Hourly counting refuses unresolved timestamps, recovery copies that original time once and replay respects the next due time even with replenished quota.
 

@@ -307,3 +307,31 @@ fixture_checkpoint_runs = sa.Table(
         index=True,
     ),
 )
+
+
+scan_reservations = sa.Table(
+    "scan_reservations",
+    metadata,
+    sa.Column("fingerprint", sa.LargeBinary, primary_key=True),
+    sa.Column("source_id", sa.ForeignKey("sources.id", ondelete="SET NULL")),
+    sa.Column("provider", sa.Text, nullable=False),
+    sa.Column("reserved_at", sa.DateTime(timezone=True), nullable=False),
+    sa.Column("reserved_requests", sa.Integer, nullable=False),
+    sa.Column("reserved_credits", sa.Integer, nullable=False),
+    sa.Column("completed_at", sa.DateTime(timezone=True)),
+    sa.Column(
+        "run_id", sa.ForeignKey("ingestion_runs.id", ondelete="SET NULL"), unique=True
+    ),
+    sa.CheckConstraint(
+        "reserved_requests > 0 AND reserved_credits >= 0 AND octet_length(fingerprint)=32",
+        name="ck_reservation_charge",
+    ),
+    sa.CheckConstraint(
+        "run_id IS NULL OR completed_at IS NOT NULL", name="ck_reservation_run"
+    ),
+)
+sa.Index(
+    "ix_reservation_window",
+    scan_reservations.c.provider,
+    scan_reservations.c.reserved_at,
+)

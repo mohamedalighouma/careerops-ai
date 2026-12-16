@@ -1,5 +1,7 @@
 # Offline capacity benchmark
 
+The gh04 drill isolates scan_reservations alongside the synthetic queue in both temporary and shared benchmark schemas. It matches each token fingerprint to six reserved requests and credits, checks rollback clears charges, and verifies all 150 concurrent leases. The 2026-12-16 disposable run committed the two batches in 1,265.534 ms with no provider calls. A separate count verified zero public.scan_reservations rows.
+
 [CO-010](https://github.com/mohamedalighouma/careerops-ai/issues/10) measures bounded scheduling decisions.
 No provider credentials, external requests or current market data are used.
 Run from the repository root with an unused Compose project and a disposable

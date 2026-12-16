@@ -376,13 +376,13 @@ def test_scheduled_collection(monkeypatch: pytest.MonkeyPatch) -> None:
     with monkeypatch.context() as patch:
         finish = service.complete
 
-        def expire(conn: sa.Connection, *args: object) -> bool:
+        def expire(conn: sa.Connection, *args: object, **kwargs: object) -> bool:
             conn.execute(
                 scan_queue.update()
                 .where(scan_queue.c.source_id == source)
                 .values(expires_at=stamp)
             )
-            return finish(conn, lease, due)
+            return finish(conn, lease, due, **kwargs)
 
         patch.setattr(service, "complete", expire)
         with pytest.raises(RuntimeError, match="completion"):
@@ -868,7 +868,7 @@ def test_shared_provider_delay(monkeypatch: pytest.MonkeyPatch) -> None:
         )
 
     with monkeypatch.context() as patch:
-        patch.setattr(service, "complete", lambda *args: False)
+        patch.setattr(service, "complete", lambda *args, **kwargs: False)
         with pytest.raises(RuntimeError, match="completion rejected"):
             attempt(first, 6)
     assert attempt(second, 8) == "failed"

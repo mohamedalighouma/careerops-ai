@@ -1,5 +1,19 @@
 # Roadmap — V1 → V1.5 → V2
 
+#31 prepaid reservation ledger verified locally on the request-accounting tree. Five-provider registration follows separately.
+
+#31 local ledger checks separate unscheduled partial-provider requests from prepaid scheduled work.
+
+#31 · Require verified registration before enabling any additional ATS scheduler. Unknown providers now fail closed locally.
+
+#31 · Worker crash recovery now runs after migration replay in the local ledger branch. Verify on hosted CI when published.
+
+#10 and #31 local · Isolated reservation accounting verified at 10,000 due boards. The benchmark measures scheduling only.
+
+#31 local · Read-only fixture CLI verified against crash recovery. Reservation reporting covers scheduled Lever only.
+
+#31 local · Crash recovery verified across lease replacement and committed throttling. Pre-migration charges and actual transport attempts lost before run commit remain unknown.
+
 #31 measured request counters prepared against e48ec4d. Reservation history remains a separate V1 follow-up.
 
 #31 local request accounting covers both empty and shortened upsert-only responses after 503 retries.

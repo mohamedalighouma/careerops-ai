@@ -11,6 +11,7 @@ import pytest
 import sqlalchemy as sa
 from capacity import measure
 
+from backend.collection import reservations
 from backend.collection.planning import ScanBudget
 from backend.collection.reservations import Lease, complete, reserve
 from backend.database import database_url
@@ -179,7 +180,7 @@ def test_capacity_smoke(db: sa.Connection) -> None:
     assert result["by_priority"] == (2, 1, 0, 0)
 
 
-def test_concurrent_queue_budget() -> None:
+def test_concurrent_queue_budget(monkeypatch: pytest.MonkeyPatch) -> None:
     engine = sa.create_engine(database_url())
     provider = "fixture-" + uuid4().hex
     ids = [uuid4() for _ in range(40)]
@@ -213,6 +214,23 @@ def test_concurrent_queue_budget() -> None:
                 for n, i in enumerate(ids)
             ],
         )
+    # A queue entry and quota alone must never authorize a provider.
+    with engine.begin() as conn:
+        assert reserve(conn, provider, slots=6) == []
+        assert (
+            conn.scalar(
+                sa.select(scan_quotas.c.credits).where(
+                    scan_quotas.c.provider == provider
+                )
+            )
+            == 60
+        )
+
+    # Supply synthetic registrations only for the concurrent allocation drill.
+    def synthetic_sources(_: UUID | sa.Select) -> sa.Select:
+        return sa.select(sources.c.id.label("source_id")).where(sources.c.id.in_(ids))
+
+    monkeypatch.setattr(reservations, "registered_sources", synthetic_sources)
     ready = Barrier(2)
 
     def consumer() -> list[Lease]:
@@ -268,6 +286,9 @@ def test_concurrent_queue_budget() -> None:
         (replacement,) = reserve(conn, provider, slots=1)
         assert replacement.source_id == old.source_id and replacement.token != old.token
         assert not complete(conn, old, future)
+        monkeypatch.undo()
+        assert not complete(conn, replacement, future)
+        monkeypatch.setattr(reservations, "registered_sources", synthetic_sources)
         assert complete(conn, replacement, future)
         assert not complete(conn, replacement, future)
         # Later integration cases share this disposable database.
