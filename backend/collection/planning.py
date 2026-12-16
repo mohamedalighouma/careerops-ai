@@ -76,6 +76,7 @@ def allocate(
     return tuple(counts), cursor
 
 
+_DROPS = {"unexpected_empty", "unexpected_shrink"}
 _SCHEMA_ERRORS = frozenset(
     {
         "invalid_response",
@@ -112,6 +113,8 @@ def next_scan(
             floor * (2 ** (1 + failures)), timedelta(seconds=retry_seconds or 0)
         )
         if error in _SCHEMA_ERRORS and prior and prior[0][0] in _SCHEMA_ERRORS:
+            suspend = True
+        if error in _DROPS and prior and prior[0][0] in _DROPS:
             suspend = True
     elif seen == 0 and prior and prior[0] == (None, 0):
         delay = floor * 2

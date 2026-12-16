@@ -96,6 +96,28 @@ def collect(
         retry_seconds = 0
         try:
             listings = adapter.scan()
+            partial = source.kind in {"ashby", "recruitee"}
+            if not partial and source.last_success_at is not None:
+                # Reject a drop of at least 75% in visible listings. Count only
+                # the last successful snapshot, not historical or missing aliases.
+                # Two prior listings suffice for the special case of an empty scan.
+                threshold = 4 * len(listings) if listings else 2
+                aliases = job_sources.c
+                unexpected_drop = (
+                    sa.select(aliases.external_id)
+                    .where(
+                        aliases.source_id == source.id,
+                        aliases.closed_at.is_(None),
+                        aliases.missing_since.is_(None),
+                        aliases.observed_at == source.last_success_at,
+                    )
+                    .offset(threshold - 1)
+                    .limit(1)
+                )
+                if conn.scalar(unexpected_drop) is not None:
+                    raise IncompleteScan(
+                        "unexpected_shrink" if listings else "unexpected_empty"
+                    )
             if listings and (
                 isinstance(adapter, Recruitee)
                 or any(item.updated_at is not None for item in listings)
@@ -141,7 +163,7 @@ def collect(
                 grace,
                 # Neither fixture proves that the board enumerated every job.
                 # Reuse feed upserts so omissions cannot age or replace aliases.
-                incremental=source.kind in {"ashby", "recruitee"},
+                incremental=partial,
                 candidates=candidates,
             )
             conn.execute(

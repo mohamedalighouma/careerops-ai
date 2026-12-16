@@ -1,5 +1,11 @@
 # Roadmap — V1 → V1.5 → V2
 
+#31 severe drop detection applies only to full-board providers. Keep positive-only updates for Ashby and Recruitee.
+
+#31 local · Review the provisional 75% ATS listing drop threshold against authorized data before any live adoption.
+
+#31 local · Sudden empty scans after multiple visible jobs preserve prior evidence. Automatic resolution of genuine board shutdowns remains outside this change.
+
 #31 Ashby and Recruitee are positive evidence only. Require validated completeness before introducing absence tracking.
 
 #31 local · Five fixture adapters tested on the queued tree. Registration, scheduler integration and persistent request accounting remain separate.

@@ -294,6 +294,8 @@ def test_republication_evidence() -> None:
     }
     assert scan(0, original) == "succeeded"
     assert scan(1, changed, fail=True) == "failed"
+    # A small nonempty fragment must not consume the next observation instant.
+    assert scan(2, {"a": "Changed"}) == "failed"
     assert scan(2, changed) == "succeeded"
     assert scan(2, changed) == "ignored"
     assert scan(3, changed) == "succeeded"
@@ -315,6 +317,10 @@ def test_republication_evidence() -> None:
         )
         assert len(set(aliases.values())) == len(original.keys() | changed.keys())
         assert (aliases["a"], aliases["g"]) == (hint.previous_job_id, hint.new_job_id)
+    # Seven visible jobs dropping to two is below 75%. The next baseline
+    # contains only those two, even though the old aliases still exist.
+    assert scan(4, {"d": "Platform", "l": "Other"}) == "succeeded"
+    assert scan(5, {"d": "Platform"}) == "succeeded"
 
 
 def test_greenhouse_snapshot_lifecycle() -> None:
@@ -430,6 +436,15 @@ def test_fixture_source_atomicity(kind: str) -> None:
     recovered = state()
     assert [row.job_id for row in recovered] == [row.job_id for row in initial]
     assert all(row.status == "ACTIVE" and row.missing_scans == 0 for row in recovered)
+    if kind == "smartrecruiters":
+        empty = {"limit": 1, "offset": 0, "totalFound": 0, "content": []}
+        assert (
+            collect(engine, smart.fixture([empty]), stamp + timedelta(days=6))
+            == "failed"
+        )
+        assert state() == recovered
+        assert collect(engine, adapter(), stamp + timedelta(days=7)) == "succeeded"
+        assert [row.job_id for row in state()] == [row.job_id for row in initial]
     engine.dispose()
 
 

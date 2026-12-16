@@ -1,5 +1,17 @@
 # Progress and agent handoff
 
+## 2026-12-16 · #31 Reconcile partial responses with drop detection
+
+Retained #57 upserts and excluded both partial providers from full-board drop checks. Ruff check and format, pytest -q (248), reporting unittest (15), Docker PostgreSQL suites (29), Alembic downgrade 0011 and upgrade gh01 passed with zero reopened receipts. No new migration or spending. Revert drop detection separately from the partial-response fix. Queue after #57.
+
+## 2026-12-16 · #31 Partial ATS snapshots
+
+Reproduced a four-to-one snapshot incorrectly advancing the scheduled board. Added a provisional 75% drop guard using only the previous visible population. Verified repeated rejection without cursor or receipt changes, valid ID turnover, corrected same-time retry, and successful seven-to-two then two-to-one transitions. Ruff and format passed, pytest -q 248, reporting unittest 15, PostgreSQL 27. Alembic downgrade 0011 and upgrade gh01 passed with clean checks and zero reopened receipts. No migration or paid service. Revert this increment to retain only the empty scan guard. Smaller omissions can escape detection and genuine mass reductions can require review.
+
+## 2026-12-16 · #31 Sudden empty ATS scans
+
+Reproduced a scheduled empty scan incorrectly succeeding after two visible jobs. The collector now records unexpected_empty while preserving the previous snapshot. Two consecutive failures of that kind suspend the scheduled board. PostgreSQL verified unchanged aliases, cursor and receipt counts, retained charges, no reservation after suspension, and SmartRecruiters recovery. Ruff and format passed, pytest -q 243, reporting unittest 15 and six PostgreSQL suites 26. Alembic downgrade 0011 and upgrade gh01 passed with clean checks and zero reopened receipts. Synthetic only, no migration or spending. Revert this increment to roll back. Review any suspended boards separately.
+
 ## 2026-12-16 · #56 Partial board responses
 
 Both new PostgreSQL regressions reproduced ACTIVE becoming MISSING on omission at ac242aa. Ashby and Recruitee now upsert only. Repeated shortened and empty responses beyond grace preserve omitted rows and update present jobs. Ruff check and format, pytest -q (240), reporting unittest (15), six Docker PostgreSQL suites (27) and Alembic downgrade 0011 and upgrade gh01 passed with zero prior receipts reopened. No live data, migration or spending. Roll back by disabling these fixtures. Request fresh independent review.
