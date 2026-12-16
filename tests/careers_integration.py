@@ -1000,29 +1000,12 @@ def test_provider_registration_and_greenhouse_dispatch() -> None:
                 )
             ).one() == (provider, endpoint, "fixtures only")
             assert not conn.scalar(registered_sources(source))
+            assert conn.scalar(registered_sources(source, provider=provider)) == source
             if provider == "greenhouse":
                 greenhouse = source
-                assert (
-                    conn.scalar(registered_sources(source, provider=provider)) == source
-                )
-                continue
             assert not conn.scalar(
                 sa.select(sa.exists().where(scan_queue.c.source_id == source))
             )
-            conn.execute(
-                scan_quotas.insert().values(provider=provider, requests=6, credits=6)
-            )
-            conn.execute(
-                scan_queue.insert().values(
-                    provider=provider,
-                    source_id=source,
-                    tier=0,
-                    enabled=True,
-                    due_at=stamp,
-                )
-            )
-            assert reserve(conn, provider, slots=1) == []
-
     with engine.begin() as conn:
         conn.execute(
             scan_quotas.insert().values(provider="greenhouse", requests=6, credits=6)
@@ -1133,4 +1116,269 @@ def test_provider_registration_and_greenhouse_dispatch() -> None:
     for siren in ("007771000", "007771009"):
         with pytest.raises(ValueError, match="Conflicting"):
             register_fixture(engine, siren, now)
+    engine.dispose()
+
+
+@pytest.mark.parametrize("provider", ["ashby", "recruitee"])
+def test_scheduled_snapshot(provider: str) -> None:
+    from test_ashby import ROW as ashby_row
+    from test_recruitee import OFFER
+
+    engine = sa.create_engine(database_url())
+    stamp = datetime.now(UTC) - timedelta(days=1)
+    if provider == "ashby":
+        siren = "007772001"
+        board = "https://jobs.ashbyhq.com/wave"
+        endpoint = "https://api.ashbyhq.com/posting-api/job-board/wave"
+        key = "role-123"
+        url = board + "/" + key
+        visible = ashby_row | {"jobUrl": url, "applyUrl": url + "/application"}
+        body = {
+            "apiVersion": "1",
+            "jobs": [visible, {"jobUrl": board + "/hidden", "isListed": False}],
+        }
+        invalid = body | {"jobs": [], "next": "more"}
+    else:
+        siren = "007772002"
+        board = "https://wave.recruitee.com"
+        endpoint = board + "/api/offers/"
+        key = "19"
+        url = board + "/o/devops"
+        offer = OFFER | {"careers_url": url, "careers_apply_url": url + "/c/new"}
+        body = {"offers": [offer | {"updated_at": "2026-01-04T00:00:00Z"}]}
+        invalid = {"offers": [offer | {"title": "Missing revision"}]}
+    with engine.begin() as conn:
+        conn.execute(
+            companies.insert().values(
+                siren=siren, legal_name="Demo", active=True, last_seen_at=stamp
+            )
+        )
+    discover(
+        engine,
+        {siren: [{"siren": siren, "legal_name": "Demo", "url": ROOT + "legal"}]},
+        stamp,
+        budget=1,
+    )
+    pages = {k: v.replace(BOARD, board) for k, v in PAGES.items()}
+    inspect_careers(engine, siren, pages, {board: siren}, stamp)
+    source = register_fixture(engine, siren, stamp)
+    with engine.begin() as conn:
+        conn.execute(
+            scan_quotas.insert().values(provider=provider, requests=11, credits=11)
+        )
+        conn.execute(
+            scan_queue.insert().values(
+                provider=provider, source_id=source, tier=0, enabled=True, due_at=stamp
+            )
+        )
+    empty = {"apiVersion": "1", "jobs": []} if provider == "ashby" else {"offers": []}
+    replies = iter([body, body, empty, empty, invalid])
+
+    def respond(request: http.Request) -> http.Response:
+        assert request.method == "GET" and str(request.url) == endpoint
+        return http.Response(200, json=next(replies))
+
+    def run() -> dict:
+        with engine.begin() as conn:
+            conn.execute(
+                scan_queue.update()
+                .where(scan_queue.c.source_id == source)
+                .values(due_at=stamp)
+            )
+        return run_batch(
+            engine,
+            {source: http.MockTransport(respond)},
+            provider=provider,
+            slots=1,
+            enable_fixtures=True,
+        )
+
+    def state() -> sa.Row:
+        with engine.connect() as conn:
+            return conn.execute(
+                sa.select(
+                    job_sources.c.job_id,
+                    job_sources.c.external_id,
+                    job_sources.c.missing_scans,
+                    job_sources.c.url,
+                    job_sources.c.observed_at,
+                    job_sources.c.missing_since,
+                    job_sources.c.closed_at,
+                    jobs.c.status,
+                    jobs.c.last_seen_at,
+                    sources.c.cursor,
+                )
+                .select_from(
+                    job_sources.join(sources).join(
+                        jobs, jobs.c.id == job_sources.c.job_id
+                    )
+                )
+                .where(sources.c.id == source)
+            ).one()
+
+    assert run() == {source: "succeeded"}
+    first = state()
+    assert first.external_id == key and first.url == url
+    assert run() == {source: "succeeded"}
+    replay = state()
+    assert first.job_id == replay.job_id and replay.missing_scans == 0
+    assert replay.status == "ACTIVE"
+    latest = replay
+    for _ in range(2):
+        assert run() == {source: "succeeded"}
+        after = state()
+        # A successful scan advances the cursor, never the omitted alias.
+        assert after.cursor != latest.cursor
+        assert after[:-1] == replay[:-1]
+        latest = after
+    assert run() == {source: "failed"} and state() == latest
+    assert run() == {}
+    quota = scan_quotas.c.provider == provider
+    with engine.begin() as conn:
+        assert conn.execute(
+            sa.select(scan_quotas.c.requests, scan_quotas.c.credits).where(quota)
+        ).one() == (1, 1)
+        conn.execute(scan_quotas.update().where(quota).values(requests=2, credits=2))
+        assert conn.scalar(registered_sources(source, provider=provider)) == source
+    inspect_careers(engine, siren, pages, {}, stamp + timedelta(hours=1))
+    assert run() == {} and state() == latest
+    with engine.connect() as conn:
+        assert conn.scalar(registered_sources(source, provider=provider)) is None
+        assert conn.execute(
+            sa.select(scan_quotas.c.requests, scan_quotas.c.credits).where(quota)
+        ).one() == (2, 2)
+        assert reservation_usage(
+            conn, provider, stamp, datetime.now(UTC) + timedelta(minutes=1)
+        ) == [("completed", 5, 10, 10, 5, 0)]
+    engine.dispose()
+
+
+def test_scheduled_smartrecruiters_details() -> None:
+    engine = sa.create_engine(database_url())
+    stamp = datetime.now(UTC) - timedelta(days=1)
+    provider = "smartrecruiters"
+    siren = "007772003"
+    board = "https://careers.smartrecruiters.com/TeamFR"
+    endpoint = "https://api.smartrecruiters.com/v1/companies/TeamFR/postings"
+    with engine.begin() as conn:
+        conn.execute(
+            companies.insert().values(
+                siren=siren, legal_name="Demo", active=True, last_seen_at=stamp
+            )
+        )
+    discover(
+        engine,
+        {siren: [{"siren": siren, "legal_name": "Demo", "url": ROOT + "legal"}]},
+        stamp,
+        budget=1,
+    )
+    pages = {k: v.replace(BOARD, board + "/") for k, v in PAGES.items()}
+    inspect_careers(engine, siren, pages, {board: siren}, stamp)
+    source = register_fixture(engine, siren, stamp)
+    with engine.begin() as conn:
+        conn.execute(
+            scan_quotas.insert().values(provider=provider, requests=399, credits=400)
+        )
+        conn.execute(
+            scan_queue.insert().values(
+                provider=provider, source_id=source, tier=0, enabled=True, due_at=stamp
+            )
+        )
+
+    def listing(key: str) -> dict:
+        return {
+            "id": key,
+            "name": "Engineer",
+            "releasedDate": "2026-01-03T01:00:00+02:00",
+            "company": {"identifier": "TeamFR"},
+            "destination": "PUBLIC",
+            "ref": endpoint + "/" + key,
+        }
+
+    def detail(row: dict) -> dict:
+        url = "https://jobs.smartrecruiters.com/TeamFR/" + row["id"] + "-engineer"
+        return row | {"postingUrl": url, "applyUrl": url + "?oga=true"}
+
+    first, second = listing("10"), listing("11")
+    page = {"offset": 0, "limit": 50, "totalFound": 2, "content": [first, second]}
+    changed = first | {"name": "Changed"}
+    replies = iter(
+        [
+            page,
+            detail(first),
+            detail(second),
+            page | {"content": [changed, second]},
+            detail(changed),
+            detail(second) | {"destination": "INTERNAL"},
+            page | {"totalFound": 99, "content": [listing(str(i)) for i in range(50)]},
+        ]
+    )
+    calls = []
+
+    def respond(request: http.Request) -> http.Response:
+        assert request.method == "GET"
+        if request.url.path.endswith("/postings"):
+            assert dict(request.url.params) == {
+                "offset": "0",
+                "limit": "50",
+                "destination": "PUBLIC",
+            }
+        calls.append(str(request.url).split("?")[0])
+        return http.Response(200, json=next(replies))
+
+    def run() -> dict:
+        with engine.begin() as conn:
+            conn.execute(
+                scan_queue.update()
+                .where(scan_queue.c.source_id == source)
+                .values(due_at=stamp)
+            )
+        return run_batch(
+            engine,
+            {source: http.MockTransport(respond)},
+            provider=provider,
+            slots=1,
+            enable_fixtures=True,
+        )
+
+    def state() -> list:
+        with engine.connect() as conn:
+            return conn.execute(
+                sa.select(
+                    job_sources.c.external_id,
+                    jobs.c.title,
+                    job_sources.c.observed_at,
+                    job_sources.c.missing_scans,
+                    sources.c.cursor,
+                )
+                .select_from(job_sources.join(jobs).join(sources))
+                .where(sources.c.id == source)
+                .order_by(job_sources.c.external_id)
+            ).all()
+
+    assert run() == {source: "succeeded"}
+    saved = state()
+    assert [(r.external_id, r.title) for r in saved] == [
+        ("10", "Engineer"),
+        ("11", "Engineer"),
+    ]
+    assert run() == {source: "failed"} and state() == saved
+    assert run() == {source: "failed"} and state() == saved
+    assert run() == {}
+    assert calls == [endpoint, endpoint + "/10", endpoint + "/11"] * 2 + [endpoint]
+    with engine.connect() as conn:
+        assert conn.execute(
+            sa.select(scan_quotas.c.requests, scan_quotas.c.credits).where(
+                scan_quotas.c.provider == provider
+            )
+        ).one() == (99, 100)
+        assert reservation_usage(
+            conn, provider, stamp, datetime.now(UTC) + timedelta(minutes=1)
+        ) == [("completed", 3, 300, 300, 7, 0)]
+        runs = ingestion_runs.c
+        assert conn.execute(
+            sa.select(runs.error_code, runs.request_attempts)
+            .where(runs.source_id == source)
+            .order_by(runs.started_at)
+        ).all() == [(None, 3), ("invalid_listing", 3), ("request_budget", 1)]
     engine.dispose()

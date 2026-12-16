@@ -1,5 +1,9 @@
 # ATS and company discovery — P0 design
 
+## Shared fixture workers
+
+Call dispatch_fleet with enable_fixtures=True, distinct source UUIDs and mock transports, at most 100 boards and one to five worker slots. Use one dispatcher. The limit applies within that invocation. Each wave runs at most one board per provider and rotates pending providers. High database latency stops all pending work. Local errors, cooldown or quota exhaustion stop only that provider. A rejected completion leaves its lease fenced. FleetInterrupted carries known outcomes. Reconcile unknown commits against reservations before retrying. CI runs tests/fleet_integration.py with FIXTURE_FLEET=1 on a separate fresh database.
+
 Only Lever receipts enter the fixture archive. Select the provider before applying the partition limit or testing unresolved timestamps. Keep all Lever authorization and withdrawal checks. Other providers retain operational observations independently.
 
 ### Reservation history
@@ -20,7 +24,7 @@ Ashby and Recruitee only upsert returned listings. Empty or shortened lists cann
 
 ### Offline board adapters
 
-Use explicit enable_fixtures=True and httpx2.MockTransport. Ashby accepts listed posts only. Recruitee checks published job offers and tenant-specific links. Neither fixture has a mandatory total, so a structurally valid but silently shortened list cannot prove completeness. A known Recruitee revision cannot disappear on refresh. SmartRecruiters checks PUBLIC list offsets and totals, derives detail paths locally, and requires each detail to match its list identity. Budget for every page, detail and retry. A caller may pass RequestCounts to inspect attempts and retries in memory and before_followup to stop before additional requests. No credentials, scheduled acquisition or live authorization for these three providers are included.
+Use explicit enable_fixtures=True and httpx2.MockTransport. Ashby accepts listed posts only. Recruitee checks published job offers and tenant-specific links. Neither fixture has a mandatory total, so a structurally valid but silently shortened list cannot prove completeness. A known Recruitee revision cannot disappear on refresh. SmartRecruiters checks PUBLIC list offsets and totals, derives detail paths locally, and requires each detail to match its list identity. Budget for every page, detail and retry. A caller may pass RequestCounts to inspect attempts and retries in memory and before_followup to stop before additional requests. All five adapters support opt-in scheduled mock batches. SmartRecruiters reserves 100 credits per scan. Two list pages plus 98 detail responses exhaust the budget. A retry consumes one of those attempts, so an incomplete scan cannot publish any of its changes. No credentials or live authorization are included.
 
 The source registry is the central contract between company discovery and collection. SIRENE identifies legal entities and establishments, not recruiters or ATS endpoints. Registry size, verified source count, active vacancies and relevant opportunities are distinct measurements.
 

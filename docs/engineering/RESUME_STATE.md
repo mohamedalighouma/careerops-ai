@@ -1,5 +1,19 @@
 # Resume checkpoint · 2026-12-16 01:10 UTC
 
+#31 · Integrated on #73 (7c0e62d). See PROGRESS for 273 unit, 15 reporting and 36 PostgreSQL checks. Reconciled #74 (476350c) with no runtime changes. Next reuse employer evidence for the disabled Montpellier pilot.
+
+Fleet recovery follows 8fe68b3. Preserve the nonempty rejected scan case when adding durable dispatch IDs. #71 independent review in progress.
+
+Local codex/co-031-fleet-limit follows 5c96d18. Shared worker limit applies per dispatch_fleet call. Keep single caller ownership. Reports are in memory and unknown outcomes require ledger reconciliation. #53 pending independent decision.
+
+Remaining snapshot adapters follow corrected #73 tree d95a23a. Carry the Lever partition filter and mixed CI step forward to fleet dispatch.
+
+#31 Preserve active jobs across scheduled partial-provider scans follows 5990708. Carry these checks into fleet dispatch. Reconcile #68 documentation before publication.
+
+Local codex/co-031-snapshot-batches now includes SmartRecruiters. Preserve the 100-attempt ceiling across list, detail and retry requests. Next test shared workers with provider isolation. Archive remains Lever-only. #53 pending independent decision.
+
+Local codex/co-031-snapshot-batches follows d475916. Ashby and Recruitee use two credits and shared fixture preflight. Next test SmartRecruiters detail failure and quota exhaustion. Keep archive export Lever-only. #53 pending independent decision.
+
 #73 mixed-provider archive correction supersedes e6e0692. Carry the provider filter and isolated CI database through the remaining scheduler queue.
 
 #31 Reconcile Greenhouse scheduling with partial-board safeguards follows 0a4c759. Preserve partial-provider upserts during scheduled Ashby and Recruitee scans.

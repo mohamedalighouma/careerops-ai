@@ -2,13 +2,13 @@
 
 ## Offline ATS registration
 
-A verified employer domain and corroborated career page can identify a Lever, Greenhouse, Ashby, Recruitee or SmartRecruiters fixture. Match exact hosts and tenant identifiers. The boards and job-boards Greenhouse hosts share one identity for each tenant. Conflicting owner evidence fails validation, and competing current company claims block registration even without a rival registration. Registration records the fixture API endpoint and provenance. It never creates a queue or grants collection rights. Lever and Greenhouse qualify for scheduled fixture reservations. Pass provider="greenhouse" to run_batch or dispatch_fixtures with explicit fixture enablement and mock transports. Each Greenhouse scan reserves two credits for one request and one possible retry. Lever reserves six for three pages with one retry each. A failed scan retains the prepaid reservation. A 429 pauses that provider. A rival mirror claim removes eligibility and enabled coverage. Before each wave, dispatch checks database latency and failed scans for the selected provider in the last five minutes. Export lag applies only to Lever, the sole archive provider.
+A verified employer domain and corroborated career page can identify a Lever, Greenhouse, Ashby, Recruitee or SmartRecruiters fixture. Match exact hosts and tenant identifiers. The boards and job-boards Greenhouse hosts share one identity for each tenant. Conflicting owner evidence fails validation, and competing current company claims block registration even without a rival registration. Registration records the fixture API endpoint and provenance. It never creates a queue or grants collection rights. All five providers qualify for scheduled fixture reservations. Pass the lowercase provider name, e.g. provider="ashby", to run_batch or dispatch_fixtures with explicit fixture enablement and mock transports. Each Greenhouse, Ashby or Recruitee scan reserves two credits for one request and one possible retry. Lever reserves six for three pages with one retry each. SmartRecruiters prepays 100 credits for a shared ceiling of 100 list, detail and retry attempts. With 50 results per page, 98 listings fit only if no retries are needed. A failed scan retains the prepaid reservation. A 429 pauses that provider. A rival mirror claim removes eligibility and enabled coverage. Before each wave, dispatch checks database latency and failed scans for the selected provider in the last five minutes. Export lag applies only to Lever, the sole archive provider.
 
 ## Offline coverage snapshot
 
 Call `backend.discovery_coverage.discovery_coverage(conn)` on the fixture database for a single statement-time snapshot. Active companies form the denominator. Verified and corroborated count current positive domain and career evidence. Disputed counts companies sharing a corroborated board, including unregistered rivals. Registered counts exact links to the current career check, even if expired or revoked. Expired counts those links whose domain evidence is at least 30 days old. These diagnostic groups overlap.
 
-Eligible uses the collection reservation identity and permission query. Enabled further requires an enabled Lever queue entry. Neither count guarantees available quota, an unexpired lease, live permission or current job postings. The report returns only counts and the PostgreSQL statement timestamp. It makes no writes and does not trigger collection.
+Eligible uses the collection reservation identity and permission query. Enabled further requires an enabled queue entry for the matching provider. Neither count guarantees available quota, an unexpired lease, live permission or current job postings. The report returns only counts and the PostgreSQL statement timestamp. It makes no writes and does not trigger collection.
 
 ### Scale reproduction
 
@@ -108,12 +108,12 @@ with engine.connect() as conn:
 The parser reads only simple fixture markup and explicit anchor links.
 It accepts one distinct same-origin /jobs, /careers, /recrutement or /carrieres
 path, root-relative or absolute. The next page must link to one distinct
-canonical global Lever board with the tenant syntax used by the adapter.
-An independent fixture entry for that exact URL must supply the same SIREN.
+supported board identity with the tenant syntax used by the adapter.
+An independent fixture entry for that identity must supply the same SIREN.
 There is no network transport, browser, script execution or URL guessing.
 
 Each check allows two pages, 65,536 characters per inspected page, 64 links
-per page, 512 characters per link and one owner lookup. Missing required
+per page, 512 characters per link and one board identity check. Missing required
 pages, unsupported tags (including script and style in any form), ambiguous
 href attributes or budget errors abort the
 transaction. Only supply complete fixtures. This parser does not verify HTML
@@ -139,7 +139,7 @@ After domain and career verification, call `register_fixture(engine, siren, now)
 with an aware UTC observation time. The fixture policy uses a provisional
 30-day interval from the domain check, the older link in the evidence chain.
 At the boundary refresh both checks before registering again. A new source
-uses the Lever API URL and the existing fixtures-only policy. A locked
+uses the provider API URL and the existing fixtures-only policy. A locked
 source row serializes competing claims. A conflicting historical owner,
 kind or policy requires manual reconciliation. Replay preserves cursors,
 jobs and provenance. Registration grants no permission to fetch.

@@ -22,7 +22,14 @@ from backend.schema import (
     sources,
 )
 
-PAGE_LIMITS = {"lever": 3, "greenhouse": 1}
+# SmartRecruiters shares its attempt ceiling across list pages, details and retries.
+PAGE_LIMITS = {
+    "lever": 3,
+    "greenhouse": 1,
+    "ashby": 1,
+    "recruitee": 1,
+    "smartrecruiters": 50,
+}
 RETRIES = 1
 
 

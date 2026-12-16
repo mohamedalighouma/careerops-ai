@@ -1,5 +1,19 @@
 # Roadmap — V1 → V1.5 → V2
 
+#31 · Five-provider fixture dispatch tested together. Prioritize a verified Montpellier employer through #7, #8 and #9 before provider expansion. Live activation requires separate approval.
+
+#31 local fleet recovery verified one committed Ashby job after lease replacement and retained both charges.
+
+#10 / #31 · Five-provider fixture rotation verified with three workers. Next reconcile unknown outcomes after process loss without repeating committed work.
+
+#31 local scheduled adapters now include the isolated mixed-provider archive regression.
+
+#31 local Preserve active jobs across scheduled partial-provider scans. Two empty scans advanced cursors without changing either active alias. Each provider completed five reservations for ten credits and five requests. Ownership withdrawal prevented further requests. Drain queues before rollback.
+
+#31 · All five adapters have scheduled mock scans locally. Next verify multi-provider scheduling under a shared worker limit and isolated provider quotas.
+
+#31 · Four providers now support offline scheduling locally. SmartRecruiters still needs a bounded list and detail reservation.
+
 #31 scheduled Greenhouse observations remain available for operational accounting outside Lever-only archive partitions.
 
 #31 local Reconcile Greenhouse scheduling with partial-board safeguards. Greenhouse provider budget and pressure checks passed alongside partial-list retry tests. Disable Greenhouse queues and drain leases before rollback.

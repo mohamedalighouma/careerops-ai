@@ -120,3 +120,53 @@ def test_pause_before_page_detail_or_retry(stop_after: int) -> None:
         fixture(data, requests=5).scan(counts=counts, before_followup=guard)
     assert counts == RequestCounts(stop_after, 0)
     assert len(data) == 5 - stop_after
+
+
+@pytest.mark.parametrize("retry", [False, True])
+def test_scheduled_request_ceiling(retry: bool) -> None:
+    from backend.collection.reservations import RETRIES, attempt_limit
+
+    template = payloads()[0]["content"][0]
+    rows = [template | {"id": str(i), "ref": f"{API}/{i}"} for i in range(98)]
+    calls = []
+
+    def respond(request: http.Request) -> http.Response:
+        calls.append(request.url.path)
+        if request.url.path.endswith("/postings"):
+            offset = int(request.url.params["offset"])
+            assert offset in (0, 50)
+            return http.Response(
+                200,
+                json={
+                    "offset": offset,
+                    "limit": 50,
+                    "totalFound": 98,
+                    "content": rows[offset : offset + 50],
+                },
+            )
+        if retry and len(calls) == 3:
+            return http.Response(503)
+        key = request.url.path.split("/")[-1]
+        url = f"https://jobs.smartrecruiters.com/demo/{key}-platform"
+        return http.Response(
+            200,
+            json=rows[int(key)] | {"postingUrl": url, "applyUrl": url + "?oga=true"},
+        )
+
+    adapter = SmartRecruiters(
+        "demo",
+        http.MockTransport(respond),
+        enable_fixtures=True,
+        requests=attempt_limit("smartrecruiters"),
+        retries=RETRIES,
+        sleep=lambda _: None,
+    )
+    counts = RequestCounts()
+    if retry:
+        with pytest.raises(IncompleteScan, match="request_budget"):
+            adapter.scan(scheduled=True, counts=counts)
+        assert calls[-1].endswith("/96")
+    else:
+        results = adapter.scan(scheduled=True, counts=counts)
+        assert [p.external_id for p in results] == [str(i) for i in range(98)]
+    assert len(calls) == 100 and counts == RequestCounts(100, int(retry))
