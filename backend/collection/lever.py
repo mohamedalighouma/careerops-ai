@@ -5,54 +5,13 @@ import re
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
-from email.utils import format_datetime, parsedate_to_datetime
-from math import ceil
 
 import httpx2 as http
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from backend.collection import IncompleteScan, Posting
+from backend.collection.retry import DeferredScan, retry_seconds
 from backend.collection.snapshot import fixture_json
-
-
-def _http_date(value: str) -> datetime:
-    if len(value) != 29 or not value.endswith(" GMT"):
-        raise ValueError("Invalid HTTP date")
-    parsed = parsedate_to_datetime(value)
-    if (
-        parsed.utcoffset() != timedelta(0)
-        or format_datetime(parsed, usegmt=True) != value
-    ):
-        raise ValueError("Noncanonical HTTP date")
-    return parsed
-
-
-def retry_seconds(
-    value: str, now: datetime, server_date: str | None = None
-) -> int | None:
-    """Return a conservative delay, or None when a grant must be reviewed."""
-    if re.fullmatch("[0-9]{1,6}", value):
-        seconds = int(value)
-    else:
-        if now.utcoffset() is None:
-            raise ValueError("Timezone required")
-        try:
-            target = _http_date(value)
-            reference = (
-                now if server_date is None else min(now, _http_date(server_date))
-            )
-            seconds = max(0, ceil((target - reference).total_seconds()))
-        except (ValueError, TypeError, OverflowError):
-            return None
-    return seconds if seconds <= 604800 else None
-
-
-class DeferredScan(IncompleteScan):
-    """No more requests this scan. None requires manual revalidation."""
-
-    def __init__(self, seconds: int | None) -> None:
-        super().__init__("deferred")
-        self.seconds = seconds
 
 
 class _Row(BaseModel):

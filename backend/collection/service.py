@@ -95,6 +95,33 @@ def collect(
         retry_seconds = 0
         try:
             listings = adapter.scan()
+            if any(item.updated_at is not None for item in listings):
+                by_id = {item.external_id: item for item in listings}
+                if any(
+                    item.updated_at is not None and item.updated_at > observed
+                    for item in listings
+                ):
+                    raise IncompleteScan("invalid_revision")
+                aliases = job_sources.c
+                previous = conn.execute(
+                    sa.select(
+                        aliases.external_id,
+                        aliases.source_updated_at,
+                        aliases.content_hash,
+                    ).where(
+                        aliases.source_id == source.id,
+                        aliases.external_id.in_(by_id.keys()),
+                        aliases.source_updated_at.is_not(None),
+                    )
+                )
+                for key, prior, digest in previous:
+                    item = by_id[key]
+                    # Optional timestamps may be absent until first supplied.
+                    # Never erase a known revision or accept two versions of it.
+                    if item.updated_at is None or item.updated_at < prior:
+                        raise IncompleteScan("invalid_revision")
+                    if item.updated_at == prior and posting_digest(item) != digest:
+                        raise IncompleteScan("conflicting_revision")
         except IncompleteScan as exc:
             error = str(exc)
             if isinstance(exc, DeferredScan):
@@ -180,6 +207,18 @@ def collect(
         return status
 
 
+def posting_digest(item: Posting) -> str:
+    payload = asdict(item)
+    if item.updated_at is None:
+        payload.pop("updated_at")
+    # Keep hashes stable for existing adapters without discovery metadata.
+    if item.discovered_at is None:
+        payload.pop("discovered_at")
+    return hashlib.sha256(
+        json.dumps(payload, sort_keys=True, default=str).encode()
+    ).hexdigest()
+
+
 def _apply(
     conn: sa.Connection,
     source_id: UUID,
@@ -220,13 +259,7 @@ def _apply(
         old = existing.pop(item.external_id, None)
         if old and old.observed_at > observed:
             continue
-        payload = asdict(item)
-        # Keep hashes stable for existing adapters without discovery metadata.
-        if item.discovered_at is None:
-            payload.pop("discovered_at")
-        digest = hashlib.sha256(
-            json.dumps(payload, sort_keys=True, default=str).encode()
-        ).hexdigest()
+        digest = posting_digest(item)
         if old and old.observed_at == observed:
             # Overlapping feed scopes may repeat an observation, but cannot
             # checkpoint conflicting evidence for the same provider ID and time.
@@ -289,6 +322,7 @@ def _apply(
             .values(
                 apply_url=item.apply_url,
                 source_created_at=item.created_at,
+                source_updated_at=item.updated_at,
                 source_discovered_at=item.discovered_at,
                 missing_since=None,
                 missing_scans=0,

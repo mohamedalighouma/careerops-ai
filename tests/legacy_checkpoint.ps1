@@ -22,7 +22,7 @@ try {
     docker compose -f compose.yaml -p $env:COMPOSE_PROJECT_NAME run --rm --no-deps -e POSTGRES_PASSWORD -e POSTGRES_HOST=postgres -e POSTGRES_DB -e POSTGRES_USER -e CHECKPOINT_STEP=publish checks python -m pytest -s -q -p no:cacheprovider tests/checkpoint_recovery.py::test_publish
     if ($LASTEXITCODE) { throw 'Publish failed' }
     $original = Get-CheckpointFingerprint
-    foreach ($step in 'downgrade 0014','upgrade 0015','check') {
+    foreach ($step in 'downgrade 0014','upgrade 0015','upgrade head','check') {
         $params = $step.Split(' ')
         docker compose -f compose.yaml -p $env:COMPOSE_PROJECT_NAME run --rm --no-deps migrate alembic @params
         if ($LASTEXITCODE) { throw 'Migration check failed' }
