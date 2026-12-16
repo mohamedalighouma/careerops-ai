@@ -5,11 +5,53 @@ import re
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from email.utils import format_datetime, parsedate_to_datetime
+from math import ceil
 
 import httpx2 as http
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from backend.collection import IncompleteScan, Posting
+
+
+def _http_date(value: str) -> datetime:
+    if len(value) != 29 or not value.endswith(" GMT"):
+        raise ValueError("Invalid HTTP date")
+    parsed = parsedate_to_datetime(value)
+    if (
+        parsed.utcoffset() != timedelta(0)
+        or format_datetime(parsed, usegmt=True) != value
+    ):
+        raise ValueError("Noncanonical HTTP date")
+    return parsed
+
+
+def retry_seconds(
+    value: str, now: datetime, server_date: str | None = None
+) -> int | None:
+    """Return a conservative delay, or None when a grant must be reviewed."""
+    if re.fullmatch("[0-9]{1,6}", value):
+        seconds = int(value)
+    else:
+        if now.utcoffset() is None:
+            raise ValueError("Timezone required")
+        try:
+            target = _http_date(value)
+            reference = (
+                now if server_date is None else min(now, _http_date(server_date))
+            )
+            seconds = max(0, ceil((target - reference).total_seconds()))
+        except (ValueError, TypeError, OverflowError):
+            return None
+    return seconds if seconds <= 604800 else None
+
+
+class DeferredScan(IncompleteScan):
+    """No more requests this scan. None requires manual revalidation."""
+
+    def __init__(self, seconds: int | None) -> None:
+        super().__init__("deferred")
+        self.seconds = seconds
 
 
 class _Row(BaseModel):
@@ -100,15 +142,19 @@ class Lever:
                             seen[posting.external_id] = posting
                         attempts = 0
                         continue
+                    if response.status_code in (401, 403):
+                        raise IncompleteScan("access_denied")
                     if response.status_code not in (429, 500, 502, 503, 504):
                         raise IncompleteScan("http_error")
-                    retry_after = response.headers.get("retry-after")
+                    header = response.headers.get("retry-after")
+                    if header is not None:
+                        retry_after = retry_seconds(
+                            header, datetime.now(UTC), response.headers.get("date")
+                        )
+                        if retry_after is None or retry_after > 30:
+                            raise DeferredScan(retry_after)
                 if attempts >= self.retries or request + 1 == self.requests:
                     raise IncompleteScan("retry_exhausted")
-                if retry_after is not None and (
-                    not re.fullmatch("[0-9]{1,2}", retry_after) or int(retry_after) > 30
-                ):
-                    raise IncompleteScan("deferred")
                 delay = max(float(retry_after or 0), 2**attempts + random.random())
                 self.sleep(delay)
                 attempts += 1

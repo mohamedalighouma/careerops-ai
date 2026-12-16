@@ -2,6 +2,7 @@
 
 import os
 from datetime import UTC, date, datetime, timedelta
+from email.utils import format_datetime
 
 import httpx2 as http
 import pytest
@@ -21,6 +22,7 @@ from backend.schema import (
     fixture_checkpoints,
     fixture_export_blocks,
     fixture_observations,
+    ingestion_runs,
     jobs,
     scan_queue,
     scan_quotas,
@@ -190,3 +192,78 @@ def test_quarantine() -> None:
         publish_checkpoint(
             engine, receipt.committed_at.astimezone(UTC).date(), enabled=True
         )
+
+
+@pytest.mark.skipif(
+    os.getenv("CHECKPOINT_STEP") != "cadence", reason="Disposable database required"
+)
+def test_cadence() -> None:
+    engine = sa.create_engine(database_url())
+    _seed(engine, timedelta(days=1))
+    with engine.begin() as conn:
+        source = conn.execute(sa.select(sources.c.id)).scalar_one()
+        conn.execute(scan_quotas.update().values(requests=60, credits=60))
+    floor = 1800 + source.int % 181
+
+    def scan(response: http.Response, delay: int, enabled: bool = True) -> None:
+        with engine.begin() as conn:
+            conn.execute(scan_queue.update().values(due_at=sa.func.now()))
+        pages = iter([response, http.Response(200, json=[])])
+        result = run_batch(
+            engine,
+            {source: http.MockTransport(lambda _: next(pages))},
+            slots=1,
+            enable_fixtures=True,
+        )
+        assert result == {
+            source: "succeeded"
+            if response.status_code == 200 and isinstance(response.json(), list)
+            else "failed"
+        }
+        with engine.connect() as conn:
+            due, active, token = conn.execute(
+                sa.select(scan_queue.c.due_at, scan_queue.c.enabled, scan_queue.c.token)
+            ).one()
+            finished = conn.scalar(sa.select(sa.func.max(ingestion_runs.c.finished_at)))
+            assert abs((due - finished).total_seconds() - delay) < 2
+            assert active == enabled and token is None
+
+    scan(http.Response(429, headers={"Retry-After": "14400"}), 14400)
+    now = datetime.now(UTC).replace(microsecond=0)
+    scan(
+        http.Response(
+            503,
+            headers={
+                "Date": format_datetime(now, usegmt=True),
+                "Retry-After": format_datetime(now + timedelta(hours=6), usegmt=True),
+            },
+        ),
+        21600,
+    )
+    scan(http.Response(200, json=[]), floor)
+    scan(http.Response(200, json=[]), floor * 2)
+    scan(
+        http.Response(
+            200, json=[{"id": "a", "text": "Fixture", "hostedUrl": BOARD + "/a"}]
+        ),
+        floor,
+    )
+    scan(http.Response(200, json={}), floor * 2)
+    scan(http.Response(200, json={}), floor * 4, False)
+    with engine.begin() as conn:
+        conn.execute(scan_queue.update().values(due_at=sa.func.now()))
+    assert (
+        run_batch(
+            engine,
+            {
+                source: http.MockTransport(
+                    lambda _: pytest.fail("suspended board fetched")
+                )
+            },
+            slots=1,
+            enable_fixtures=True,
+        )
+        == {}
+    )
+    with engine.connect() as conn:
+        assert conn.scalar(sa.select(scan_quotas.c.requests)) == 18

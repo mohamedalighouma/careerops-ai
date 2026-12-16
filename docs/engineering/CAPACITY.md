@@ -131,6 +131,14 @@ At 21:37 UTC on 2026-12-15 all 60 scans succeeded. Each phase consumed 120 mock 
 | Replay | 12.967 | 0 | 5,000 |
 | Rotation | 13.517 | 20 | 5,020 |
 
+### Adaptive fixture timing
+
+Use the short disposable command above with `-e CHECKPOINT_STEP=cadence` instead of `-e FIXTURE_CAPACITY=1` and `tests/checkpoint_recovery.py::test_cadence` as the test path. The drill advances only the test queue between scans. It verifies a four-hour numeric deferral and a six-hour HTTP-date deferral, two empty scans, a nonempty recovery, repeated invalid pages and suspension without further quota consumption.
+
+The scheduler takes the later of the requested next time and the tier interval with deterministic source jitter measured from completion. Consecutive failures multiply the interval by two, four and then eight. Two consecutive empty successes double it. A nonempty success resets the multiplier. An explicit longer deferral takes precedence. The mock adapter accepts numeric seconds and canonical GMT HTTP dates (IMF-fixdate) through seven days. It rounds up fractional delays and uses the earlier of local time and the response Date to avoid shortening the requested wait. Delays up to 30 seconds use simulated in-scan waits. Invalid dates, unsupported formats and excessive delays suspend scheduling for review. Access denial also suspends immediately. Two consecutive invalid-response, duplicate or page-budget failures suspend the board. No automatic reactivation is implemented.
+
+The current policy is deterministic and independent of the proposed #39 model. Suspensions, quota and registration checks remain mandatory. The fixture policy does not authorize live provider requests.
+
 ### Bounded dispatch and backpressure
 
 Add `-e FIXTURE_WINDOW=dispatch` before `checks python` in the short command. Use the same empty database prerequisite. Two mock transports must reach a barrier together, proving overlap. A zero-second lag threshold stops dispatch after the first wave. Capture alone leaves pending work. Publishing the partition releases pressure. The test exhausts remaining credits, simulates two HTTP 503 failures and ages those error timestamps by six minutes before draining five eligible boards. Revoking a source purges the mixed checkpoint and restores pending status for previously covered peers until republication. Verify the queue has no outstanding leases after every step. Remaining work outside the selected subset stays due.
