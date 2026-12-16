@@ -101,6 +101,13 @@ def discover(
         raise ValueError("Invalid feed checkpoint")
     lower = previous.through.astimezone(UTC) - timedelta(days=1) if previous else None
     rows_key, count_key, _, _, _, start = provider.value
+    if len(pages) > page_budget:
+        raise IncompleteScan("page_budget")
+    # Python treats True and 1.0 as aliases of page 1. Require exact integer keys.
+    if any(
+        type(key) is not int or not start <= key < start + len(pages) for key in pages
+    ):
+        raise IncompleteScan("invalid_feed_page")
     total = None
     seen = {}
     consumed = 0
@@ -134,6 +141,8 @@ def discover(
         except (ValueError, TypeError, KeyError, IndexError, OverflowError):
             raise IncompleteScan("invalid_feed_page") from None
         if len(seen) == total:
+            if offset + 1 != len(pages):
+                raise IncompleteScan("invalid_feed_page")
             leads = sorted(
                 (
                     item

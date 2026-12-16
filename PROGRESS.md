@@ -1,5 +1,11 @@
 # Progress and agent handoff
 
+## 2026-12-16 09:09 UTC · CO-006 feed checkpoint integrity
+
+Reconciled the earlier pagination and observation fixes with the #52 tree. Contiguous integer page keys and the declared total must agree on the final supplied page. Conflicting same-time incremental evidence rolls back all incoming rows, quota and checkpoint. Two competing TheirStack scopes with sufficient quota and different discovery timestamps produced one successful commit and one conflict. The winning replay was ignored and a corrected retry succeeded.
+
+Ruff check and format --check passed. pytest -q passed 143, unittest discover -s reporting passed 15, Compose pytest on schema, SIRENE, collection, discovery, careers and feeds passed 21. Alembic check, downgrade 0011, upgrade head, current --check-heads and check passed at 0015 with zero reopened receipts. tests/fixture_restore.ps1 passed before the final test-only concurrency addition. Synthetic fixtures only, no migration, live access or purchases. Revert this increment to roll back. Verify main and PR ownership before publication.
+
 ## 2026-12-16 09:04 UTC · CO-011 coverage snapshot
 
 Verified #51 integrated as ce0bde9 with identical files and successful push CI 49759077502. Added a read-only PostgreSQL statement for the discovery funnel, including unregistered rival claims and expired evidence. Only Lever fixture eligibility is measured.

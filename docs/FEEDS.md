@@ -1,5 +1,13 @@
 # Offline feed discovery
 
+## Cross-scope conflicts
+
+A new scope may repeat an external ID at the same observation time if the normalized posting hash agrees. A conflicting title, URL or provider timestamp at that same time raises `conflicting_feed_observation`. The whole incoming transaction rolls back, including earlier rows and the quota debit. Correct the fixture and retry that scope. The previous committed observation remains intact. Older observations cannot overwrite newer content. Completed same-scope windows remain ignored before parsing.
+
+## Complete synthetic windows
+
+Supply exactly one contiguous sequence of integer page keys starting at the provider’s first page. Boolean and floating-point aliases are rejected. The declared row count must be reached on the last supplied page. A zero-result window has one empty page. Extra pages, including empty ones, invalidate the entire window. The caller must retry with corrected data. A failed parse leaves both the previous scope checkpoint and the shared quota intact. An already committed window remains an ignored replay.
+
 [CO-006](https://github.com/mohamedalighouma/careerops-ai/issues/6) uses synthetic dictionaries only. No transport,
 credential handling or live access is implemented. Before any activation
 verify provider terms, pricing, quotas, attribution, retention, supported
