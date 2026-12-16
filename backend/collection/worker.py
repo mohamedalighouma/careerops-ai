@@ -11,11 +11,14 @@ from uuid import UUID
 import httpx2 as http
 import sqlalchemy as sa
 
+from backend.collection.greenhouse import Greenhouse
 from backend.collection.lever import Lever
 from backend.collection.planning import Cadence, interval
 from backend.collection.reservations import (
-    MAX_ATTEMPTS,
+    PAGE_LIMITS,
+    RETRIES,
     Lease,
+    attempt_limit,
     registered_sources,
     reserve,
 )
@@ -35,10 +38,11 @@ def run_batch(
     fixtures: dict[UUID, http.MockTransport],
     *,
     slots: int,
+    provider: str = "lever",
     enable_fixtures: bool = False,
 ) -> dict[UUID, str]:
     """Commit a bounded reservation, then process each lease independently."""
-    return _batch(engine, fixtures, slots, enable_fixtures, False)
+    return _batch(engine, fixtures, slots, enable_fixtures, False, provider)
 
 
 def _batch(
@@ -47,9 +51,12 @@ def _batch(
     slots: int,
     enable_fixtures: bool,
     parallel: bool,
+    provider: str = "lever",
 ) -> dict[UUID, str]:
     if enable_fixtures is not True:
         raise PermissionError("Fixture worker disabled")
+    if provider not in PAGE_LIMITS:
+        raise ValueError("Unsupported fixture provider")
     if type(slots) is not int or not 1 <= slots <= 100 or not 1 <= len(fixtures) <= 100:
         raise ValueError("Invalid fixture batch")
     transports = dict(fixtures)
@@ -59,7 +66,7 @@ def _batch(
     ):
         raise TypeError("Only keyed HTTP fixtures are permitted")
     with engine.begin() as conn:
-        leases = reserve(conn, "lever", slots=slots, source_ids=frozenset(transports))
+        leases = reserve(conn, provider, slots=slots, source_ids=frozenset(transports))
         if not leases:
             return {}
         targets = {
@@ -74,13 +81,23 @@ def _batch(
     def process(lease: Lease) -> tuple[UUID, str]:
         source = targets[lease.source_id]
         tenant = source.url.rsplit("/", 1)[1]
-        adapter = Lever(
-            tenant,
-            transports[source.id],
-            requests=MAX_ATTEMPTS,
-            retries=1,
-            sleep=lambda _: None,
-        )
+        if provider == "greenhouse":
+            adapter = Greenhouse(
+                source.url.rsplit("/", 2)[-2],
+                transports[source.id],
+                requests=attempt_limit(provider),
+                retries=RETRIES,
+                enable_fixtures=True,
+                sleep=lambda _: None,
+            )
+        else:
+            adapter = Lever(
+                tenant,
+                transports[source.id],
+                requests=attempt_limit(provider),
+                retries=RETRIES,
+                sleep=lambda _: None,
+            )
         observed = datetime.now(UTC)
         cadence = tuple(Cadence)[source.tier]
         jitter = source.id.int % (6 * cadence + 1)
@@ -124,6 +141,7 @@ def dispatch_fixtures(
     fixtures: dict[UUID, http.MockTransport],
     *,
     concurrency: int,
+    provider: str = "lever",
     limits: Pressure,
     measure: Callable[[], Pressure] | None = None,
     enable_fixtures: bool = False,
@@ -131,6 +149,8 @@ def dispatch_fixtures(
     """Drain a bounded snapshot in waves. Never queue work beyond free slots."""
     if enable_fixtures is not True:
         raise PermissionError("Fixture dispatch disabled")
+    if provider not in PAGE_LIMITS:
+        raise ValueError("Unsupported fixture provider")
     if (
         type(concurrency) is not int
         or not 1 <= concurrency <= 8
@@ -145,12 +165,16 @@ def dispatch_fixtures(
     outcomes: dict[UUID, str] = {}
     waves = 0
     while remaining:
-        reading = measure_pressure(engine) if measure is None else measure()
+        reading = (
+            measure_pressure(engine, provider=provider)
+            if measure is None
+            else measure()
+        )
         if not isinstance(reading, Pressure):
             raise TypeError("Pressure reading required")
         if reading.exceeds(limits):
             return DispatchReport(outcomes, waves, "pressure")
-        wave = _batch(engine, remaining, concurrency, True, True)
+        wave = _batch(engine, remaining, concurrency, True, True, provider)
         if not wave:
             return DispatchReport(outcomes, waves, "no_reservation")
         waves += 1
@@ -162,12 +186,14 @@ def dispatch_fixtures(
     return DispatchReport(outcomes, waves, "drained")
 
 
-def measure_pressure(engine: sa.Engine) -> Pressure:
-    """One PostgreSQL snapshot for Lever export age and five-minute errors."""
+def measure_pressure(engine: sa.Engine, *, provider: str = "lever") -> Pressure:
+    """One snapshot for provider errors and, only for Lever, export age."""
+    if provider not in PAGE_LIMITS:
+        raise ValueError("Unsupported fixture provider")
     start = perf_counter()
     runs = ingestion_runs.c
     now = sa.func.statement_timestamp()
-    eligible = sa.and_(sources.c.kind == "lever", sources.c.policy == "fixtures only")
+    eligible = sa.and_(sources.c.kind == provider, sources.c.policy == "fixtures only")
     uncovered = (
         sa.select(
             runs.source_id,
@@ -198,6 +224,8 @@ def measure_pressure(engine: sa.Engine) -> Pressure:
         .where(uncovered.c.source_id.in_(registered_sources(targets)))
         .scalar_subquery()
     )
+    if provider != "lever":
+        pending = sa.null()
     errors = (
         sa.select(sa.func.count())
         .select_from(ingestion_runs.join(sources))

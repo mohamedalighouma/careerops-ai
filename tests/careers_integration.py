@@ -6,16 +6,27 @@ import httpx2 as http
 import pytest
 import sqlalchemy as sa
 from test_careers import BOARD, CAREER, PAGES, ROOT, SIREN
+from test_greenhouse import ROW as GREENHOUSE_ROW
+from test_greenhouse import board as greenhouse_board
 from test_lever import ROW
 
 from backend.careers import current_board, inspect_careers
 from backend.collection import checkpoint, service
-from backend.collection.accounting import capture_commits, hourly_count
+from backend.collection.accounting import (
+    capture_commits,
+    hourly_count,
+    reservation_usage,
+)
 from backend.collection.archive import fixture_batch
 from backend.collection.lever import Lever
 from backend.collection.reservations import registered_sources, reserve
 from backend.collection.service import collect
-from backend.collection.worker import run_batch
+from backend.collection.worker import (
+    Pressure,
+    dispatch_fixtures,
+    measure_pressure,
+    run_batch,
+)
 from backend.database import database_url
 from backend.discovery import discover
 from backend.discovery_coverage import Coverage, discovery_coverage
@@ -934,29 +945,29 @@ def test_shared_provider_delay(monkeypatch: pytest.MonkeyPatch) -> None:
     engine.dispose()
 
 
-def test_provider_registration_without_dispatch() -> None:
+def test_provider_registration_and_greenhouse_dispatch() -> None:
     engine = sa.create_engine(database_url())
     stamp = datetime.now(UTC) - timedelta(days=2)
     fixtures = [
         (
             "greenhouse",
-            "https://boards.greenhouse.io/demo",
-            "https://boards-api.greenhouse.io/v1/boards/demo/jobs",
+            "https://boards.greenhouse.io/dispatchtest",
+            "https://boards-api.greenhouse.io/v1/boards/dispatchtest/jobs",
         ),
         (
             "ashby",
-            "https://jobs.ashbyhq.com/demo",
-            "https://api.ashbyhq.com/posting-api/job-board/demo",
+            "https://jobs.ashbyhq.com/dispatchtest",
+            "https://api.ashbyhq.com/posting-api/job-board/dispatchtest",
         ),
         (
             "recruitee",
-            "https://demo.recruitee.com/",
-            "https://demo.recruitee.com/api/offers/",
+            "https://dispatchtest.recruitee.com/",
+            "https://dispatchtest.recruitee.com/api/offers/",
         ),
         (
             "smartrecruiters",
-            "https://careers.smartrecruiters.com/demo/",
-            "https://api.smartrecruiters.com/v1/companies/demo/postings",
+            "https://careers.smartrecruiters.com/dispatchtest/",
+            "https://api.smartrecruiters.com/v1/companies/dispatchtest/postings",
         ),
     ]
 
@@ -989,6 +1000,12 @@ def test_provider_registration_without_dispatch() -> None:
                 )
             ).one() == (provider, endpoint, "fixtures only")
             assert not conn.scalar(registered_sources(source))
+            if provider == "greenhouse":
+                greenhouse = source
+                assert (
+                    conn.scalar(registered_sources(source, provider=provider)) == source
+                )
+                continue
             assert not conn.scalar(
                 sa.select(sa.exists().where(scan_queue.c.source_id == source))
             )
@@ -1006,11 +1023,113 @@ def test_provider_registration_without_dispatch() -> None:
             )
             assert reserve(conn, provider, slots=1) == []
 
+    with engine.begin() as conn:
+        conn.execute(
+            scan_quotas.insert().values(provider="greenhouse", requests=6, credits=6)
+        )
+        conn.execute(
+            scan_queue.insert().values(
+                provider="greenhouse",
+                source_id=greenhouse,
+                tier=0,
+                enabled=True,
+                due_at=stamp,
+            )
+        )
+    calls = []
+
+    def fetch(request: http.Request) -> http.Response:
+        calls.append(str(request.url))
+        if len(calls) == 1:
+            return http.Response(503)
+        if len(calls) == 2:
+            return http.Response(
+                200,
+                json=greenhouse_board(
+                    [
+                        GREENHOUSE_ROW
+                        | {
+                            "absolute_url": "https://boards.greenhouse.io/dispatchtest/jobs/123"
+                        }
+                    ]
+                ),
+            )
+        return http.Response(429, headers={"Retry-After": "60"})
+
+    def batch() -> dict:
+        return run_batch(
+            engine,
+            {greenhouse: http.MockTransport(fetch)},
+            slots=1,
+            provider="greenhouse",
+            enable_fixtures=True,
+        )
+
+    initial_errors = measure_pressure(engine, provider="greenhouse").recent_errors
+
+    def dispatch():
+        return dispatch_fixtures(
+            engine,
+            {greenhouse: http.MockTransport(fetch)},
+            concurrency=1,
+            provider="greenhouse",
+            limits=Pressure(30000, 0, initial_errors),
+            enable_fixtures=True,
+        )
+
+    report = dispatch()
+    assert report.stopped == "drained" and report.waves == 1
+    outcome = report.outcomes
     with engine.connect() as conn:
+        assert outcome == {greenhouse: "succeeded"}, conn.execute(
+            sa.select(ingestion_runs.c.error_code).where(
+                ingestion_runs.c.source_id == greenhouse
+            )
+        ).all()
+    target = scan_queue.c.source_id == greenhouse
+    quota = scan_quotas.c.provider == "greenhouse"
+    with engine.begin() as conn:
+        conn.execute(scan_queue.update().where(target).values(due_at=stamp))
+    assert batch() == {greenhouse: "failed"}
+    with engine.begin() as conn:
+        assert conn.scalar(
+            sa.select(scan_quotas.c.retry_until > sa.func.now()).where(quota)
+        )
+        runs = ingestion_runs.c
+        assert conn.execute(
+            sa.select(
+                runs.request_attempts, runs.request_retries, runs.reserved_requests
+            )
+            .where(runs.source_id == greenhouse)
+            .order_by(runs.started_at)
+        ).all() == [(2, 1, 2), (1, 0, 2)]
+        end = conn.scalar(sa.select(sa.func.clock_timestamp()))
+        assert reservation_usage(conn, "greenhouse", end - timedelta(hours=1), end) == [
+            ("completed", 2, 4, 4, 3, 0)
+        ]
+        conn.execute(scan_queue.update().where(target).values(due_at=stamp))
+    assert batch() == {}
+    with engine.begin() as conn:
+        conn.execute(scan_quotas.update().where(quota).values(retry_until=None))
         before = discovery_coverage(conn)
-    claim("007771009", "https://job-boards.greenhouse.io/demo")
+    pressure = measure_pressure(engine, provider="greenhouse")
+    assert (
+        pressure.recent_errors == initial_errors + 1
+        and pressure.export_lag_seconds == 0
+    )
+    assert dispatch().stopped == "pressure"
+    claim("007771009", "https://job-boards.greenhouse.io/dispatchtest")
     with engine.connect() as conn:
-        assert discovery_coverage(conn).disputed == before.disputed + 2
+        after = discovery_coverage(conn)
+        assert after.disputed == before.disputed + 2
+        assert after.eligible == before.eligible - 1
+        assert after.enabled == before.enabled - 1
+    assert batch() == {}
+    assert calls == [fixtures[0][2]] * 3
+    with engine.connect() as conn:
+        assert conn.execute(
+            sa.select(scan_quotas.c.requests, scan_quotas.c.credits).where(quota)
+        ).one() == (2, 2)
     for siren in ("007771000", "007771009"):
         with pytest.raises(ValueError, match="Conflicting"):
             register_fixture(engine, siren, now)

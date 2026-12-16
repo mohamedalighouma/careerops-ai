@@ -10,12 +10,14 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 
 from backend.collection import Adapter, IncompleteScan, Posting, RequestCounts
+from backend.collection.greenhouse import Greenhouse
 from backend.collection.lever import Lever
 from backend.collection.planning import Cadence, next_scan
 from backend.collection.recruitee import Recruitee
 from backend.collection.reservations import (
-    MAX_ATTEMPTS,
+    RETRIES,
     Lease,
+    attempt_limit,
     complete,
     defer_provider,
     open_charge,
@@ -66,14 +68,14 @@ def _lock_source(
                 sa.exists().where(
                     open_charge(lease),
                     scan_reservations.c.provider == source.kind,
-                    scan_reservations.c.reserved_requests == MAX_ATTEMPTS,
+                    scan_reservations.c.reserved_requests == attempt_limit(source.kind),
                 )
             )
         )
     ):
         raise ValueError("Current lease required")
     if lease is not None and not conn.scalar(
-        sa.select(registered_sources(source.id).exists())
+        sa.select(registered_sources(source.id, provider=source.kind).exists())
     ):
         raise ValueError("Current registration required")
     if (
@@ -101,9 +103,9 @@ def collect(
     if (lease is None) != (next_due is None):
         raise ValueError("Lease and next due time required together")
     if lease is not None and (
-        not isinstance(adapter, Lever)
-        or adapter.requests > MAX_ATTEMPTS
-        or adapter.retries > 1
+        not isinstance(adapter, (Lever, Greenhouse))
+        or adapter.requests > attempt_limit(adapter.kind)
+        or adapter.retries > RETRIES
     ):
         raise ValueError("Invalid reserved adapter budget")
     observed = observed.astimezone(UTC)
@@ -122,7 +124,7 @@ def collect(
         retry_seconds = 0
         counts = RequestCounts() if isinstance(adapter, (Lever, FixtureBoard)) else None
         try:
-            if lease is not None and isinstance(adapter, Lever):
+            if lease is not None and isinstance(adapter, (Lever, Greenhouse)):
 
                 def check_request() -> None:
                     if not provider_ready(conn, source.kind):
@@ -130,7 +132,9 @@ def collect(
                     if schedule.expires_at <= conn.scalar(
                         sa.select(sa.func.clock_timestamp())
                     ) or not conn.scalar(
-                        sa.select(registered_sources(source.id).exists())
+                        sa.select(
+                            registered_sources(source.id, provider=source.kind).exists()
+                        )
                     ):
                         raise IncompleteScan("registration_expired")
 
@@ -259,7 +263,7 @@ def collect(
                 records_seen=len(listings),
                 request_attempts=counts.attempts if counts else None,
                 request_retries=counts.retries if counts else None,
-                reserved_requests=MAX_ATTEMPTS if lease else None,
+                reserved_requests=attempt_limit(source.kind) if lease else None,
             )
         )
         if (
