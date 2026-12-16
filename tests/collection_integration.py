@@ -431,3 +431,78 @@ def test_fixture_source_atomicity(kind: str) -> None:
     assert [row.job_id for row in recovered] == [row.job_id for row in initial]
     assert all(row.status == "ACTIVE" and row.missing_scans == 0 for row in recovered)
     engine.dispose()
+
+
+@pytest.mark.parametrize("kind", ["ashby", "recruitee"])
+def test_partial_lists_never_imply_absence(kind: str) -> None:
+    from backend.collection.ashby import Ashby
+    from backend.collection.recruitee import Recruitee
+
+    engine = sa.create_engine(database_url())
+    stamp = datetime(2026, 2, 1, tzinfo=UTC)
+
+    def scan(day: int, titles: dict[str, str]) -> None:
+        rows = []
+        for key, title in titles.items():
+            if kind == "ashby":
+                url = f"https://jobs.ashbyhq.com/partial/{key}"
+                rows.append(
+                    {
+                        "jobUrl": url,
+                        "applyUrl": url + "/application",
+                        "title": title,
+                        "publishedAt": "2026-01-01T00:00:00Z",
+                        "isListed": True,
+                    }
+                )
+            else:
+                url = f"https://partial.recruitee.com/o/role-{key}"
+                rows.append(
+                    {
+                        "id": int(key),
+                        "slug": "role-" + key,
+                        "title": title,
+                        "kind": "job",
+                        "status": "published",
+                        "careers_url": url,
+                        "careers_apply_url": url + "/c/new",
+                        "published_at": "2026-01-01T00:00:00Z",
+                    }
+                )
+        body = (
+            {"apiVersion": "1", "jobs": rows} if kind == "ashby" else {"offers": rows}
+        )
+        transport = http.MockTransport(lambda _: http.Response(200, json=body))
+        adapter = (Ashby if kind == "ashby" else Recruitee)(
+            "partial", transport, enable_fixtures=True
+        )
+        assert collect(engine, adapter, stamp + timedelta(days=day)) == "succeeded"
+
+    def state():
+        with engine.connect() as conn:
+            return {
+                row.external_id: row
+                for row in conn.execute(
+                    sa.select(
+                        job_sources, jobs.c.title, jobs.c.last_seen_at, jobs.c.status
+                    )
+                    .select_from(job_sources.join(jobs).join(sources))
+                    .where(sources.c.kind == kind, sources.c.url.contains("partial"))
+                )
+            }
+
+    for day in (0, 1):
+        scan(day, {"101": "Platform", "102": "SRE"})
+    before = state()
+    assert before["101"].status == "ACTIVE"
+    for day in (2, 6):
+        scan(day, {"102": f"SRE {day}"})
+        current = state()
+        assert current["101"] == before["101"]
+        assert current["102"].job_id == before["102"].job_id
+        assert current["102"].title == f"SRE {day}"
+        assert current["102"].last_seen_at == stamp + timedelta(days=day)
+    for day in (7, 11):
+        scan(day, {})
+        assert state() == current
+    engine.dispose()
