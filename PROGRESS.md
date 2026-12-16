@@ -1,5 +1,9 @@
 # Progress and agent handoff
 
+## 2026-12-16 · CO-018 worker exits and degraded recovery (#31, #40)
+
+Verified #47 merged on 6064e42 with push CI 49695367942 green. Ruff check and format --check passed, python -m pytest -q passed 118 tests and python -m unittest discover -s reporting passed 15. [Disposable Compose commands](docs/engineering/CAPACITY.md#worker-crash-drill) passed worker exits in 2.58 s and degraded collection in 32.24 s. Clean, impaired and recovered batches committed 5,000 / 4,000 / 5,000 receipts. No migration, live data or external cost. Removed both disposable stacks. Revert the test and documentation changes to roll back. Next verify the separate sustained experiment at its terminal boundary.
+
 ## 2026-12-16 · CO-018 fixture expiry and restore quarantine (#31, #40)
 
 Verified #46 on main 5be5ab2, push CI 49694485210 and reporter passed. Migration 0014 requires finite future export deadlines. Ruff check and format --check passed. python -m pytest -q passed 118 tests and python -m unittest discover -s reporting passed 15. Compose passed 20 PostgreSQL tests, Alembic check before and after the 0011 round trip, zero unblocked prior receipts, downgrade base and upgrade head. [Capacity commands](docs/engineering/CAPACITY.md) passed restart publish/recover, expiry, missing deadline and the short run (15,000 receipts, 5,020 distinct pairs, 14,250 receipts after exclusion). pwsh -NoProfile -File tests/fixture_restore.ps1 passed both tests and verified rollback after injected failure. Temporary stacks removed. No live data or external cost. Downgrade to 0013 preserves exclusions but removes deadline enforcement. Keep exporters disabled. Next test worker crashes around commit.

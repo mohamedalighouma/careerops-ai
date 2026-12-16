@@ -23,6 +23,7 @@ from backend.schema import (
     companies,
     fixture_observations,
     ingestion_runs,
+    job_sources,
     jobs,
     scan_queue,
     scan_quotas,
@@ -38,7 +39,7 @@ ROWS = 250
 )
 def test_short_capacity() -> None:
     mode = os.getenv("FIXTURE_WINDOW", "short")
-    if mode not in {"short", "diagnostic", "sustained"}:
+    if mode not in {"short", "diagnostic", "sustained", "degraded"}:
         raise ValueError("Invalid benchmark mode")
     history = int(os.getenv("FIXTURE_HISTORY", "0"))
     if history not in (0, 1000000, 5000000):
@@ -52,6 +53,7 @@ def test_short_capacity() -> None:
     fixtures: dict[UUID, http.MockTransport] = {}
 
     offset = 0
+    inject = False
 
     def respond(request: http.Request) -> http.Response:
         tenant = request.url.path.split("/")[-1]
@@ -60,12 +62,26 @@ def test_short_capacity() -> None:
             sleep(0.005)
         skip = int(request.url.params["skip"])
         limit = int(request.url.params["limit"])
+        if inject:
+            if tenant == "capacity0" and calls[tenant] == 1:
+                return http.Response(429)
+            if tenant == "capacity1":
+                return http.Response(429, headers={"Retry-After": "60"})
+            if tenant == "capacity2" and skip == 50:
+                raise http.ReadTimeout("fixture interruption")
+            if tenant == "capacity3" and skip == 50:
+                skip = 0
+        prefix = (
+            "Partial"
+            if inject and tenant in {"capacity0", "capacity1", "capacity2", "capacity3"}
+            else "Fixture"
+        )
         return http.Response(
             200,
             json=[
                 {
                     "id": str(i),
-                    "text": f"Fixture {tenant} {i}",
+                    "text": f"{prefix} {tenant} {i}",
                     "hostedUrl": f"https://jobs.lever.co/{tenant}/{i}",
                 }
                 for i in range(skip + offset, min(skip + limit, ROWS) + offset)
@@ -133,6 +149,14 @@ def test_short_capacity() -> None:
     if history:
         _seed_history(engine, history)
     print("SETUP", stamp.isoformat(), round(perf_counter() - started, 3))
+    if mode == "degraded":
+
+        def faults(active: bool) -> None:
+            nonlocal inject
+            inject = active
+
+        _degraded(engine, fixtures, calls, faults)
+        return
     if mode != "short":
 
         def rotate(index: int) -> None:
@@ -515,3 +539,120 @@ def _windows(
     assert allowance == 0
     if sustained:
         assert perf_counter() - began >= 3 * 3600 - 1
+
+
+def _degraded(
+    engine: sa.Engine,
+    fixtures: dict[UUID, http.MockTransport],
+    calls: Counter[str],
+    faults: Callable[[bool], None],
+) -> None:
+    """Compare equal reserved budgets before, during and after fixture faults."""
+    keys = list(fixtures)
+    failures = dict(
+        zip(
+            keys[:4],
+            ("request_budget", "deferred", "retry_exhausted", "duplicate_id"),
+            strict=True,
+        )
+    )
+    previous: set[UUID] = set()
+    original = {}
+    last = {}
+    for phase in ("baseline", "degraded", "recovered"):
+        damaged = phase == "degraded"
+        faults(damaged)
+        calls.clear()
+        if previous:
+            with engine.begin() as conn:
+                conn.execute(
+                    scan_queue.update()
+                    .where(scan_queue.c.source_id.in_(keys))
+                    .values(due_at=sa.func.now())
+                )
+                conn.execute(
+                    scan_quotas.update()
+                    .where(scan_quotas.c.provider == "lever")
+                    .values(requests=6 * BOARDS, credits=6 * BOARDS)
+                )
+        started = perf_counter()
+        results = run_batch(engine, fixtures, slots=BOARDS, enable_fixtures=True)
+        elapsed = perf_counter() - started
+        errors = failures if damaged else {}
+        assert results == {
+            key: "failed" if key in errors else "succeeded" for key in keys
+        }
+        limits = [6, 1, 3, 2] if damaged else []
+        assert calls == Counter(
+            {f"capacity{i}": limits[i] if i < len(limits) else 6 for i in range(BOARDS)}
+        )
+        expected = {
+            (key, str(i)) for key in keys if key not in errors for i in range(ROWS)
+        }
+        assert capture_commits(engine) == len(expected)
+        with engine.connect() as conn:
+            runs = conn.execute(
+                sa.select(ingestion_runs).where(ingestion_runs.c.id.not_in(previous))
+            ).all()
+            assert len(runs) == BOARDS
+            assert {
+                r.source_id: r.error_code for r in runs if r.status == "failed"
+            } == errors
+            assert all(
+                r.records_seen == (0 if r.source_id in errors else ROWS) for r in runs
+            )
+            receipts = conn.execute(
+                sa.select(ingestion_runs.c.source_id, fixture_observations)
+                .select_from(fixture_observations.join(ingestion_runs))
+                .where(ingestion_runs.c.id.not_in(previous))
+            ).all()
+            assert len(receipts) == len(expected)
+            assert {(r.source_id, r.external_id) for r in receipts} == expected
+            previous.update(r.id for r in runs)
+            aliases = conn.execute(sa.select(job_sources)).all()
+            identities = {(r.source_id, r.external_id): r.job_id for r in aliases}
+            if not original:
+                original = identities
+            assert len(original) == BOARDS * ROWS and identities == original
+            assert all(not r.missing_scans and r.closed_at is None for r in aliases)
+            assert all(
+                r.job_id == original[r.source_id, r.external_id] for r in receipts
+            )
+            current = {
+                r.id: (r.cursor, r.last_success_at)
+                for r in conn.execute(sa.select(sources).where(sources.c.id.in_(keys)))
+            }
+            assert {key for key in keys if current[key] == last.get(key)} == set(errors)
+            assert all(r.observed_at == current[r.source_id][1] for r in aliases)
+            assert not conn.scalar(
+                sa.select(sa.exists().where(jobs.c.title.startswith("Partial ")))
+            )
+            last = current
+            assert conn.execute(
+                sa.select(scan_quotas.c.requests, scan_quotas.c.credits)
+            ).one() == (0, 0)
+            assert not conn.scalar(
+                sa.select(
+                    sa.exists().where(
+                        sa.or_(
+                            scan_queue.c.token.is_not(None),
+                            scan_queue.c.due_at <= sa.func.now(),
+                        )
+                    )
+                )
+            )
+        print(
+            "FAULTS",
+            phase,
+            "seconds",
+            round(elapsed, 3),
+            "committed",
+            len(expected),
+            "requests",
+            calls.total(),
+            "failed",
+            len(errors),
+            "observations_per_second",
+            round(len(expected) / elapsed, 2),
+            flush=True,
+        )
