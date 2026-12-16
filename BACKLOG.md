@@ -11,25 +11,43 @@ GitHub Issues are the execution queue; keep this document aligned with them. The
 | CO-003 | P0 | Build SIRENE bulk importer using DuckDB | CO-002 | Repeat imports are idempotent; schema/version checks; no full data committed |
 | CO-004 | P0 | Build first public ATS connector | CO-002 | Fixture pagination, retry, dedup, timestamps and documented policy |
 | CO-005 | P1 | Gmail alert ingestion | CO-002 | Label filtering, minimal scopes, synthetic email tests, checkpointing |
-| CO-006 | P1 | TheirStack/Adzuna adapters | CO-004 | Quota-aware disabled-by-default connectors, mocked API tests |
+| CO-006 | P0 | Job platforms and feeds including France Travail, TheirStack and Adzuna | CO-004 | Quota-aware disabled-by-default connectors, mocked API tests |
 | CO-007 | P1 | Employer linking and direct-employer classification | CO-003,004 | Evidence, confidence, unknown class, evaluation sample |
 | CO-008 | P1 | Skills extraction and match scoring | CO-004 | Explained scores, required vs optional skills, tests |
 | CO-009 | P1 | Montpellier search and digest | CO-007,008 | Filters, freshness, original links and no duplicate notifications |
 | CO-010 | P2 | Adaptive scheduling and scale benchmark | CO-003,004 | 500k synthetic test, queue/rate/cost metrics |
-| CO-011 | P2 | Career URL discovery and hiring signals | CO-003 | Verified domains, permitted sources, budget caps |
+| [V1 #75](https://github.com/mohamedalighouma/careerops-ai/issues/75) | P0 | Smart web scraping engine for French employer career sites | CO-011, CO-010, CO-018 ingestion primitives | Reuse ATS routes, parse JobPosting JSON-LD and static HTML, verify deduplication and partial scans, measure additional unique vacancies per 100 requests and cost |
+| CO-011 | P0 | Career URL discovery and hiring signals | CO-003 | Verified domains, permitted sources, budget caps |
 | CO-012 | P2 | Recruitment CRM and CV experiments | CO-009 | Reviewable drafts, manual approval, funnel metrics |
 | CO-013 | P2 | Interview, negotiation and portfolio | CO-012 | Consented input, sanitized case studies |
 | CO-014 | P2 | Production deployment and security | M3 | Owner approval, backups, auth, observability and restore drill |
 | CO-015 | Documentation | Engineering handbook and persistent development goal (#18) | None | Reviewed architecture, Git/bug workflow, CI, migration and recovery documents |
 | CO-016 | Documentation | Presentation (#22) | CO-015 | Original binary verification pending after #23 |
 | CO-017 | Governance | Routine integration and reporting (#25) | #24 | Independent adoption, guarded routine integration and verified dashboard events |
-| [CO-018](https://github.com/mohamedalighouma/careerops-ai/issues/31) | P1 | [Job acquisition architecture](docs/engineering/JOB_ACQUISITION_ENGINE.md) and replayable history | CO-004, verified CO-011 sources, integrated CO-010 leases | 5,000 distinct committed observations in each of 3 hours, 500k companies, 10k boards, 5M historical vacancies, reconciled Parquet replay |
+| [CO-018](https://github.com/mohamedalighouma/careerops-ai/issues/31) | P0 | [Job acquisition architecture](docs/engineering/JOB_ACQUISITION_ENGINE.md) and replayable history | CO-004, verified CO-011 sources, integrated CO-010 leases | 5,000 distinct committed observations in each of 3 hours, 500k companies, 10k boards, 5M historical vacancies, reconciled Parquet replay |
 | [CO-019](https://github.com/mohamedalighouma/careerops-ai/issues/33) | P1 | [Salary and TJM intelligence](docs/engineering/MACHINE_LEARNING.md) | CO-004 fixtures, CO-007/008 evidence for ranking | Separate advertised and estimated amounts, validate FR/EN parsing, show comparable counts and abstain on sparse data |
 | [CO-020](https://github.com/mohamedalighouma/careerops-ai/issues/35) | P1 | Competition per vacancy | CO-018 observations, CO-022 models | Distinguish clicks and submissions, age-matched bands, seven-day forecast and abstention |
 | [CO-021](https://github.com/mohamedalighouma/careerops-ai/issues/36) | P1 | Map France and refresh IT projects even without vacancies | CO-011 registry, CO-018 ingestion | Source-linked company, project and technology layers, dated relationship evidence, corrections and stale-data tests |
 | [CO-022](https://github.com/mohamedalighouma/careerops-ai/issues/38) | P1 | Local ML training, inference and evaluation | CO-004 fixtures, CO-018 events for integration | Reproducible fitted models, held-out metrics, asynchronous scoring, drift, deletion and rollback |
 | [CO-023](https://github.com/mohamedalighouma/careerops-ai/issues/39) | P1 | Skills Radar, employer forecasts and shadow scheduling | CO-008, CO-011, CO-018, CO-021 and CO-022 | Skill gaps, salary associations, 30/60/90/180-day posting forecasts and source yield evaluation |
 | [CO-024](https://github.com/mohamedalighouma/careerops-ai/issues/40) | P1 | V1 release evidence | Linked implementation slices and CO-014 checks | Reproducible full-scale and ML demonstrations on reviewed main |
+
+## V1 acquisition priorities
+
+**P0 — maximize new, active DevOps vacancies from authorized internet sources at the lowest incremental cost.** Finish the current change, then reuse existing adapters. Start with one verified Montpellier employer and deliver results through deduplication [#7](https://github.com/mohamedalighouma/careerops-ai/issues/7) to Job Radar [#9](https://github.com/mohamedalighouma/careerops-ai/issues/9). Expand across France according to measured yield. Keep V1 lake, ML and release requirements in [#40](https://github.com/mohamedalighouma/careerops-ai/issues/40).
+
+| Queue | Candidates to evaluate | First action |
+| --- | --- | --- |
+| P0 · Employer discovery [#11](https://github.com/mohamedalighouma/careerops-ai/issues/11) | INSEE / SIRENE, official employer career pages, sitemaps and JobPosting JSON-LD | Verify the domain, employer and applicable reuse terms. |
+| P0 · ATS [#11](https://github.com/mohamedalighouma/careerops-ai/issues/11) | Lever, Greenhouse, Ashby, Recruitee, SmartRecruiters, Workday, SAP SuccessFactors, Oracle Taleo | Reuse the five existing fixture integrations first. Confirm access separately for each employer. |
+| P0 · Feeds [#6](https://github.com/mohamedalighouma/careerops-ai/issues/6) | France Travail, Adzuna, TheirStack | Check official routes, access, quotas and cost. Prefer zero additional spend. |
+| P0 · Platform evaluation [#6](https://github.com/mohamedalighouma/careerops-ai/issues/6) | LinkedIn Jobs, Indeed, HelloWork, Apec, Free-Work, Welcome to the Jungle, LesJeudis, ChooseYourBoss, Malt | Check availability and permitted feeds. Use authorized alerts where appropriate. |
+| P1 · Gmail [#5](https://github.com/mohamedalighouma/careerops-ai/issues/5) | Job alerts from the platforms above, France Travail, opted-in recruiters and ESNs | Parse synthetic digests first. Require separate mailbox authorization and enforce label filtering. |
+| P1 · Project intelligence [#36](https://github.com/mohamedalighouma/careerops-ai/issues/36) | INSEE / SIRENE, BOAMP, TED Europe, data.gouv.fr, public GitHub projects, engineering blogs, ESN websites and case studies, economic news | Discover employers. Count only evidenced vacancies. |
+
+Track access route, terms, retention, cost, status and blockers on the linked issues. Candidates may be unavailable, restricted or paid. Keep those routes disabled and proceed with eligible sources. No new spend, private data access or deployment is authorized here.
+
+For [#31](https://github.com/mohamedalighouma/careerops-ai/issues/31), present named pilot sources, request ceilings and stop conditions before activation. After approval, measure additional unique vacancies per hour, day and 100 requests in comparable windows. Split Montpellier from national totals, distinguish publication from discovery, and separate initial imports, duplicate copies, refreshes, reposts and unknown dates. Report actual costs where known. Keep synthetic capacity, live observations and new vacancies separate. One ad across a board, feed and email adds one vacancy. Replaying all three adds zero.
 
 ## Required V1 delivery sequence
 

@@ -454,3 +454,9 @@ The [review receipt](https://github.com/mohamedalighouma/careerops-ai/pull/27#is
 ## 2026-12-16 · V2 planning [#59](https://github.com/mohamedalighouma/careerops-ai/issues/59)
 
 Added the [V2 design](docs/engineering/ARCHITECTURE_V2.md) and [delivery sequence](BACKLOG.md#post-v1-delivery) with eight dependent issues #60–67. Verified issue order, file links, section anchors and Markdown structure. This planning change leaves V1 execution, application code, infrastructure, deployment and spending unchanged. Resume the active V1 work. Audit the full V1 release evidence before any V1.5 or V2 implementation.
+
+## 2026-12-16 · V1 source priorities [#31](https://github.com/mohamedalighouma/careerops-ai/issues/31)
+
+Aligned the [acquisition backlog](BACKLOG.md#v1-acquisition-priorities) with six verified GitHub issues. Checked priority rows and source coverage by text comparison. Next prepare a named, capped pilot through an existing adapter. Planning only. No live access, new spend or runtime change.
+
+Linked P0 [#75](https://github.com/mohamedalighouma/careerops-ai/issues/75) to #11, #31 and #40. Next compare permitted employer page extraction against ATS-only coverage. No live collection authorized.
