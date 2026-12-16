@@ -1,5 +1,13 @@
 # Offline acquisition capacity
 
+The dispatch regression withdraws two registry owners while retaining export grants. Pressure follows the oldest uncovered receipt among currently registered sources. Withdrawal does not delete observations or relax archive checks. A mixed partition containing a denied source can still require operator intervention before publishing eligible peers.
+
+## Competing dispatchers
+
+Use the dispatch drill below with FIXTURE_WINDOW=contention and then contention_requests, each in a fresh disposable project. On 2026-12-16 two dispatchers with two slots each held three distinct leases. Both runs consumed 18 mock requests, recorded 750 observations and left 17 boards due with no leases. Remaining requests and credits were (6, 0) in 2.06 s and (0, 6) in 2.10 s. These tests inject zero pressure to isolate quota enforcement.
+
+Run `pwsh -NoProfile -File tests/legacy_checkpoint.ps1` to exercise populated downgrade and upgrade. It checks fingerprints before and after indexing, rejects corrupted payloads and verifies repeated publication. `pwsh -NoProfile -File tests/fixture_restore.ps1` separately checks restore quarantine. Both use disposable synthetic projects.
+
 ## Repeat fault drills on 6064e42 plus test changes
 
 On 2026-12-16 the worker crash test passed in 2.58 s. The separate degraded collection test passed in 32.24 s. Baseline, degraded and recovery batches took 10.661, 9.381 and 10.750 s, consumed 120, 108 and 120 mock requests and committed 5,000, 4,000 and 5,000 observations respectively. Four boards failed only during the degraded batch. These short runs do not establish hourly capacity.
@@ -125,11 +133,15 @@ At 21:37 UTC on 2026-12-15 all 60 scans succeeded. Each phase consumed 120 mock 
 
 ### Bounded dispatch and backpressure
 
-Add `-e FIXTURE_WINDOW=dispatch` before `checks python` in the short command. Use the same empty database prerequisite. Two mock transports must reach a barrier together, proving overlap. The test injects high exporter lag when receipts are pending, exhausts the remaining shared credits, simulates two HTTP 503 failures and resumes five eligible boards with healthy readings. Verify the queue has no outstanding leases after every step. Remaining work outside the selected subset stays due.
+Add `-e FIXTURE_WINDOW=dispatch` before `checks python` in the short command. Use the same empty database prerequisite. Two mock transports must reach a barrier together, proving overlap. A zero-second lag threshold stops dispatch after the first wave. Capture alone leaves pending work. Publishing the partition releases pressure. The test exhausts remaining credits, simulates two HTTP 503 failures and ages those error timestamps by six minutes before draining five eligible boards. Revoking a source purges the mixed checkpoint and restores pending status for previously covered peers until republication. Verify the queue has no outstanding leases after every step. Remaining work outside the selected subset stays due.
 
-`dispatch_fixtures` requires explicit opt-in, separate mock transports, a concurrency bound from one through eight and caller-supplied pressure thresholds and readings. It reserves no more than one wave of available slots. It waits for the entire wave before sampling again. Database latency, exporter lag or recent errors above their limits prevent new claims. A failed scan stops dispatch after the current wave. A report lists outcomes, waves and the stop reason. A missing reservation can indicate insufficient quota or no eligible work.
+`dispatch_fixtures` requires explicit opt-in, separate mock transports, a concurrency bound from one through eight and caller-supplied pressure thresholds. By default it samples PostgreSQL. Tests may supply a reading callback. It reserves no more than one wave of available slots. It waits for the entire wave before sampling again. Database latency, exporter lag or recent errors above their limits prevent new claims. A failed scan stops dispatch after the current wave. A report lists outcomes, waves and the stop reason. A missing reservation can indicate insufficient quota or no eligible work.
 
-The concurrency limit is per invocation. PostgreSQL owns shared reservation budgets. No automatic telemetry feed, live transport, host-wide worker pool or adaptive model is enabled. The original serial batch path remains available.
+The concurrency limit is per invocation. PostgreSQL owns shared reservation budgets. No live transport, host-wide worker pool or adaptive model is enabled. The original serial batch path remains available.
+
+Migration 0015 records run membership after each successful checkpoint verification. A legacy checkpoint needs verified republication before it counts as coverage. Deleting a checkpoint removes its membership automatically. Downgrade to 0014 drops the index of covered runs and retains checkpoint bytes. Stop the new dispatcher before downgrade.
+
+Each measurement times a database round trip including connection acquisition. The same SQL statement counts failed Lever fixture scans in the last five minutes and measures the oldest unblocked receipt with a finite active export grant and no checkpoint coverage. Before commit capture it uses run completion time, falling back to start time. Fractional seconds round up. The measure tracks publication coverage, not integrity or continued replay eligibility. A measurement error propagates before a new claim.
 
 ### Degraded collection
 
@@ -162,7 +174,7 @@ The first exit occurs after PostgreSQL executes the receipt insert but before th
 
 Run `pwsh -NoProfile -File tests/fixture_restore.ps1` from the repository root. This drill creates a unique disposable Compose project, publishes one synthetic checkpoint, dumps the database inside its PostgreSQL container and then revokes the source. It accepts no external backup or database target.
 
-The first restore injects a SQL failure after loading the dump. No public tables may survive rollback. The second runs the trusted dump and `tests/quarantine_restore.sql` in one transaction on the empty fixture_restore database. The script resets the schema search path cleared by pg_dump, verifies the database name and revision 0014, disables collection, clears leases and quotas, resets source policies, blocks every restored receipt run and removes derived checkpoints. A separate process verifies that the job survives and the old checkpoint cannot be read or regenerated even after restoring the fixture policy. The project and its volume are removed on exit.
+The first restore injects a SQL failure after loading the dump. No public tables may survive rollback. The second runs the trusted dump and `tests/quarantine_restore.sql` in one transaction on the empty fixture_restore database. The script resets the schema search path cleared by pg_dump, verifies the database name and revision 0015, disables collection, clears leases and quotas, resets source policies, blocks every restored receipt run and removes derived checkpoints. A separate process verifies that the job survives and the old checkpoint cannot be read or regenerated even after restoring the fixture policy. The project and its volume are removed on exit.
 
 This conservative procedure sacrifices export eligibility for all historical receipts because a stale backup cannot prove present permission. It does not erase source history, sanitize backup bytes or authorize production restore. Never expose a raw restore to readers or workers. Backup encryption, expiry and reconciliation with independent current deletion evidence remain separate release requirements.
 

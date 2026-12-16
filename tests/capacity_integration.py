@@ -3,6 +3,7 @@
 import os
 from collections import Counter
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from threading import Barrier, Lock
 from time import perf_counter, sleep
@@ -15,19 +16,28 @@ import sqlalchemy as sa
 from backend.careers import inspect_careers
 from backend.collection.accounting import capture_commits, hourly_count
 from backend.collection.archive import fixture_batch
+from backend.collection.checkpoint import publish_checkpoint
 from backend.collection.reservations import registered_sources
-from backend.collection.worker import Pressure, dispatch_fixtures, run_batch
+from backend.collection.worker import (
+    DispatchReport,
+    Pressure,
+    dispatch_fixtures,
+    measure_pressure,
+    run_batch,
+)
 from backend.database import database_url
 from backend.discovery import PROVIDER, discover
 from backend.registration import register_fixture
 from backend.schema import (
     companies,
+    fixture_checkpoint_runs,
     fixture_observations,
     ingestion_runs,
     job_sources,
     jobs,
     scan_queue,
     scan_quotas,
+    source_registrations,
     sources,
 )
 
@@ -40,7 +50,15 @@ ROWS = 250
 )
 def test_short_capacity() -> None:
     mode = os.getenv("FIXTURE_WINDOW", "short")
-    if mode not in {"short", "diagnostic", "sustained", "degraded", "dispatch"}:
+    if mode not in {
+        "short",
+        "diagnostic",
+        "sustained",
+        "degraded",
+        "dispatch",
+        "contention",
+        "contention_requests",
+    }:
         raise ValueError("Invalid benchmark mode")
     history = int(os.getenv("FIXTURE_HISTORY", "0"))
     if history not in (0, 1000000, 5000000):
@@ -156,6 +174,11 @@ def test_short_capacity() -> None:
     if history:
         _seed_history(engine, history)
     print("SETUP", stamp.isoformat(), round(perf_counter() - started, 3))
+    if mode in {"contention", "contention_requests"}:
+        _contention_test(
+            engine, list(fixtures), respond, calls, mode == "contention_requests"
+        )
+        return
     if mode == "dispatch":
         _dispatch_test(engine, fixtures, calls)
         return
@@ -668,20 +691,100 @@ def _degraded(
         )
 
 
+def _contention_test(
+    engine: sa.Engine,
+    boards: list[UUID],
+    respond: Callable[[http.Request], http.Response],
+    calls: Counter[str],
+    request_limited: bool,
+) -> None:
+    # Freeze all three in-flight scans before their first result is delivered.
+    gate = Barrier(4, timeout=20)
+    expected = (0, 6) if request_limited else (6, 0)
+    with engine.begin() as conn:
+        conn.execute(
+            scan_quotas.update().values(
+                requests=18 + expected[0], credits=18 + expected[1]
+            )
+        )
+
+    def blocked(request: http.Request) -> http.Response:
+        if int(request.url.params["skip"]) == 0:
+            gate.wait()
+            gate.wait()
+        return respond(request)
+
+    def dispatch() -> DispatchReport:
+        return dispatch_fixtures(
+            engine,
+            {key: http.MockTransport(blocked) for key in boards},
+            concurrency=2,
+            limits=Pressure(60000, 60000, 0),
+            measure=lambda: Pressure(0, 0, 0),
+            enable_fixtures=True,
+        )
+
+    budget = sa.select(scan_quotas.c.requests, scan_quotas.c.credits)
+    leases = sa.select(scan_queue.c.source_id, scan_queue.c.token).where(
+        scan_queue.c.token.is_not(None)
+    )
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        workers = [pool.submit(dispatch) for _ in range(2)]
+        gate.wait()
+        try:
+            with engine.connect() as conn:
+                active = conn.execute(leases).all()
+                assert len(active) == len({r.token for r in active}) == 3
+                assert conn.execute(budget).one() == expected
+                assert not conn.scalar(
+                    sa.select(sa.exists().select_from(fixture_observations))
+                )
+        finally:
+            gate.wait()
+        reports = [worker.result(timeout=45) for worker in workers]
+    assert sorted(len(r.outcomes) for r in reports) == [1, 2]
+    assert all(r.stopped == "no_reservation" and r.waves == 1 for r in reports)
+    outcomes = {k: v for r in reports for k, v in r.outcomes.items()}
+    assert outcomes == dict.fromkeys((r.source_id for r in active), "succeeded")
+    assert len(outcomes) == len(calls) == 3 and set(calls.values()) == {6}
+    assert capture_commits(engine) == 3 * ROWS
+    with engine.connect() as conn:
+        assert conn.execute(budget).one() == expected
+        assert conn.execute(leases).first() is None
+        by_source = conn.execute(
+            sa.select(ingestion_runs.c.source_id, sa.func.count())
+            .select_from(fixture_observations.join(ingestion_runs))
+            .group_by(ingestion_runs.c.source_id)
+        ).all()
+        assert dict(by_source) == dict.fromkeys(outcomes, ROWS)
+        assert (
+            conn.scalar(
+                sa.select(sa.func.count())
+                .select_from(scan_queue)
+                .where(scan_queue.c.due_at <= sa.func.now())
+            )
+            == BOARDS - 3
+        )
+    print(
+        f"CONTENTION dispatchers=2 leases=3 requests=18 remaining={expected} receipts=750 due=17"
+    )
+
+
 def _dispatch_test(
     engine: sa.Engine, fixtures: dict[UUID, http.MockTransport], calls: Counter[str]
 ) -> None:
-    limits = Pressure(100, 30, 0)
+    limits = Pressure(5000, 0, 0)
 
-    def reading() -> Pressure:
+    def publish() -> None:
         with engine.connect() as conn:
-            pending = conn.scalar(
-                sa.select(
-                    sa.exists().where(fixture_observations.c.committed_at.is_(None))
+            days = {
+                stamp.astimezone(UTC).date()
+                for stamp in conn.scalars(
+                    sa.select(fixture_observations.c.committed_at)
                 )
-            )
-        # Inject exporter lag only when there is real outstanding work.
-        return Pressure(1, 31 if pending else 0, 0)
+            }
+        for day in days:
+            publish_checkpoint(engine, day, enabled=True)
 
     def check(requests: int, credits: int, due: int) -> None:
         with engine.connect() as conn:
@@ -707,19 +810,40 @@ def _dispatch_test(
         fixtures,
         concurrency=2,
         limits=limits,
-        measure=reading,
         enable_fixtures=True,
     )
     assert (first.waves, first.stopped, len(first.outcomes)) == (1, "pressure", 2)
     assert calls.total() == 12
     check(12, 6, 18)
     assert capture_commits(engine) == 2 * ROWS
+    lag = measure_pressure(engine)
+    assert lag.export_lag_seconds > 0
+    # Keep both grants active while withdrawing registry evidence one board at a time.
+    owners = sa.select(source_registrations.c.company_id).where(
+        source_registrations.c.source_id.in_(first.outcomes)
+    )
+    with engine.connect() as conn:
+        targets = list(conn.scalars(owners))
+    assert len(targets) == 2
+    for index, owner in enumerate(targets):
+        with engine.begin() as conn:
+            conn.execute(
+                companies.update().where(companies.c.id == owner).values(active=False)
+            )
+        assert (measure_pressure(engine).export_lag_seconds > 0) == (index == 0)
+    with engine.begin() as conn:
+        conn.execute(
+            companies.update().where(companies.c.id.in_(targets)).values(active=True)
+        )
+    assert measure_pressure(engine).export_lag_seconds > 0
+    publish()
+    assert measure_pressure(engine).export_lag_seconds == 0
+    limits = Pressure(5000, 60, 0)
     second = dispatch_fixtures(
         engine,
         fixtures,
         concurrency=2,
         limits=limits,
-        measure=lambda: limits,
         enable_fixtures=True,
     )
     assert (second.waves, second.stopped, len(second.outcomes)) == (
@@ -741,7 +865,6 @@ def _dispatch_test(
         },
         concurrency=2,
         limits=limits,
-        measure=lambda: limits,
         enable_fixtures=True,
     )
     assert (failed.waves, failed.stopped, list(failed.outcomes.values())) == (
@@ -751,6 +874,21 @@ def _dispatch_test(
     )
     assert capture_commits(engine) == 0
     check(12, 12, 15)
+    pressure = measure_pressure(engine)
+    assert pressure.recent_errors == 2 and pressure.export_lag_seconds > 0
+    paused = dispatch_fixtures(
+        engine, fixtures, concurrency=2, limits=limits, enable_fixtures=True
+    )
+    assert paused.stopped == "pressure" and not paused.outcomes
+    check(12, 12, 15)
+    with engine.begin() as conn:
+        old = sa.func.statement_timestamp() - timedelta(minutes=6)
+        conn.execute(
+            ingestion_runs.update()
+            .where(ingestion_runs.c.status == "failed")
+            .values(started_at=old, finished_at=old)
+        )
+    assert measure_pressure(engine).recent_errors == 0
     with engine.begin() as conn:
         conn.execute(scan_quotas.update().values(requests=30, credits=30))
         subset = {
@@ -761,13 +899,11 @@ def _dispatch_test(
                 .limit(5)
             )
         }
-    readings = iter([limits] * 3)
     drained = dispatch_fixtures(
         engine,
         subset,
         concurrency=2,
         limits=limits,
-        measure=lambda: next(readings),
         enable_fixtures=True,
     )
     assert drained.outcomes == dict.fromkeys(subset, "succeeded")
@@ -775,6 +911,35 @@ def _dispatch_test(
     assert capture_commits(engine) == 5 * ROWS
     assert calls.total() == 48
     check(0, 0, 10)
+    publish()
+    assert measure_pressure(engine).export_lag_seconds == 0
+    with engine.begin() as conn:
+        # Revoke a source sharing a partition even if the run crossed midnight.
+        partitions: dict[object, set[UUID]] = {}
+        for source, stamp in conn.execute(
+            sa.select(ingestion_runs.c.source_id, fixture_observations.c.committed_at)
+            .select_from(fixture_observations.join(ingestion_runs))
+            .where(ingestion_runs.c.source_id.in_(subset))
+            .distinct()
+        ):
+            partitions.setdefault(stamp.astimezone(UTC).date(), set()).add(source)
+        shared = max(partitions.values(), key=len)
+        assert len(shared) >= 2
+        revoked = next(iter(shared))
+        conn.execute(
+            sources.update().where(sources.c.id == revoked).values(policy=None)
+        )
+        assert not conn.scalar(
+            sa.select(
+                sa.exists()
+                .select_from(fixture_checkpoint_runs.join(ingestion_runs))
+                .where(ingestion_runs.c.source_id == revoked)
+            )
+        )
+    assert measure_pressure(engine).export_lag_seconds > 0
+    publish()
+    assert measure_pressure(engine).export_lag_seconds == 0
+    print("TELEMETRY", lag, pressure)
     print(
         "DISPATCH parallel=2 pressure_due=18 exhausted_due=17 failure_due=15 final_due=10 receipts=2000"
     )

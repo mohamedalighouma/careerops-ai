@@ -1,5 +1,13 @@
 # Progress and agent handoff
 
+## 2026-12-16 · #50 Registration review correction
+
+With both registry owners withdrawn and export grants still active, the dispatch regression initially reported one second of lag. After checking current registration for uncovered sources, lag persisted with one owner, cleared with neither and returned upon restoration. FIXTURE_WINDOW=dispatch passed in 5.01 s. Ruff, pytest -q (119), reporting unittest (15), PostgreSQL integrations (20), migration round trip and worker death passed. No change to archive denial, DDL, costs or live access. Next request independent review of the corrected head.
+
+## 2026-12-16 · CO-010 Measured dispatch pressure
+
+#49 merged at 4fd116e with [green main CI](https://github.com/mohamedalighouma/careerops-ai/actions/runs/49749356409). Added PostgreSQL latency, export lag and recent failure checks before each fixture wave. Ruff, pytest -q (119), reporting unittest (15), six PostgreSQL suites (20), Alembic downgrade 0011 and upgrade 0015 with drift checks passed. Dispatch took 6.31 s, worker crash 2.26 s. Legacy indexing, restore and both [quota drills](docs/engineering/CAPACITY.md#competing-dispatchers) passed. No live calls or spending. Stop dispatcher before rollback to 0014. Next verify CI and independent review, then reconcile adaptive cadence.
+
 ## 2026-12-16 · CO-010 bounded dispatch (#10, #40)
 
 Verified #48 on main 13b9d23 with push CI 49696138864 green. Ruff check and format --check passed, python -m pytest -q passed 119 tests and python -m unittest discover -s reporting passed 15. Docker Compose passed 20 PostgreSQL tests, Alembic checks before and after the 0011 round trip, 0014 head and zero reopened receipts. [Dispatch drill](docs/engineering/CAPACITY.md#bounded-dispatch-and-backpressure) passed in 4.45 s. Two simultaneous scans, pressure stop, exhausted credits, 503 failures and subset recovery left 2,000 receipts, ten due boards outside the subset and no outstanding leases. Worker crash drill passed in 2.24 s. Removed all three disposable stacks. No migration, live access or extra cost. Revert to serial run_batch. Next evaluate measured pressure and adaptive cadence.
