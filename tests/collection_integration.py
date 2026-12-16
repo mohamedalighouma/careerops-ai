@@ -18,10 +18,12 @@ from backend.collection import Posting
 from backend.collection.service import _apply, collect
 from backend.database import database_url
 from backend.schema import (
+    fixture_observations,
     ingestion_runs,
     job_sources,
     jobs,
     republication_candidates,
+    scan_reservations,
     sources,
 )
 
@@ -552,4 +554,13 @@ def test_partial_lists_never_imply_absence(kind: str) -> None:
             (5, 1, 0, None),
             (5, 1, 0, None),
         ]
+        # These direct adapter scans consumed requests without scheduled leases.
+        source_id = before["101"].source_id
+        assert not conn.scalar(
+            sa.select(sa.exists().where(scan_reservations.c.source_id == source_id))
+        )
+        runs = sa.select(r.id).where(r.source_id == source_id)
+        assert not conn.scalar(
+            sa.select(sa.exists().where(fixture_observations.c.run_id.in_(runs)))
+        )
     engine.dispose()

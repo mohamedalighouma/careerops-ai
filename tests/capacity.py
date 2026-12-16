@@ -122,14 +122,9 @@ def measure(conn: sa.Connection, count: int, budget: ScanBudget) -> dict:
 def ownership_sample(conn: sa.Connection) -> dict:
     """Compare equivalent full and targeted reads against temporary tables."""
     conn.exec_driver_sql("ALTER TABLE pg_temp.bench_companies RENAME TO companies")
-    for table in (
-        "career_checks",
-        "domain_checks",
-        "sources",
-        "source_registrations",
-        "scan_queue",
-        "scan_quotas",
-    ):
+    for table in SHARED_TABLES:
+        if table == "companies":
+            continue
         conn.exec_driver_sql(
             f"CREATE TEMP TABLE {table} (LIKE public.{table} INCLUDING ALL) ON COMMIT DROP"
         )
@@ -189,10 +184,27 @@ def ownership_sample(conn: sa.Connection) -> dict:
         samples.append((perf_counter() - start) * 1000)
         if [item.source_id for item in leases] != [source]:
             raise RuntimeError("Unexpected reservation")
+        verify_charges(conn, 1)
         savepoint.rollback()
+        verify_charges(conn, 0)
     result["reserve_median_ms"] = round(sorted(samples)[1], 3)
     result.update(dense_reservations(conn))
     return result
+
+
+def verify_charges(conn: sa.Connection, expected: int) -> None:
+    """Match every benchmark reservation to its active lease and prepaid budget."""
+    total, matched = conn.exec_driver_sql("""
+        SELECT count(*), count(q.source_id) FILTER (
+            WHERE r.provider = 'lever' AND r.reserved_requests = 6
+              AND r.reserved_credits = 6 AND r.completed_at IS NULL AND r.run_id IS NULL
+        )
+        FROM scan_reservations r
+        LEFT JOIN scan_queue q ON q.source_id = r.source_id AND q.provider = r.provider
+            AND sha256(uuid_send(q.token)) = r.fingerprint
+    """).one()
+    if total != expected or matched != expected:
+        raise RuntimeError("Reservation accounting mismatch")
 
 
 def dense_reservations(conn: sa.Connection) -> dict:
@@ -248,7 +260,9 @@ def dense_reservations(conn: sa.Connection) -> dict:
             conn, "lever", slots=BUDGET.slots
         ):
             raise RuntimeError("Dense quota mismatch")
+        verify_charges(conn, len(leases))
         savepoint.rollback()
+        verify_charges(conn, 0)
     return {
         "dense_due": sum(depths),
         "dense_by_priority": counts,
@@ -264,6 +278,7 @@ SHARED_TABLES = (
     "source_registrations",
     "scan_queue",
     "scan_quotas",
+    "scan_reservations",
 )
 
 
@@ -321,6 +336,7 @@ def concurrent_sample(engine: sa.Engine, schema: str) -> dict:
                 or reserve(conn, "lever", slots=1)
             ):
                 raise RuntimeError("Concurrent reservation mismatch")
+            verify_charges(conn, len(leases))
         return {
             "concurrent_batches": batches,
             "concurrent_by_priority": counts,

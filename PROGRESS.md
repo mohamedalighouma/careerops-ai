@@ -1,5 +1,33 @@
 # Progress and agent handoff
 
+## 2026-12-16 · #31 Ledger on the request accounting tree
+
+Preserved #68 documentation and reconciled with #70 tree 550d195. Ruff check and format, pytest -q (256), reporting unittest (15), Docker PostgreSQL suites (30), worker_crash.py::test_worker_death and gh04 → 0011 → gh04 passed with zero prior receipts unblocked. Synthetic only, no spend. Stop workers and preserve ledger evidence before downgrade. Queue after #70.
+
+## 2026-12-16 · #31 Reconcile partial-provider requests with reservations
+
+Integrated 6da0a10c. Verified unscheduled Ashby and Recruitee scans with retries record neither lease charges nor scheduled observations. Ruff check and format, pytest -q (256), reporting unittest (15), Docker PostgreSQL suites (30), worker_crash.py::test_worker_death and Alembic downgrade 0011 and upgrade gh04 passed with zero prior receipts unblocked. Synthetic only, no spending. Stop workers and preserve the ledger before downgrade to gh03. Queue after request accounting.
+
+## 2026-12-16 · #31 registration required for every reservation
+
+PostgreSQL reproduced six unauthorized synthetic leases for an unknown provider. Require registered_sources at reservation and completion. The concurrent quota test now supplies synthetic registrations only during allocation and verifies denial after withdrawal. Ruff check and format, pytest (256), reporting (15), PostgreSQL (28), Alembic check and 0011 → gh04 replay passed with zero reopened receipts. No new migration, network collection or spend. Leave unsupported providers disabled until registration evidence exists. Roll back by disabling affected queues.
+
+## 2026-12-16 · #31 worker recovery in CI (local)
+
+Added the three subprocess failures to CI after the database returns from base to head. On disposable PostgreSQL, Alembic downgrade base, upgrade head, current --check-heads and check passed. CHECKPOINT_STEP=crash pytest tests/worker_crash.py::test_worker_death passed in 4.92s. Compose removed the volume. No live calls, purchases or permission changes. Hosted CI pending publication. Revert the workflow step to return to manual execution.
+
+## 2026-12-16 · #10 and #31 Reservation benchmark isolation
+
+Reproduced a foreign-key failure in python -m tests.capacity after gh04. Both temporary and concurrent benchmark schemas now include the ledger. Checks reconcile lease fingerprints and exact charges, including zero rows after savepoint rollback. Disposable PostgreSQL with 500,000 companies, 1,000,000 jobs and 10,000 due registered boards produced concurrent batches of 50 and 100 in 1,265.534 ms, 900 credits and zero public charges. Ruff and format passed, pytest -q 256 and reporting unittest 15 passed. No provider calls, spending or migration. Keep the fix with gh04 because reverting it breaks the isolated benchmark.
+
+## 2026-12-16 · #31 Read-only recovery report
+
+Added aggregate JSON discovery and Lever reservation reporting. Fresh processes after three simulated crashes verified a half-open window containing 12 completed and 12 abandoned credits, unknown abandoned attempts and no board, source or token output. Ruff and format passed, pytest -q 256, reporting unittest 15, disposable CHECKPOINT_STEP=crash passed. No additional migration, live access or spending. Revert this increment to remove the CLI while retaining the gh04 ledger.
+
+## 2026-12-16 · #31 Reservation recovery
+
+Migration gh04 records quota charges in the reservation transaction and links completed leases to their runs. Ruff and format passed, pytest -q 248, reporting unittest 15 and six disposable PostgreSQL suites 28. Alembic downgrade 0011 and upgrade gh04 passed with zero reopened receipts. CHECKPOINT_STEP=crash passed all three subprocess interruptions. Two completed and two abandoned reservations accounted for 24 credits. fixture_restore.ps1 passed. Synthetic only, no live use or spending. Drain leases before migration. Downgrade to gh03 drops ledger history and requires matching application and restore guard.
+
 ## 2026-12-16 · #31 Request accounting on e48ec4d
 
 Reconciled the #69 cooldown and #68 documentation. Reran Ruff check and format, pytest -q (248), reporting unittest (15), Docker PostgreSQL suites (30), gh03 → 0011 → gh03 and fixture_restore.ps1 including interrupted rollback. All passed with zero reopened receipts. No live access or spending. Downgrade loses request counters. Restore the matching gh02 code and quarantine guard. Next obtain independent review.

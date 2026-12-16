@@ -1,5 +1,19 @@
 # Resume checkpoint · 2026-12-16 01:10 UTC
 
+Ledger follows #70 tree 550d195. Retain the #68 planning documents and reconcile any subsequent upstream code changes before publishing.
+
+Reservation ledger reconciled on 6da0a10c. Retain the no-charge and no-receipt checks on unscheduled partial-provider runs. #68 is V2 planning only. Continue V1.
+
+#31 local · Preserve mandatory registration at both lease boundaries when adding providers. Only Lever currently qualifies. #53 pending independent decision.
+
+#31 local · Include the CI recovery step with gh04. Local replay passed. Preserve the empty database between the final upgrade and the crash drill. #53 remains first in review.
+
+#31 local · Keep tests/capacity.py with gh04. Verified both isolated schemas and zero public ledger rows. Review order still starts with #53.
+
+#31 local · Keep the aggregate CLI and fresh-process crash assertions with gh04 on codex/co-031-reservation-ledger. Preserve --reservations when integrating subsequent health reports.
+
+#31 local · codex/co-031-reservation-ledger follows 53654a7. Verify integrated parent and drain outstanding leases before applying gh04. Keep the crash drill and quarantine guard together.
+
 Request counters tested on verified main e48ec4d after #69 and #68. Preserve those planning documents in the subsequent ledger branch. No V2 dispatch.
 
 Request counters follow d75c04d. Preserve the two partial-provider retry cases in the reservation ledger branch. Reconcile any further review corrections first.
