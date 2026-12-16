@@ -89,3 +89,16 @@ def test_malformed_date_suspends(value: str) -> None:
     with pytest.raises(DeferredScan) as exc:
         fixture(http.Response(503, headers={"Retry-After": value})).scan()
     assert exc.value.seconds is None
+
+
+@pytest.mark.parametrize("error", ["unexpected_empty", "unexpected_shrink"])
+@pytest.mark.parametrize(
+    "previous", [None, "invalid_listing", "unexpected_empty", "unexpected_shrink"]
+)
+def test_board_drop_suspension_requires_consecutive_evidence(
+    error: str,
+    previous: str | None,
+) -> None:
+    now = datetime(2026, 1, 1, tzinfo=UTC)
+    _, paused = next_scan(Cadence.LOCAL, 0, now, now, error, 0, [(previous, 0)], 0)
+    assert paused == (previous in ("unexpected_empty", "unexpected_shrink"))

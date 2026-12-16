@@ -1,5 +1,11 @@
 # ATS and company discovery — P0 design
 
+Apply sudden drop checks only to full-board snapshots. A smaller Ashby or Recruitee response remains valid for positive updates.
+
+### Sudden drops in board listings
+
+When at least two open aliases were visible at the last successful observation and a full scan returns no listings, record unexpected_empty. For a nonempty snapshot, record unexpected_shrink when the listing count is at most one quarter of the last visible count. This provisional fixture threshold uses counts so a republication with new IDs can succeed. Preserve the cursor, receipt history and missing counters in both cases. Scheduled scans use normal failure backoff and disable that board after two consecutive drop outcomes, including a mixture of empty and reduced snapshots. Confirm ownership, permission and provider evidence before re-enabling a suspended board. A genuine shutdown requires review. A real mass reduction can trigger review. Smaller omissions and replacements that mask a drop can still escape detection. Single-job boards retain the existing repeated absence and grace-period rules.
+
 Ashby and Recruitee only upsert returned listings. Empty or shortened lists cannot increment absence counters, close jobs or generate replacement hints. A successful response records the scan time without proving complete coverage. Listings can remain stale until independent evidence is available.
 
 ### Offline board adapters

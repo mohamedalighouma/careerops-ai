@@ -1,5 +1,11 @@
 # Resume checkpoint · 2026-12-16 01:10 UTC
 
+Reconciled local drop detection with #57 a7ecfd3. Recheck main and review gates before publishing. Retain the partial-list exception in all later scheduled collection changes.
+
+#31 local · Keep sudden empty and partial scan protections together on codex/co-031-empty-scan. 290 tests passed on the updated tree. Publish only after provider integration.
+
+#31 local · codex/co-031-empty-scan follows 213e5dc. Verify integrated provider tree before publishing. 284 tests passed. Check #53 before opening the next PR.
+
 #56 supersedes ac242aa for partial lists. Carry the incremental flag and omission tests forward through the collection queue, including scheduled scans. Verify fresh review and CI before integration.
 
 #31 local · codex/co-031-ats-fixtures follows c2de90e. Verify the integrated Greenhouse tree and migration gh01 before publication. Keep the single PR sequence.

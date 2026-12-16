@@ -707,3 +707,117 @@ def test_discovery_coverage() -> None:
         assert revoked.registered == base.registered + 1
         assert revoked.eligible == base.eligible and revoked.enabled == base.enabled
     engine.dispose()
+
+
+@pytest.mark.parametrize(
+    "size,remaining,error", [(2, 0, "unexpected_empty"), (4, 1, "unexpected_shrink")]
+)
+def test_scheduled_board_disappearance(size: int, remaining: int, error: str) -> None:
+    engine = sa.create_engine(database_url())
+    stamp = datetime.now(UTC) - timedelta(hours=1)
+    siren = f"00555557{size}"
+    board = f"https://jobs.lever.co/empty-check-{size}"
+    with engine.begin() as conn:
+        conn.execute(
+            companies.insert().values(
+                siren=siren, legal_name="Demo", active=True, last_seen_at=stamp
+            )
+        )
+    discover(
+        engine,
+        {siren: [{"siren": siren, "legal_name": "Demo", "url": ROOT + "legal"}]},
+        stamp,
+        budget=1,
+    )
+    inspect_careers(
+        engine,
+        siren,
+        {k: v.replace(BOARD, board) for k, v in PAGES.items()},
+        {board: siren},
+        stamp,
+    )
+    source = register_fixture(engine, siren, stamp)
+    with engine.begin() as conn:
+        from sqlalchemy.dialects.postgresql import insert
+
+        budget = {"requests": 24, "credits": 24}
+        conn.execute(
+            insert(scan_quotas)
+            .values(provider="lever", **budget)
+            .on_conflict_do_update(index_elements=["provider"], set_=budget)
+        )
+        conn.execute(
+            scan_queue.insert().values(
+                source_id=source, provider="lever", tier=0, due_at=stamp, enabled=True
+            )
+        )
+
+    def run(rows):
+        with engine.begin() as conn:
+            conn.execute(
+                scan_queue.update()
+                .where(scan_queue.c.source_id == source)
+                .values(due_at=stamp)
+            )
+        pages = iter([rows, []])
+        transport = http.MockTransport(lambda _: http.Response(200, json=next(pages)))
+        return run_batch(engine, {source: transport}, slots=1, enable_fixtures=True)
+
+    def state():
+        with engine.connect() as conn:
+            return conn.execute(
+                sa.select(job_sources, sources.c.cursor, sources.c.last_success_at)
+                .join(sources)
+                .where(sources.c.id == source)
+                .order_by(job_sources.c.external_id)
+            ).all()
+
+    rows = [
+        ROW | {"id": key, "hostedUrl": board + "/" + key}
+        for key in map(str, range(size))
+    ]
+    assert run(rows) == {source: "succeeded"}
+    before = state()
+    assert len(before) == size
+    for enabled in (True, False):
+        assert run(rows[:remaining]) == {source: "failed"}
+        assert state() == before
+        with engine.connect() as conn:
+            assert (
+                conn.scalar(
+                    sa.select(scan_queue.c.enabled).where(
+                        scan_queue.c.source_id == source
+                    )
+                )
+                is enabled
+            )
+    assert run(rows) == {}
+    with engine.connect() as conn:
+        assert (
+            conn.scalar(
+                sa.select(scan_quotas.c.credits).where(
+                    scan_quotas.c.provider == "lever"
+                )
+            )
+            == 6
+        )
+        assert (
+            conn.scalar(
+                sa.select(sa.func.count())
+                .select_from(ingestion_runs)
+                .where(
+                    ingestion_runs.c.source_id == source,
+                    ingestion_runs.c.error_code == error,
+                )
+            )
+            == 2
+        )
+        assert (
+            conn.scalar(
+                sa.select(sa.func.count())
+                .select_from(fixture_observations.join(ingestion_runs))
+                .where(ingestion_runs.c.source_id == source)
+            )
+            == size
+        )
+    engine.dispose()
