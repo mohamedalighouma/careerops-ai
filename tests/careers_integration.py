@@ -11,6 +11,7 @@ from test_lever import ROW
 from backend.careers import current_board, inspect_careers
 from backend.collection import service
 from backend.collection.accounting import capture_commits, hourly_count
+from backend.collection.archive import fixture_batch
 from backend.collection.lever import Lever
 from backend.collection.reservations import registered_sources, reserve
 from backend.collection.service import collect
@@ -484,6 +485,45 @@ def test_scheduled_collection(monkeypatch: pytest.MonkeyPatch) -> None:
             hour = row.committed_at.replace(minute=0, second=0, microsecond=0)
             assert hourly_count(conn, hour) == 1
             assert hourly_count(conn, hour - timedelta(hours=2)) == 0
+    days = [row.committed_at.astimezone(UTC).date() for row in receipts]
+    day = days[0]
+    with pytest.raises(PermissionError), fixture_batch(engine, day):
+        pytest.fail("Archive must be opt-in")
+    with fixture_batch(engine, day, enabled=True) as batch:
+        stats = batch.replay()
+        assert stats["rows"] == days.count(day)
+        assert stats["listings"] == stats["jobs"] == 1
+        assert batch.replay() == stats
+    assert not batch._file.exists() and not batch._manifest.exists()
+    with fixture_batch(engine, day, enabled=True) as batch:
+        batch._file.write_bytes(b"corrupt")
+        with pytest.raises(ValueError, match="integrity"):
+            batch.replay()
+        assert not batch._file.exists() and not batch._manifest.exists()
+    with (
+        fixture_batch(engine, day, enabled=True) as stale,
+        fixture_batch(engine, day, enabled=True) as batch,
+    ):
+        with engine.begin() as conn:
+            conn.execute(
+                sources.update().where(sources.c.id == source).values(policy="revoked")
+            )
+        with pytest.raises(PermissionError):
+            batch.replay()
+        assert not batch._file.exists() and not batch._manifest.exists()
+        with pytest.raises(PermissionError), fixture_batch(engine, day, enabled=True):
+            pytest.fail("Revoked data republished")
+        with engine.begin() as conn:
+            conn.execute(
+                sources.update()
+                .where(sources.c.id == source)
+                .values(policy="fixtures only")
+            )
+        with pytest.raises(PermissionError):
+            stale.replay()
+        assert not stale._file.exists() and not stale._manifest.exists()
+    with pytest.raises(PermissionError), fixture_batch(engine, day, enabled=True):
+        pytest.fail("Restoring policy must not restore old receipts")
     rival = "005555564"
     with engine.begin() as conn:
         conn.execute(

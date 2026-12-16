@@ -23,6 +23,16 @@ The test seeds 20 distinct companies, verifies synthetic directory and career ev
 
 ## Replay and rotation
 
+After rotation the test opens a temporary Parquet batch for each observed UTC date. Only successful fixture receipts with a current verified Lever registration are eligible. The fixed projection contains source, run and job UUIDs, a hashed listing identifier and UTC commit microseconds. Hashing does not anonymize identifiers. No descriptions, URLs or contact fields are exported.
+
+The opt-in context rejects empty partitions, unresolved commits and more than 50,000 rows. DuckDB validates all ordered rows before the manifest is published by rename. The manifest contains the schema version, provider, UTC date, maximum commit time, counts and file checksum. Each replay checks the in-memory manifest reference, checksum and current PostgreSQL partition in an isolated DuckDB table. A policy change, corruption or changed evidence invalidates the batch on replay. The temporary directory is removed on normal or exceptional context exit.
+
+Migration 0012 excludes every pre-existing receipt run because earlier policy history is unknown. A PostgreSQL trigger records affected Lever run IDs when policy, kind or URL changes. Restoring the previous value does not remove exclusions. Rebuilding the partition omits those runs and retains unaffected boards. The benchmark changes one source policy to null and back, then repeats the audit. No source jobs or observations are deleted. Registration expiry independently prevents access while the source is ineligible.
+
+Stop exports before downgrading to 0011. Downgrade drops the trigger and exclusion table. Keep older exporters disabled. Upgrading again quarantines all existing receipt runs, including those previously allowed. To exercise this on a disposable database, run the scheduled collection integration test, downgrade to 0011, upgrade to head and verify that both receipt runs appear in fixture_export_blocks.
+
+This single-process exercise does not provide encrypted archival, immediate physical deletion, crash cleanup, backup restoration controls or per-source retention. A reader rechecks access at replay time. Keep it disabled for live data. The 50,000-row cap cannot cover a full day at the target rate.
+
 The current command runs three phases in one database. It advances only queue eligibility and replenishes a fixed allowance of 120 synthetic requests per phase after checking that an exhausted quota blocks reservations. PostgreSQL commit timestamps remain real. The replay repeats every listing. The final phase replaces ID 0 with ID 250 on each board, using distinct titles and URLs. This represents new openings, not changed-ID republications.
 
 The audit compares each phase with the expected source and posting keys, checks job IDs across scans, and computes the expected distinct union separately for every UTC bucket. Only the 20 omitted jobs should become missing. None should close. Do not equate 15,000 receipts with 15,000 vacancies.
@@ -46,3 +56,7 @@ A second fresh run at 21:35:19 UTC using the command above reproduced all counts
 ## Repeat on main 34c0811
 
 At 22:50 UTC on December 15 setup took 0.707 s. Initial, replay and rotation took 12.954, 13.462 and 13.808 s including audits. Each completed 20 scans with 120 synthetic requests and zero overdue boards. Insertions were 5,000, zero and 20. The 22:00 UTC bucket ended at 5,020 distinct pairs. The disposable volume was removed. This short run is independent of the sustained experiment.
+
+## Archive rehearsal on main 5f7cd44 plus migration 0012
+
+On 2026-12-16 the short command completed in 38.05 seconds. Initial, replay and rotation audits took 11.630, 12.524 and 11.717 seconds. The Parquet read reconciled 15,000 receipts, 5,020 distinct source and listing pairs and 5,020 jobs. Excluding one board removed its 750 receipts from rebuilt exports and left 14,250. This short run is independent of the sustained experiment.

@@ -1,9 +1,9 @@
-# Resume checkpoint · 2026-12-16 00:22 UTC
+# Resume checkpoint · 2026-12-16 01:01 UTC
 
 V1 M2 · one local worker. Verify open PRs, [dashboard](https://github.com/mohamedalighouma/careerops-ai/issues/26),
 issue claims and [recovery](GOAL_RECOVERY.md) before resuming.
 
-- Main 7a6905ffc9b4e96eacc433d627c926988c2fbcef includes #42. Push CI and reporter passed.
-- #31 codex/co-018-id-review carries changed-ID review evidence and migration 0011. Verify the current PR head, independent review and CI. Never push synthetic history or self-merge.
-- Preserve the separate 34bdc12 fixture run scheduled through 02:00 UTC Dec 16. Verify logs before cleanup. No sustained target claimed.
-- Reconcile local follow-ups including export controls 9fcc637, #10 dispatch 9c00ec0 and #33 scenarios a174b5f before continuing. Keep live providers disabled.
+- Main 5f7cd447a1a06a44198d0de6e659fe09f8d687eb includes #43. Push CI and reporter passed.
+- #31 codex/co-018-archive-review adds opt-in fixture Parquet and durable exclusion migration 0012. Check for the current PR, independent review and CI before integration. Never push synthetic history or self-merge.
+- Preserve the separate 34bdc12 fixture run scheduled through 02:00 UTC Dec 16. Verify logs before cleanup. First two hours each verified 5,000 distinct pairs, 20 new and zero due. Final hour pending.
+- Reconcile local follow-ups including layered checkpoints 9369a50, #10 dispatch 9c00ec0 and #33 scenarios a174b5f before continuing. Keep live providers disabled.

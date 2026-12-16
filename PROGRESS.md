@@ -1,5 +1,9 @@
 # Progress and agent handoff
 
+## 2026-12-16 · #31 temporary archive and exclusions
+
+External #43 merge 5f7cd44 contains reviewed 75bc646. Push CI 49688250908 and reporter 49688250880 passed. Reconciled local 9fcc637 against that tree. Ruff check and format --check backend migrations tests clean, pytest -q 116 passed, isolated reporting unittest discovery 15 passed. Fresh Compose PostgreSQL 20 integration tests passed. Alembic check, downgrade 0011, upgrade head, current --check-heads and check passed. Zero unblocked pre-upgrade receipts. [Short rehearsal](docs/engineering/CAPACITY.md) passed with 15,000 receipts before exclusion and 14,250 after. No live access or spending. Stop exporters before downgrade. Independent review and continued retention work required.
+
 ## 2026-12-16 · #31 changed-ID review evidence
 
 External #42 merge 7a6905f contains 2f0ba6c. Push CI 49682296956 and reporter 49682296898 passed. Reconciled local cbb2edd onto that tree. Ruff check and format --check backend migrations tests passed. python -m pytest -q passed 116, isolated unittest discovery under reporting passed 15, fresh Compose PostgreSQL passed all six CI integration modules (20 tests). Alembic check, downgrade 0010, upgrade head, current --check-heads and check passed at 0011. No spending or live requests. Downgrade drops review evidence only. Independent review required. Continue separate #31 sustained audit.
