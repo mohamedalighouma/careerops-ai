@@ -1,5 +1,7 @@
 # ATS and company discovery — P0 design
 
+Only Lever receipts enter the fixture archive. Select the provider before applying the partition limit or testing unresolved timestamps. Keep all Lever authorization and withdrawal checks. Other providers retain operational observations independently.
+
 ### Reservation history
 
 Migration gh04 adds scan_reservations. Drain any active leases first because legacy tokens have no matching ledger row. Each new reservation stores a SHA-256 token fingerprint, provider, source, UTC timestamp and prepaid request and credit amounts. Completion links the run in the same transaction as the queue advance. Use reservation_usage with a provider and timezone-aware start inclusive and end exclusive. Outcomes reflect the current lease state. Completed includes failed scans that completed their lease. Pending and abandoned charges are never refunded automatically. Unmeasured attempts remain unknown. Downgrading to gh03 drops the ledger.

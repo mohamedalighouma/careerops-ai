@@ -1,5 +1,9 @@
 # Progress and agent handoff
 
+## 2026-12-16 · #73 Mixed-provider checkpoint isolation
+
+Reproduced PermissionError on Lever replay after a scheduled Greenhouse listing. Scoped the archive to Lever before limiting rows. The isolated mixed-provider regression passed with a pending receipt and again after capture with a one-row limit. Two operational receipts, one archived Lever run. Ruff check and format, pytest -q (265), reporting unittest (15), six Docker PostgreSQL suites (31), gh04 → 0011 → gh04 and fixture_restore.ps1 passed with zero prior receipts reopened. No migration or spending. Keep isolation when rolling back scheduling. Fresh review requested.
+
 ## 2026-12-16 · #31 Reconcile Greenhouse scheduling with partial-board safeguards
 
 Reconciled 0a4c759. Greenhouse provider budget and pressure checks passed alongside partial-list retry tests. Disable Greenhouse queues and drain leases before rollback. Ruff check and format, pytest -q (265), reporting unittest (15), Docker PostgreSQL suites (31) and gh04 to 0011 and back passed with zero prior receipts unblocked. Synthetic only, no migration or spending. Revert this increment to restore the previous adapter scope.

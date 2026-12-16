@@ -1,5 +1,7 @@
 # Roadmap — V1 → V1.5 → V2
 
+#31 scheduled Greenhouse observations remain available for operational accounting outside Lever-only archive partitions.
+
 #31 local Reconcile Greenhouse scheduling with partial-board safeguards. Greenhouse provider budget and pressure checks passed alongside partial-list retry tests. Disable Greenhouse queues and drain leases before rollback.
 
 #31 · Greenhouse fixture wave dispatch and two-credit budgeting verified locally. Next extend scheduled ownership and budget tests to Ashby.

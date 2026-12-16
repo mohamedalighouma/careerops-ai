@@ -36,8 +36,11 @@ def _snapshot(engine: sa.Engine | sa.Connection, day: date) -> list[_Receipt]:
             r.committed_at,
             runs.started_at,
         )
-        .select_from(fixture_observations.join(ingestion_runs))
+        .select_from(fixture_observations.join(ingestion_runs).join(sources))
         .where(
+            # Only Lever has an archive contract. Scope before the row limit,
+            # keeping denied Lever rows for the authorization check below.
+            sources.c.kind == "lever",
             runs.status == "succeeded",
             ~sa.exists().where(fixture_export_blocks.c.run_id == runs.id),
             sa.or_(
