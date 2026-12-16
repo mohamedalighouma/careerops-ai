@@ -12,6 +12,7 @@ import httpx2 as http
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from backend.collection import IncompleteScan, Posting
+from backend.collection.snapshot import fixture_json
 
 
 def _http_date(value: str) -> datetime:
@@ -87,7 +88,9 @@ class Lever:
             raise TypeError("Only HTTP fixtures are enabled")
         if not re.fullmatch(r"[a-zA-Z0-9_-]{1,80}", site):
             raise ValueError("Invalid site")
-        if not (1 <= limit <= 100 and 1 <= requests <= 100 and 0 <= retries <= 4):
+        if any(type(n) is not int for n in (limit, requests, retries)) or not (
+            1 <= limit <= 100 and 1 <= requests <= 100 and 0 <= retries <= 4
+        ):
             raise ValueError("Invalid scan budget")
         self.site = site
         self.url = f"https://api.lever.co/v0/postings/{site}"
@@ -117,6 +120,7 @@ class Lever:
     def scan(self) -> list[Posting]:
         if not isinstance(self.transport, http.MockTransport):
             raise TypeError("Only HTTP fixtures are enabled")
+        total: int | None = None
         seen: dict[str, Posting] = {}
         attempts = 0
         with http.Client(
@@ -134,6 +138,19 @@ class Lever:
                 else:
                     if response.status_code == 200:
                         page = self._page(response)
+                        declared = response.headers.get("x-total-count")
+                        if declared is not None:
+                            if not re.fullmatch(r"0|[1-9][0-9]{0,4}", declared):
+                                raise IncompleteScan("invalid_total")
+                            count = int(declared)
+                            if total is not None and count != total:
+                                raise IncompleteScan("invalid_total")
+                            total = count
+                        if total is not None and (
+                            len(seen) + len(page) > total
+                            or (not page and len(seen) != total)
+                        ):
+                            raise IncompleteScan("invalid_total")
                         if not page:
                             return list(seen.values())
                         for posting in page:
@@ -161,14 +178,8 @@ class Lever:
         raise IncompleteScan("request_budget")
 
     def _page(self, response: http.Response) -> list[Posting]:
-        if (
-            len(response.content) > 2_000_000
-            or response.headers.get("content-type", "").split(";")[0].strip().lower()
-            != "application/json"
-        ):
-            raise IncompleteScan("invalid_response")
         try:
-            rows = response.json()
+            rows = fixture_json(response)
             if not isinstance(rows, list) or len(rows) > self.limit:
                 raise IncompleteScan("invalid_page")
             return [self._normalize(row) for row in rows]

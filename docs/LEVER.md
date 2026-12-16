@@ -1,5 +1,9 @@
 # Lever fixture adapter
 
+### Complete fixture responses
+
+Offset scans require a terminal empty page. Optional X-Total-Count values must agree across pages and match the final number of unique postings. This is a synthetic fixture convention. A count alone never ends pagination. Conflicting continuation headers, duplicate JSON keys, nonstandard numeric constants, unsupported content coding or a mismatched Content-Length fail the scan. Use plain JSON and measure body length in bytes. Failed scans cannot add missing observations. Request, page-size and retry budgets require integers.
+
 The [Lever Postings API](https://github.com/lever/postings-api#get-a-list-of-job-postings)
 describes JSON listing requests using skip and limit, posting IDs, titles and
 hosted and application links. This implementation accepts only HTTPX2

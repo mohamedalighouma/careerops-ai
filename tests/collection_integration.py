@@ -66,6 +66,34 @@ def test_scan_lifecycle(monkeypatch: pytest.MonkeyPatch) -> None:
     assert scan(3, []) == "succeeded"
     before = state()
     assert before.status == "MISSING" and before.missing_scans == 1
+    assert (
+        scan(6, http.Response(200, json=[], headers={"Content-Length": "200"}))
+        == "failed"
+    )
+    assert state() == before
+    assert (
+        scan(6, http.Response(200, json=[], headers={"X-Total-Count": "1"})) == "failed"
+    )
+    assert state() == before
+    assert (
+        scan(
+            4,
+            http.Response(
+                200, json=[], headers={"Link": '<https://example.invalid>; rel="next"'}
+            ),
+        )
+        == "failed"
+    )
+    assert state() == before
+    assert (
+        scan(
+            4,
+            [item],
+            http.Response(200, json=[], headers={"Content-Range": "items 0-0/2"}),
+        )
+        == "failed"
+    )
+    assert state() == before
     assert scan(6, [item], http.Response(403)) == "failed"
     assert scan(6, [item], [item]) == "failed"
     with pytest.raises(InterruptedError):
@@ -91,7 +119,18 @@ def test_scan_lifecycle(monkeypatch: pytest.MonkeyPatch) -> None:
                 .select_from(ingestion_runs)
                 .where(ingestion_runs.c.status == "failed")
             )
-            == 2
+            == 6
+        )
+        assert (
+            conn.scalar(
+                sa.select(sa.func.count())
+                .select_from(ingestion_runs)
+                .where(
+                    ingestion_runs.c.status == "failed",
+                    ingestion_runs.c.error_code == "invalid_total",
+                )
+            )
+            == 1
         )
     # A persistence failure after creating a job must roll back that job too.
     another = {
