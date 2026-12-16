@@ -1,5 +1,7 @@
 # Resume checkpoint · 2026-12-16 01:10 UTC
 
+#31 local · codex/co-031-ats-fixtures follows c2de90e. Verify the integrated Greenhouse tree and migration gh01 before publication. Keep the single PR sequence.
+
 #31 local · codex/co-031-greenhouse-review follows f30d02c. Verify the integrated Lever tree before publication. Keep the gh01 restore guard and legacy checkpoint test together.
 
 #31 local · codex/co-031-lever-completeness prepared against #53 tree 065f3c1. Verify main includes that tree and push CI passed before publication. Keep the larger provider changes separate.

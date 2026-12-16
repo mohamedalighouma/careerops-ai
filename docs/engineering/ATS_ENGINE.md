@@ -1,5 +1,9 @@
 # ATS and company discovery — P0 design
 
+### Offline board adapters
+
+Use explicit enable_fixtures=True and httpx2.MockTransport. Ashby accepts listed posts only. Recruitee checks published job offers and tenant-specific links. Neither fixture has a mandatory total, so a structurally valid but silently shortened list cannot prove completeness. A known Recruitee revision cannot disappear on refresh. SmartRecruiters checks PUBLIC list offsets and totals, derives detail paths locally, and requires each detail to match its list identity. Budget for every page, detail and retry. A caller may pass RequestCounts to inspect attempts and retries in memory and before_followup to stop before additional requests. No credentials, scheduled acquisition or live authorization for these three providers are included.
+
 The source registry is the central contract between company discovery and collection. SIRENE identifies legal entities and establishments, not recruiters or ATS endpoints. Registry size, verified source count, active vacancies and relevant opportunities are distinct measurements.
 
 ## Discovery

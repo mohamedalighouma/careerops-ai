@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 
 import httpx2 as http
 
-from backend.collection import IncompleteScan, Posting
+from backend.collection import IncompleteScan, Posting, RequestCounts
 from backend.collection.retry import DeferredScan, retry_seconds
 
 
@@ -49,7 +49,12 @@ class FixtureBoard(ABC):
         self.requests, self.retries, self.max_rows = requests, retries, max_rows
         self.sleep = sleep
 
-    def scan(self) -> list[Posting]:
+    def scan(
+        self,
+        *,
+        counts: RequestCounts | None = None,
+        before_followup: Callable[[], None] | None = None,
+    ) -> list[Posting]:
         if not isinstance(self.transport, http.MockTransport):
             raise TypeError("Only HTTP fixtures are enabled")
         with http.Client(
@@ -62,6 +67,10 @@ class FixtureBoard(ABC):
                 for attempt in range(self.retries + 1):
                     if not remaining:
                         raise IncompleteScan("request_budget")
+                    if remaining < self.requests and before_followup is not None:
+                        before_followup()
+                    if counts is not None:
+                        counts.record(retry=attempt > 0)
                     remaining -= 1
                     wait = None
                     try:
@@ -158,3 +167,14 @@ def _unique(pairs: list[tuple[str, object]]) -> dict:
     if len(result) != len(pairs):
         raise ValueError("Duplicate field")
     return result
+
+
+def optional_timestamp(value: object) -> datetime | None:
+    if value is None:
+        return None
+    if not isinstance(value, str) or not re.fullmatch(
+        r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])",
+        value,
+    ):
+        raise IncompleteScan("invalid_listing")
+    return datetime.fromisoformat(value).astimezone(UTC)

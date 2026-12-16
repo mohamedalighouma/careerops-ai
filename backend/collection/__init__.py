@@ -28,3 +28,15 @@ class Adapter(Protocol):
     def scan(self) -> list[Posting]:
         """Return all postings or raise IncompleteScan."""
         ...
+
+
+@dataclass
+class RequestCounts:
+    """One counter per scan. Count transport attempts including timeouts."""
+
+    attempts: int = 0
+    retries: int = 0
+
+    def record(self, *, retry: bool) -> None:
+        self.attempts += 1
+        self.retries += int(retry)
