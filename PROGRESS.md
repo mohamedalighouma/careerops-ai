@@ -488,3 +488,7 @@ Added the [V2 design](docs/engineering/ARCHITECTURE_V2.md) and [delivery sequenc
 Aligned the [acquisition backlog](BACKLOG.md#v1-acquisition-priorities) with six verified GitHub issues. Checked priority rows and source coverage by text comparison. Next prepare a named, capped pilot through an existing adapter. Planning only. No live access, new spend or runtime change.
 
 Linked P0 [#75](https://github.com/mohamedalighouma/careerops-ai/issues/75) to #11, #31 and #40. Next compare permitted employer page extraction against ATS-only coverage. No live collection authorized.
+
+## 2026-12-16 · V1 Gmail P0 and source prioritization
+
+Updated [#5](https://github.com/mohamedalighouma/careerops-ai/issues/5), [#6](https://github.com/mohamedalighouma/careerops-ai/issues/6), [#11](https://github.com/mohamedalighouma/careerops-ai/issues/11), [#31](https://github.com/mohamedalighouma/careerops-ai/issues/31), [#39](https://github.com/mohamedalighouma/careerops-ai/issues/39), [#40](https://github.com/mohamedalighouma/careerops-ai/issues/40) and the [acquisition backlog](BACKLOG.md#v1-acquisition-priorities). Checked issue text, source names, priority rows and score weights. Next test a synthetic Gmail digest against an existing ATS mirror. No runtime, mailbox, spending or deployment changes.
