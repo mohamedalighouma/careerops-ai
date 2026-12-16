@@ -123,6 +123,14 @@ At 21:37 UTC on 2026-12-15 all 60 scans succeeded. Each phase consumed 120 mock 
 | Replay | 12.967 | 0 | 5,000 |
 | Rotation | 13.517 | 20 | 5,020 |
 
+### Bounded dispatch and backpressure
+
+Add `-e FIXTURE_WINDOW=dispatch` before `checks python` in the short command. Use the same empty database prerequisite. Two mock transports must reach a barrier together, proving overlap. The test injects high exporter lag when receipts are pending, exhausts the remaining shared credits, simulates two HTTP 503 failures and resumes five eligible boards with healthy readings. Verify the queue has no outstanding leases after every step. Remaining work outside the selected subset stays due.
+
+`dispatch_fixtures` requires explicit opt-in, separate mock transports, a concurrency bound from one through eight and caller-supplied pressure thresholds and readings. It reserves no more than one wave of available slots. It waits for the entire wave before sampling again. Database latency, exporter lag or recent errors above their limits prevent new claims. A failed scan stops dispatch after the current wave. A report lists outcomes, waves and the stop reason. A missing reservation can indicate insufficient quota or no eligible work.
+
+The concurrency limit is per invocation. PostgreSQL owns shared reservation budgets. No automatic telemetry feed, live transport, host-wide worker pool or adaptive model is enabled. The original serial batch path remains available.
+
 ### Degraded collection
 
 Add `-e FIXTURE_WINDOW=degraded` before `checks python` in the short command. Run the three batches sequentially on an empty disposable database. Each reserves six attempts on each of twenty boards. Each response adds 5 ms of synthetic latency. The worker simulates retries without real backoff sleeps. The test advances queue eligibility between batches. Rates cover batch execution including database writes and exclude setup and subsequent receipt auditing.

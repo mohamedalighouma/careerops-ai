@@ -1,5 +1,8 @@
 """One opt-in batch of registered synthetic boards. No daemon or live transport."""
 
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -8,7 +11,7 @@ import sqlalchemy as sa
 
 from backend.collection.lever import Lever
 from backend.collection.planning import Cadence, interval
-from backend.collection.reservations import MAX_ATTEMPTS, reserve
+from backend.collection.reservations import MAX_ATTEMPTS, Lease, reserve
 from backend.collection.service import collect
 from backend.schema import scan_queue, sources
 
@@ -21,6 +24,16 @@ def run_batch(
     enable_fixtures: bool = False,
 ) -> dict[UUID, str]:
     """Commit a bounded reservation, then process each lease independently."""
+    return _batch(engine, fixtures, slots, enable_fixtures, False)
+
+
+def _batch(
+    engine: sa.Engine,
+    fixtures: dict[UUID, http.MockTransport],
+    slots: int,
+    enable_fixtures: bool,
+    parallel: bool,
+) -> dict[UUID, str]:
     if enable_fixtures is not True:
         raise PermissionError("Fixture worker disabled")
     if type(slots) is not int or not 1 <= slots <= 100 or not 1 <= len(fixtures) <= 100:
@@ -43,8 +56,8 @@ def run_batch(
                 .where(sources.c.id.in_([item.source_id for item in leases]))
             )
         }
-    results = {}
-    for lease in leases:
+
+    def process(lease: Lease) -> tuple[UUID, str]:
         source = targets[lease.source_id]
         tenant = source.url.rsplit("/", 1)[1]
         adapter = Lever(
@@ -57,11 +70,79 @@ def run_batch(
         observed = datetime.now(UTC)
         cadence = tuple(Cadence)[source.tier]
         jitter = source.id.int % (6 * cadence + 1)
-        results[source.id] = collect(
+        return source.id, collect(
             engine,
             adapter,
             observed,
             lease=lease,
             next_due=observed + interval(cadence, jitter),
         )
-    return results
+
+    if not parallel or len(leases) == 1:
+        return dict(map(process, leases))
+    with ThreadPoolExecutor(max_workers=len(leases)) as pool:
+        return dict(pool.map(process, leases))
+
+
+@dataclass(frozen=True)
+class Pressure:
+    database_ms: int
+    export_lag_seconds: int
+    recent_errors: int
+
+    def __post_init__(self) -> None:
+        if any(type(n) is not int or n < 0 for n in vars(self).values()):
+            raise ValueError("Invalid pressure reading")
+
+    def exceeds(self, limits: "Pressure") -> bool:
+        return any(value > getattr(limits, key) for key, value in vars(self).items())
+
+
+@dataclass(frozen=True)
+class DispatchReport:
+    outcomes: dict[UUID, str]
+    waves: int
+    stopped: str
+
+
+def dispatch_fixtures(
+    engine: sa.Engine,
+    fixtures: dict[UUID, http.MockTransport],
+    *,
+    concurrency: int,
+    limits: Pressure,
+    measure: Callable[[], Pressure],
+    enable_fixtures: bool = False,
+) -> DispatchReport:
+    """Drain a bounded snapshot in waves. Never queue work beyond free slots."""
+    if enable_fixtures is not True:
+        raise PermissionError("Fixture dispatch disabled")
+    if (
+        type(concurrency) is not int
+        or not 1 <= concurrency <= 8
+        or not 1 <= len(fixtures) <= 100
+    ):
+        raise ValueError("Invalid fixture dispatch bounds")
+    if not isinstance(limits, Pressure):
+        raise TypeError("Pressure limits required")
+    remaining = dict(fixtures)
+    if len({id(t) for t in remaining.values()}) != len(remaining):
+        raise ValueError("Use a separate mock transport per board")
+    outcomes: dict[UUID, str] = {}
+    waves = 0
+    while remaining:
+        reading = measure()
+        if not isinstance(reading, Pressure):
+            raise TypeError("Pressure reading required")
+        if reading.exceeds(limits):
+            return DispatchReport(outcomes, waves, "pressure")
+        wave = _batch(engine, remaining, concurrency, True, True)
+        if not wave:
+            return DispatchReport(outcomes, waves, "no_reservation")
+        waves += 1
+        outcomes.update(wave)
+        for source in wave:
+            del remaining[source]
+        if any(status != "succeeded" for status in wave.values()):
+            return DispatchReport(outcomes, waves, "scan_failure")
+    return DispatchReport(outcomes, waves, "drained")

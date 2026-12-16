@@ -4,6 +4,7 @@ import os
 from collections import Counter
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
+from threading import Barrier, Lock
 from time import perf_counter, sleep
 from uuid import UUID
 
@@ -15,7 +16,7 @@ from backend.careers import inspect_careers
 from backend.collection.accounting import capture_commits, hourly_count
 from backend.collection.archive import fixture_batch
 from backend.collection.reservations import registered_sources
-from backend.collection.worker import run_batch
+from backend.collection.worker import Pressure, dispatch_fixtures, run_batch
 from backend.database import database_url
 from backend.discovery import PROVIDER, discover
 from backend.registration import register_fixture
@@ -39,7 +40,7 @@ ROWS = 250
 )
 def test_short_capacity() -> None:
     mode = os.getenv("FIXTURE_WINDOW", "short")
-    if mode not in {"short", "diagnostic", "sustained", "degraded"}:
+    if mode not in {"short", "diagnostic", "sustained", "degraded", "dispatch"}:
         raise ValueError("Invalid benchmark mode")
     history = int(os.getenv("FIXTURE_HISTORY", "0"))
     if history not in (0, 1000000, 5000000):
@@ -54,10 +55,16 @@ def test_short_capacity() -> None:
 
     offset = 0
     inject = False
+    gate = Barrier(2, timeout=15)
+    lock = Lock()
 
     def respond(request: http.Request) -> http.Response:
         tenant = request.url.path.split("/")[-1]
-        calls[tenant] += 1
+        with lock:
+            calls[tenant] += 1
+            synchronize = mode == "dispatch" and calls.total() <= 2
+        if synchronize:
+            gate.wait()
         if mode != "short":
             sleep(0.005)
         skip = int(request.url.params["skip"])
@@ -149,6 +156,9 @@ def test_short_capacity() -> None:
     if history:
         _seed_history(engine, history)
     print("SETUP", stamp.isoformat(), round(perf_counter() - started, 3))
+    if mode == "dispatch":
+        _dispatch_test(engine, fixtures, calls)
+        return
     if mode == "degraded":
 
         def faults(active: bool) -> None:
@@ -656,3 +666,115 @@ def _degraded(
             round(len(expected) / elapsed, 2),
             flush=True,
         )
+
+
+def _dispatch_test(
+    engine: sa.Engine, fixtures: dict[UUID, http.MockTransport], calls: Counter[str]
+) -> None:
+    limits = Pressure(100, 30, 0)
+
+    def reading() -> Pressure:
+        with engine.connect() as conn:
+            pending = conn.scalar(
+                sa.select(
+                    sa.exists().where(fixture_observations.c.committed_at.is_(None))
+                )
+            )
+        # Inject exporter lag only when there is real outstanding work.
+        return Pressure(1, 31 if pending else 0, 0)
+
+    def check(requests: int, credits: int, due: int) -> None:
+        with engine.connect() as conn:
+            assert conn.execute(
+                sa.select(scan_quotas.c.requests, scan_quotas.c.credits)
+            ).one() == (requests, credits)
+            assert not conn.scalar(
+                sa.select(sa.exists().where(scan_queue.c.token.is_not(None)))
+            )
+            assert (
+                conn.scalar(
+                    sa.select(sa.func.count())
+                    .select_from(scan_queue)
+                    .where(scan_queue.c.due_at <= sa.func.now())
+                )
+                == due
+            )
+
+    with engine.begin() as conn:
+        conn.execute(scan_quotas.update().values(requests=24, credits=18))
+    first = dispatch_fixtures(
+        engine,
+        fixtures,
+        concurrency=2,
+        limits=limits,
+        measure=reading,
+        enable_fixtures=True,
+    )
+    assert (first.waves, first.stopped, len(first.outcomes)) == (1, "pressure", 2)
+    assert calls.total() == 12
+    check(12, 6, 18)
+    assert capture_commits(engine) == 2 * ROWS
+    second = dispatch_fixtures(
+        engine,
+        fixtures,
+        concurrency=2,
+        limits=limits,
+        measure=lambda: limits,
+        enable_fixtures=True,
+    )
+    assert (second.waves, second.stopped, len(second.outcomes)) == (
+        1,
+        "no_reservation",
+        1,
+    )
+    assert first.outcomes.keys().isdisjoint(second.outcomes)
+    assert calls.total() == 18
+    check(6, 0, 17)
+    assert capture_commits(engine) == ROWS
+    with engine.begin() as conn:
+        conn.execute(scan_quotas.update().values(requests=24, credits=24))
+    failed = dispatch_fixtures(
+        engine,
+        {
+            source: http.MockTransport(lambda _: http.Response(503))
+            for source in fixtures
+        },
+        concurrency=2,
+        limits=limits,
+        measure=lambda: limits,
+        enable_fixtures=True,
+    )
+    assert (failed.waves, failed.stopped, list(failed.outcomes.values())) == (
+        1,
+        "scan_failure",
+        ["failed", "failed"],
+    )
+    assert capture_commits(engine) == 0
+    check(12, 12, 15)
+    with engine.begin() as conn:
+        conn.execute(scan_quotas.update().values(requests=30, credits=30))
+        subset = {
+            key: fixtures[key]
+            for key in conn.scalars(
+                sa.select(scan_queue.c.source_id)
+                .where(scan_queue.c.due_at <= sa.func.now())
+                .limit(5)
+            )
+        }
+    readings = iter([limits] * 3)
+    drained = dispatch_fixtures(
+        engine,
+        subset,
+        concurrency=2,
+        limits=limits,
+        measure=lambda: next(readings),
+        enable_fixtures=True,
+    )
+    assert drained.outcomes == dict.fromkeys(subset, "succeeded")
+    assert drained.waves == 3 and drained.stopped == "drained"
+    assert capture_commits(engine) == 5 * ROWS
+    assert calls.total() == 48
+    check(0, 0, 10)
+    print(
+        "DISPATCH parallel=2 pressure_due=18 exhausted_due=17 failure_due=15 final_due=10 receipts=2000"
+    )

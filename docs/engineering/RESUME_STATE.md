@@ -1,5 +1,7 @@
 # Resume checkpoint · 2026-12-16 01:10 UTC
 
+CO-010 · #48 merged at 13b9d23. Recheck exact-head CI and independent review for codex/co-010-wave-review. Next reconcile measured pressure with the reviewed dispatcher. Preserve the running 23:00–02:00 UTC synthetic test until terminal.
+
 CO-018 · #47 integrated on 6064e42. Verify independent review and CI for codex/co-018-fault-review. Preserve the active capacity run until the 02:00 UTC boundary. Record terminal metrics before removing its unique test project.
 
 CO-018 · #46 merged at 5be5ab2. codex/co-018-restore-review tests explicit expiry and quarantine at 0014. Recheck review and CI before integration. Keep the existing 23:00–02:00 UTC synthetic run separate. Next reconcile worker crash tests with integrated main.
