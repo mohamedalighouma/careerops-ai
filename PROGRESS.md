@@ -1,5 +1,9 @@
 # Progress and agent handoff
 
+## 2026-12-15 · #31 replay and rotation
+
+#37 and #41 integrated on 34c0811. Push CI 49666818876 and status 49666818792 passed. python -m pytest -q passed 116 tests. Ruff check and format --check backend tests migrations passed. The [disposable Compose test](docs/engineering/CAPACITY.md) migrated a fresh PostgreSQL database and passed in 41.49 s. No production changes or purchases. Remove the opt-in test to roll back. Sustained measurement remains separate.
+
 ## 2026-12-15 · CO-024 V1 scope
 
 Owner requested Big Data and ML implementation in V1. [#40](https://github.com/mohamedalighouma/careerops-ai/issues/40) links the existing work and new [#38](https://github.com/mohamedalighouma/careerops-ai/issues/38) and [#39](https://github.com/mohamedalighouma/careerops-ai/issues/39). See the [delivery sequence](BACKLOG.md#required-v1-delivery-sequence). Planning only. Verify issue references, links and scope against GitHub. No application, migration, cost or approval changes. Continue the existing CO-018 slice before dependent work.
