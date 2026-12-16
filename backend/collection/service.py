@@ -218,7 +218,7 @@ def _apply(
     )
     for item in listings:
         old = existing.pop(item.external_id, None)
-        if old and old.observed_at >= observed:
+        if old and old.observed_at > observed:
             continue
         payload = asdict(item)
         # Keep hashes stable for existing adapters without discovery metadata.
@@ -227,6 +227,12 @@ def _apply(
         digest = hashlib.sha256(
             json.dumps(payload, sort_keys=True, default=str).encode()
         ).hexdigest()
+        if old and old.observed_at == observed:
+            # Overlapping feed scopes may repeat an observation, but cannot
+            # checkpoint conflicting evidence for the same provider ID and time.
+            if incremental and old.content_hash != digest:
+                raise IncompleteScan("conflicting_feed_observation")
+            continue
         fields = {"title": item.title, "last_seen_at": observed}
         if item.posted_at is not None:
             fields["posted_at"] = item.posted_at

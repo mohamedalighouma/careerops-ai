@@ -38,7 +38,7 @@ def test_search_windows(monkeypatch: pytest.MonkeyPatch) -> None:
 
     with engine.begin() as conn:
         conn.execute(
-            scan_quotas.insert().values(provider="adzuna", requests=6, credits=4)
+            scan_quotas.insert().values(provider="adzuna", requests=7, credits=5)
         )
     item = ad("feed-a")
     with ThreadPoolExecutor(max_workers=2) as pool:
@@ -94,7 +94,86 @@ def test_search_windows(monkeypatch: pytest.MonkeyPatch) -> None:
             )
             == 5
         )
-    assert scan("regional", 5, [item]) == "succeeded"
+    end = stamp + timedelta(hours=5)
+
+    def retry(total: int) -> str:
+        return feed_store.ingest(
+            engine,
+            Feed.ADZUNA,
+            "regional",
+            {
+                1: {"count": total, "results": [item]},
+                2: {"count": 2, "results": [ad("late-page")]},
+            },
+            end,
+            page_budget=2,
+            record_budget=2,
+            enable_fixtures=True,
+        )
+
+    balance = sa.select(scan_quotas.c.requests, scan_quotas.c.credits).where(
+        scan_quotas.c.provider == "adzuna"
+    )
+    with pytest.raises(IncompleteScan, match="invalid_feed_page"):
+        retry(1)
+    with engine.connect() as conn:
+        assert conn.execute(balance).one() == (2, 2)
+        assert conn.scalar(
+            sa.select(sa.func.max(feed_windows.c.through)).where(
+                feed_windows.c.source_id == source.id
+            )
+        ) == stamp + timedelta(hours=4)
+    engine.dispose()
+    assert retry(2) == "succeeded"
+    engine.dispose()
+    assert retry(2) == "ignored"
+    with engine.connect() as conn:
+        assert conn.execute(balance).one() == (0, 0)
+        assert conn.execute(
+            sa.select(feed_windows.c.pages, feed_windows.c.records).where(
+                feed_windows.c.source_id == source.id, feed_windows.c.through == end
+            )
+        ).one() == (2, 2)
+        assert set(
+            conn.scalars(
+                sa.select(job_sources.c.external_id).where(
+                    job_sources.c.source_id == source.id
+                )
+            )
+        ) == {"feed-a", "late-page"}
+    with engine.begin() as conn:
+        conn.execute(
+            scan_quotas.update()
+            .where(scan_quotas.c.provider == "adzuna")
+            .values(requests=1, credits=2)
+        )
+    # A new ID sorts before the conflicting one. Neither may be committed.
+    for change in (
+        {"title": "Disputed"},
+        {"redirect_url": "https://jobs.invalid/disputed"},
+    ):
+        with pytest.raises(IncompleteScan, match="conflicting_feed_observation"):
+            scan("countrywide", 5, [ad("additional"), item | change])
+        with engine.connect() as conn:
+            assert conn.execute(balance).one() == (1, 2)
+            assert (
+                conn.scalar(
+                    sa.select(sa.func.count())
+                    .select_from(job_sources)
+                    .where(job_sources.c.source_id == source.id)
+                )
+                == 2
+            )
+    assert scan("countrywide", 5, [ad("additional"), item]) == "succeeded"
+    with engine.connect() as conn:
+        assert conn.execute(balance).one() == (0, 0)
+        assert set(
+            conn.scalars(
+                sa.select(job_sources.c.external_id).where(
+                    job_sources.c.source_id == source.id
+                )
+            )
+        ) == {"feed-a", "late-page", "additional"}
     engine.dispose()
 
 
@@ -108,8 +187,10 @@ def test_shared_feed_quota() -> None:
         "discovered_at": "2026-01-03T11:15:00+02:00",
     }
 
-    def ingest(scope: str, empty: bool = False) -> str:
-        rows = [] if empty else [row]
+    def ingest(
+        scope: str, empty: bool = False, *, observation: dict | None = None
+    ) -> str:
+        rows = [] if empty else [observation if observation is not None else row]
         return feed_store.ingest(
             engine,
             Feed.THEIRSTACK,
@@ -171,4 +252,34 @@ def test_shared_feed_quota() -> None:
             )
             == 2
         )
+    # Both scopes have sufficient budget. Only the time of discovery differs.
+    quota = scan_quotas.c.provider == "theirstack"
+    with engine.begin() as conn:
+        conn.execute(scan_quotas.update().where(quota).values(requests=2, credits=2))
+    claims = [
+        row | {"id": 89123, "discovered_at": (stamp - timedelta(minutes=n)).isoformat()}
+        for n in (10, 20)
+    ]
+
+    def compete(index: int) -> str:
+        try:
+            return ingest(f"overlap-{index}", observation=claims[index])
+        except IncompleteScan as error:
+            return str(error)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(compete, range(2)))
+    assert sorted(results) == ["conflicting_feed_observation", "succeeded"]
+    winner = results.index("succeeded")
+    with engine.connect() as conn:
+        assert conn.execute(
+            sa.select(scan_quotas.c.requests, scan_quotas.c.credits).where(quota)
+        ).one() == (1, 1)
+        assert conn.execute(
+            sa.select(job_sources.c.source_discovered_at)
+            .join_from(job_sources, sources)
+            .where(sources.c.kind == "theirstack", job_sources.c.external_id == "89123")
+        ).scalar_one() == datetime.fromisoformat(claims[winner]["discovered_at"])
+    assert compete(winner) == "ignored"
+    assert ingest(f"overlap-{1 - winner}", observation=claims[winner]) == "succeeded"
     engine.dispose()

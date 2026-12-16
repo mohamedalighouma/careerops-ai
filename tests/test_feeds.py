@@ -104,3 +104,31 @@ def test_budget_and_empty() -> None:
         discover(Feed.ADZUNA, {1: {"count": 0, "results": []}}, NOW, **OPTIONS).leads
         == ()
     )
+
+
+@pytest.mark.parametrize("provider", list(Feed))
+@pytest.mark.parametrize("extra", [1, 3])
+def test_declared_total_cannot_hide_supplied_pages(provider: Feed, extra: int) -> None:
+    rows_key, count_key, title, url, stamp, start = provider.value
+
+    def page(identifier: str) -> dict:
+        row = {
+            "id": identifier,
+            title: "Engineer",
+            url: "https://jobs.invalid/" + identifier,
+            stamp: NOW.isoformat(),
+        }
+        meta = {count_key: 1}
+        return {
+            rows_key: [row],
+            **(meta if provider is Feed.ADZUNA else {"metadata": meta}),
+        }
+
+    with pytest.raises(IncompleteScan, match="invalid_feed_page"):
+        discover(provider, {start: page("a"), start + extra: page("b")}, NOW, **OPTIONS)
+
+
+@pytest.mark.parametrize("key", [True, 1.0])
+def test_page_number_must_be_an_integer(key: object) -> None:
+    with pytest.raises(IncompleteScan, match="invalid_feed_page"):
+        discover(Feed.ADZUNA, {key: {"count": 0, "results": []}}, NOW, **OPTIONS)
