@@ -21,6 +21,31 @@ try {
 
 The test seeds 20 distinct companies, verifies synthetic directory and career evidence and registers one Lever board per company. Each board reuses IDs 0–249 and returns five pages plus an empty terminal page. Distinct source and listing pairs must reconcile with committed receipts across actual UTC buckets. The empty database makes the final job count a count of inserted rows. It cannot prove semantic vacancy uniqueness across republications.
 
+## Historical load
+
+### Window modes
+
+Add `-e FIXTURE_WINDOW=diagnostic` before `checks python` in the short command to exercise the window audit without a clock gate. This accelerates eligibility and does not qualify as hourly evidence. For sustained measurement add both `-e FIXTURE_HISTORY=5000000 -e FIXTURE_WINDOW=sustained` instead. Use one disposable project. Verify no existing capacity worker before launch. Allow up to an hour for boundary alignment after setup, then three hours of continuous uptime. Never combine partial runs.
+
+The worker warms 20 boards and schedules their first due times 15 seconds apart starting one minute into the next UTC hour. Subsequent reservations use the normal local cadence and source jitter. The synthetic transport adds 5 ms per page. Each hour rotates one ID per board and serves two complete scans per board. Each scan has five pages and an empty terminal page. The audit compares the source and ID multiset and job identities with expected fixtures, checks PostgreSQL commit buckets, allows 240 requests per hour and requires zero overdue work at each boundary. A delay of 60 seconds or more fails the run. The reported p95 covers one reservation, collection and commit capture. The measured windows exclude warm-up. Test closure, outages and restart separately.
+
+Run the command above in fresh disposable projects, first adding `-e FIXTURE_HISTORY=1000000` and then `-e FIXTURE_HISTORY=5000000` immediately before `checks python`. Leave the option unset for the short test. These are separate runs with the same deterministic workload. Do not sum measurements across runs.
+
+The loader uses the migrated tables. Twenty boards follow discovery through registration. SQL adds 9,980 synthetic registration histories and fills the company population to 500,000. The collector's eligibility query must return 10,000 verified boards. Each company receives two or ten closed job rows with IDs derived from the synthetic SIREN and sequence number. Historical jobs have no alias or receipt history. Only the original twenty boards enter the queue. The audit checks total jobs and compares active IDs without loading millions of rows into Python.
+
+Database size is measured with pg_database_size after seeding, before collection. It excludes WAL and is not peak disk consumption. The run exercises collection against history, not simultaneous traffic from all registered boards.
+
+The original one-million-job run was stopped when an export eligibility statement exceeded 60 seconds. The revised query materializes the bounded receipt partition and checks its distinct sources once, including all rival board claimants. A left join keeps denied rows visible to the policy check. Both operations share one PostgreSQL statement snapshot.
+
+### Observed short runs, 2026-12-15 UTC
+
+| Closed history | Database bytes | Setup seconds | Initial seconds | Replay seconds | Rotation seconds | Total pytest seconds |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,000,000 | 283,555,507 | 32.501 | 10.266 | 11.972 | 11.748 | 68.11 |
+| 5,000,000 | 919,025,331 | 153.209 | 10.898 | 11.486 | 11.456 | 188.71 |
+
+Both runs used one worker with 16 Docker CPUs and 16,596,713,472 bytes available. Sampled PostgreSQL usage during the larger load reached 103.03% CPU and 862.1 MiB memory across separate samples. These are spot checks. Neither peak memory nor p95 scan latency was measured. Each run recorded 60 successful scans, 360 simulated requests, zero due boards, 5,020 distinct source-listing pairs in the 21:00 UTC bucket and 15,000 receipts. After excluding one source, 14,250 receipts remained. No paid resources. The two bursts do not establish three-hour throughput.
+
 ## Replay and rotation
 
 After rotation the test opens a temporary Parquet batch for each observed UTC date. Only successful fixture receipts with a current verified Lever registration are eligible. The fixed projection contains source, run and job UUIDs, a hashed listing identifier and UTC commit microseconds. Hashing does not anonymize identifiers. No descriptions, URLs or contact fields are exported.

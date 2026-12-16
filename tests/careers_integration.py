@@ -500,6 +500,47 @@ def test_scheduled_collection(monkeypatch: pytest.MonkeyPatch) -> None:
         with pytest.raises(ValueError, match="integrity"):
             batch.replay()
         assert not batch._file.exists() and not batch._manifest.exists()
+    rival = "005555564"
+    with engine.begin() as conn:
+        conn.execute(
+            companies.insert().values(
+                siren=rival, legal_name="Rival", active=True, last_seen_at=stamp
+            )
+        )
+    discover(
+        engine,
+        {rival: [{"siren": rival, "legal_name": "Rival", "url": ROOT + "legal"}]},
+        stamp,
+        budget=1,
+    )
+    inspect_careers(engine, rival, pages, {board: rival}, stamp)
+
+    def check_claim(expected: bool) -> None:
+        with engine.connect() as conn:
+            assert (
+                conn.scalar(sa.select(registered_sources(source).exists())) is expected
+            )
+            assert (source in conn.scalars(registered_sources()).all()) is expected
+
+    check_claim(False)
+    # The rival has no receipts in this partition. It still invalidates ownership.
+    with (
+        pytest.raises(PermissionError, match="registration"),
+        fixture_batch(engine, day, enabled=True),
+    ):
+        pytest.fail("Ambiguous ownership allowed")
+    # Even though the rival has no queue row, the due-source filter must
+    # retain its ownership evidence. Roll back the simulated expiry.
+    with engine.connect() as conn:
+        conn.execute(
+            scan_queue.update()
+            .where(scan_queue.c.source_id == source)
+            .values(expires_at=stamp)
+        )
+        assert reserve(conn, "lever", slots=1) == []
+        conn.rollback()
+    inspect_careers(engine, rival, pages, {}, stamp + timedelta(minutes=1))
+    check_claim(True)
     with (
         fixture_batch(engine, day, enabled=True) as stale,
         fixture_batch(engine, day, enabled=True) as batch,
@@ -524,41 +565,6 @@ def test_scheduled_collection(monkeypatch: pytest.MonkeyPatch) -> None:
         assert not stale._file.exists() and not stale._manifest.exists()
     with pytest.raises(PermissionError), fixture_batch(engine, day, enabled=True):
         pytest.fail("Restoring policy must not restore old receipts")
-    rival = "005555564"
-    with engine.begin() as conn:
-        conn.execute(
-            companies.insert().values(
-                siren=rival, legal_name="Rival", active=True, last_seen_at=stamp
-            )
-        )
-    discover(
-        engine,
-        {rival: [{"siren": rival, "legal_name": "Rival", "url": ROOT + "legal"}]},
-        stamp,
-        budget=1,
-    )
-    inspect_careers(engine, rival, pages, {board: rival}, stamp)
-
-    def check_claim(expected: bool) -> None:
-        with engine.connect() as conn:
-            assert (
-                conn.scalar(sa.select(registered_sources(source).exists())) is expected
-            )
-            assert (source in conn.scalars(registered_sources()).all()) is expected
-
-    check_claim(False)
-    # Even though the rival has no queue row, the due-source filter must
-    # retain its ownership evidence. Roll back the simulated expiry.
-    with engine.connect() as conn:
-        conn.execute(
-            scan_queue.update()
-            .where(scan_queue.c.source_id == source)
-            .values(expires_at=stamp)
-        )
-        assert reserve(conn, "lever", slots=1) == []
-        conn.rollback()
-    inspect_careers(engine, rival, pages, {}, stamp + timedelta(minutes=1))
-    check_claim(True)
     later = stamp + timedelta(minutes=5)
     inspect_careers(engine, siren, pages, {}, later)
     with pytest.raises(ValueError, match="registration"):

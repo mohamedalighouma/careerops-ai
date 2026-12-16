@@ -21,14 +21,13 @@ def _snapshot(engine: sa.Engine, day: date) -> list[tuple[str, str, str, str, in
     start = datetime.combine(day, datetime.min.time(), UTC)
     r = fixture_observations.c
     runs = ingestion_runs.c
-    query = (
+    partition = (
         sa.select(
             runs.source_id,
             r.run_id,
             r.job_id,
             r.external_id,
             r.committed_at,
-            runs.source_id.in_(registered_sources()).label("allowed"),
         )
         .select_from(fixture_observations.join(ingestion_runs))
         .where(
@@ -42,6 +41,22 @@ def _snapshot(engine: sa.Engine, day: date) -> list[tuple[str, str, str, str, in
             ),
         )
         .limit(_LIMIT + 1)
+        .cte("partition_rows")
+        .prefix_with("MATERIALIZED")
+    )
+    # Resolve ownership once per partition, including unregistered rival
+    # claimants. Preserve denied rows so a policy failure cannot be hidden.
+    targets = sa.select(partition.c.source_id).distinct().correlate(None)
+    eligible = (
+        registered_sources(targets)
+        .distinct()
+        .cte("eligible")
+        .prefix_with("MATERIALIZED")
+    )
+    query = sa.select(
+        partition, eligible.c.source_id.is_not(None).label("allowed")
+    ).select_from(
+        partition.outerjoin(eligible, eligible.c.source_id == partition.c.source_id)
     )
     with engine.connect() as conn:
         rows = conn.execute(query).all()
