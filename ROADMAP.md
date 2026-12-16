@@ -1,5 +1,13 @@
 # Roadmap — V1 → V1.5 → V2
 
+#31 scheduled Greenhouse observations remain available for operational accounting outside Lever-only archive partitions.
+
+#31 local Reconcile Greenhouse scheduling with partial-board safeguards. Greenhouse provider budget and pressure checks passed alongside partial-list retry tests. Disable Greenhouse queues and drain leases before rollback.
+
+#31 · Greenhouse fixture wave dispatch and two-credit budgeting verified locally. Next extend scheduled ownership and budget tests to Ashby.
+
+#31 · Local Greenhouse single batches pass ownership and cooldown tests. Next reconcile provider-specific quota costs and pressure before multi-wave dispatch.
+
 #31 local Verify five-provider registration after partial-list correction. Registration and competing Greenhouse mirror tests passed alongside the partial-provider retry and ledger checks.
 
 #11 / #31 · Five ATS providers recognized in local fixture registration. Scheduled eligibility remains Lever-only until each adapter passes ownership and quota tests.

@@ -1,5 +1,21 @@
 # Progress and agent handoff
 
+## 2026-12-16 · #73 Mixed-provider checkpoint isolation
+
+Reproduced PermissionError on Lever replay after a scheduled Greenhouse listing. Scoped the archive to Lever before limiting rows. The isolated mixed-provider regression passed with a pending receipt and again after capture with a one-row limit. Two operational receipts, one archived Lever run. Ruff check and format, pytest -q (265), reporting unittest (15), six Docker PostgreSQL suites (31), gh04 → 0011 → gh04 and fixture_restore.ps1 passed with zero prior receipts reopened. No migration or spending. Keep isolation when rolling back scheduling. Fresh review requested.
+
+## 2026-12-16 · #31 Reconcile Greenhouse scheduling with partial-board safeguards
+
+Reconciled 0a4c759. Greenhouse provider budget and pressure checks passed alongside partial-list retry tests. Disable Greenhouse queues and drain leases before rollback. Ruff check and format, pytest -q (265), reporting unittest (15), Docker PostgreSQL suites (31) and gh04 to 0011 and back passed with zero prior receipts unblocked. Synthetic only, no migration or spending. Revert this increment to restore the previous adapter scope.
+
+## 2026-12-16 · #31 provider budgets and wave dispatch
+
+Greenhouse now reserves two attempts per scan. Two completed reservations charged four credits for three measured requests (one retry and a later 429). The pressure test uses the initial provider error count because earlier fixtures share the database. The next wave stopped after one additional error. Lever FIXTURE_WINDOW=dispatch passed with two parallel workers and 2,000 receipts. Ruff check and format, pytest (265), reporting unittest (15), PostgreSQL (29), Alembic check and gh04 → 0011 → gh04 passed with zero reopened receipts. No new migration, live calls or spend. Disable Greenhouse queues and drain leases before reverting the budget change.
+
+## 2026-12-16 · #31 Greenhouse fixture batches
+
+Added opt-in Greenhouse run_batch with mirror-aware eligibility, request preflight, provider cooldown and coverage. Isolated the synthetic tenant after a shared fixture correctly rejected an older revision. PostgreSQL verified success, 429 without retry, cooldown and disputed ownership without additional charges. Ruff check and format, pytest (265), reporting unittest (15), PostgreSQL (29), worker_crash.py (1), Alembic check and gh04 → 0011 → gh04 passed with zero reopened receipts. No new migration, live requests or purchases. Disable Greenhouse queues to roll back. Six credits reserved per scan pending provider-specific budgets.
+
 ## 2026-12-16 · #31 Verify five-provider registration after partial-list correction
 
 Reconciled 070be33. Registration and competing Greenhouse mirror tests passed alongside the partial-provider retry and ledger checks. Ruff check and format, pytest -q (265), reporting unittest (15), Docker PostgreSQL suites (31) and gh04 to 0011 and back passed with zero prior receipts unblocked. Synthetic only, no migration or spending. Revert this increment to restore the previous adapter scope.

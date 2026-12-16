@@ -1,5 +1,13 @@
 # Resume checkpoint · 2026-12-16 01:10 UTC
 
+#73 mixed-provider archive correction supersedes e6e0692. Carry the provider filter and isolated CI database through the remaining scheduler queue.
+
+#31 Reconcile Greenhouse scheduling with partial-board safeguards follows 0a4c759. Preserve partial-provider upserts during scheduled Ashby and Recruitee scans.
+
+Local codex/co-031-greenhouse-batch now includes wave dispatch. Greenhouse reserves two attempts and Lever six. Keep export restricted to Lever. #53 pending independent decision.
+
+Local codex/co-031-greenhouse-batch follows b0fb00c. Preserve Lever-only archive and wave dispatch until separately tested. Greenhouse batches use two attempts at most with six credits reserved. #53 pending independent decision.
+
 #31 Verify five-provider registration after partial-list correction follows 070be33. Retain alias checks in scheduled Greenhouse batches.
 
 Local codex/co-031-board-registration follows 893906d. Preserve provider and tenant identity across mirrors. Next add bounded Greenhouse fixture scheduling. #53 remains the sole open review.

@@ -227,10 +227,11 @@ def test_concurrent_queue_budget(monkeypatch: pytest.MonkeyPatch) -> None:
         )
 
     # Supply synthetic registrations only for the concurrent allocation drill.
-    def synthetic_sources(_: UUID | sa.Select) -> sa.Select:
+    def synthetic_sources(_: UUID | sa.Select, *, provider: str | None) -> sa.Select:
         return sa.select(sources.c.id.label("source_id")).where(sources.c.id.in_(ids))
 
     monkeypatch.setattr(reservations, "registered_sources", synthetic_sources)
+    monkeypatch.setitem(reservations.PAGE_LIMITS, provider, 3)
     ready = Barrier(2)
 
     def consumer() -> list[Lease]:

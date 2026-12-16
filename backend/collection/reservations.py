@@ -10,7 +10,7 @@ import sqlalchemy as sa
 from backend.careers import current_boards
 from backend.collection.planning import ScanBudget, allocate
 from backend.discovery import verified_domains
-from backend.registration import RECHECK
+from backend.registration import RECHECK, board_api, board_urls
 from backend.schema import (
     career_checks,
     companies,
@@ -22,7 +22,12 @@ from backend.schema import (
     sources,
 )
 
-MAX_ATTEMPTS = 6
+PAGE_LIMITS = {"lever": 3, "greenhouse": 1}
+RETRIES = 1
+
+
+def attempt_limit(provider: str) -> int:
+    return PAGE_LIMITS[provider] * (1 + RETRIES)
 
 
 class Lease(NamedTuple):
@@ -30,7 +35,9 @@ class Lease(NamedTuple):
     token: UUID
 
 
-def registered_sources(source_id: UUID | sa.Select | None = None) -> sa.Select:
+def registered_sources(
+    source_id: UUID | sa.Select | None = None, *, provider: str | None = "lever"
+) -> sa.Select:
     """Count all current claims before joining registrations, including rivals."""
 
     def matches(column: sa.Column) -> sa.ColumnElement:
@@ -47,9 +54,14 @@ def registered_sources(source_id: UUID | sa.Select | None = None) -> sa.Select:
         history = career_checks.alias()
         links = source_registrations.alias()
         urls = (
-            sa.select(history.c.board_url)
+            sa.select(history.c.board_url, history.c.provider, history.c.tenant)
             .join_from(links, history)
             .where(matches(links.c.source_id))
+        )
+        urls = (
+            board_urls(urls.cte())
+            if provider in (None, "greenhouse")
+            else urls.with_only_columns(history.c.board_url)
         )
         candidates = (
             sa.select(career_checks.c.company_id)
@@ -59,7 +71,10 @@ def registered_sources(source_id: UUID | sa.Select | None = None) -> sa.Select:
         domains = domains.where(companies.c.id.in_(candidates))
     current = current_boards(domains).subquery()
     board = sa.select(
-        current, sa.func.count().over(partition_by=current.c.board_url).label("claims")
+        current,
+        sa.func.count()
+        .over(partition_by=(current.c.provider, current.c.tenant))
+        .label("claims"),
     ).subquery()
     reg = source_registrations.c
     now = sa.func.statement_timestamp()
@@ -79,12 +94,21 @@ def registered_sources(source_id: UUID | sa.Select | None = None) -> sa.Select:
             matches(reg.source_id),
             board.c.claims == 1,
             board.c.owner_siren == companies.c.siren,
-            board.c.provider == "lever",
+            board.c.provider == sources.c.kind,
             board.c.domain_at > now - RECHECK,
             board.c.observed_at <= now,
-            sources.c.kind == "lever",
+            sa.or_(
+                *(
+                    sa.and_(
+                        sources.c.kind == kind,
+                        sources.c.url == board_api(kind, board.c.tenant),
+                    )
+                    for kind in PAGE_LIMITS
+                    if provider in (None, kind)
+                ),
+                sa.false(),
+            ),
             sources.c.policy == "fixtures only",
-            sources.c.url == "https://api.lever.co/v0/postings/" + board.c.tenant,
         )
         .correlate(None)
     )
@@ -129,14 +153,18 @@ def reserve(
     slots: int,
     source_ids: frozenset[UUID] | None = None,
 ) -> list[Lease]:
-    """Run inside a transaction. Reserve three pages with one retry each."""
+    """Run inside a transaction. Reserve the full provider budget before dispatch."""
+    if provider not in PAGE_LIMITS:
+        return []
     q = scan_queue.c
     state = conn.execute(
         sa.select(scan_quotas)
         .where(scan_quotas.c.provider == provider)
         .with_for_update()
     ).one()
-    budget = ScanBudget(state.requests, state.credits, slots, MAX_ATTEMPTS // 2, 1, 1)
+    budget = ScanBudget(
+        state.requests, state.credits, slots, PAGE_LIMITS[provider], RETRIES, 1
+    )
     if not budget.capacity or not provider_ready(conn, provider):
         return []
     now = conn.scalar(sa.select(sa.func.clock_timestamp()))
@@ -149,7 +177,9 @@ def reserve(
     if source_ids is not None:
         due = sa.and_(due, q.source_id.in_(source_ids))
     pending = sa.select(q.source_id).where(due).correlate(None).cte()
-    verified = registered_sources(sa.select(pending.c.source_id)).cte()
+    verified = registered_sources(
+        sa.select(pending.c.source_id), provider=provider
+    ).cte()
     eligible = q.source_id.in_(sa.select(verified.c.source_id))
     # Bound and lock each priority separately in one statement so all tiers
     # share the same ownership snapshot.
@@ -261,7 +291,7 @@ def complete(
             == sa.select(sources.c.kind)
             .where(sources.c.id == lease.source_id)
             .scalar_subquery(),
-            q.source_id.in_(registered_sources(lease.source_id)),
+            q.source_id.in_(registered_sources(lease.source_id, provider=None)),
             q.enabled,
             q.expires_at > sa.func.clock_timestamp(),
             next_due > sa.func.clock_timestamp(),

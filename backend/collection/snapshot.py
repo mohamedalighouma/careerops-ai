@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 import httpx2 as http
 
 from backend.collection import IncompleteScan, Posting, RequestCounts
-from backend.collection.retry import DeferredScan, retry_seconds
+from backend.collection.retry import response_delay
 
 
 class FixtureBoard(ABC):
@@ -52,6 +52,7 @@ class FixtureBoard(ABC):
     def scan(
         self,
         *,
+        scheduled: bool = False,
         counts: RequestCounts | None = None,
         before_followup: Callable[[], None] | None = None,
     ) -> list[Posting]:
@@ -84,13 +85,12 @@ class FixtureBoard(ABC):
                             raise IncompleteScan("access_denied")
                         if response.status_code not in (429, 500, 502, 503, 504):
                             raise IncompleteScan("http_error")
-                        header = response.headers.get("retry-after")
-                        if header is not None:
-                            wait = retry_seconds(
-                                header, datetime.now(UTC), response.headers.get("date")
-                            )
-                            if wait is None or wait > 30:
-                                raise DeferredScan(wait)
+                        wait = response_delay(
+                            response.status_code,
+                            response.headers.get("retry-after"),
+                            response.headers.get("date"),
+                            scheduled=scheduled,
+                        )
                     if not remaining or attempt >= self.retries:
                         break
                     self.sleep(max(float(wait or 0), 2**attempt + random.random()))

@@ -11,7 +11,7 @@ from test_careers import BOARD, PAGES, ROOT, SIREN
 
 from backend.careers import inspect_careers
 from backend.collection.accounting import capture_commits
-from backend.collection.archive import expire_fixture_exports
+from backend.collection.archive import expire_fixture_exports, fixture_batch
 from backend.collection.checkpoint import publish_checkpoint, replay_checkpoint
 from backend.collection.worker import run_batch
 from backend.database import database_url
@@ -87,6 +87,84 @@ def _seed(engine: sa.Engine, grant: timedelta | None) -> date:
             .date()
         )
     return day
+
+
+@pytest.mark.skipif(
+    os.getenv("CHECKPOINT_STEP") != "mixed", reason="Disposable database required"
+)
+def test_mixed_provider_archive(monkeypatch: pytest.MonkeyPatch) -> None:
+    from test_greenhouse import ROW, board
+
+    from backend.collection import archive
+    from backend.schema import fixture_checkpoint_runs
+
+    engine = sa.create_engine(database_url())
+    day = _seed(engine, timedelta(days=1))
+    key = publish_checkpoint(engine, day, enabled=True)
+    stamp = datetime.now(UTC)
+    siren = "007772009"
+    url = "https://boards.greenhouse.io/demo"
+    with engine.begin() as conn:
+        conn.execute(
+            companies.insert().values(
+                siren=siren, legal_name="Demo", active=True, last_seen_at=stamp
+            )
+        )
+    discover(
+        engine,
+        {siren: [{"siren": siren, "legal_name": "Demo", "url": ROOT + "legal"}]},
+        stamp,
+        budget=1,
+    )
+    inspect_careers(
+        engine,
+        siren,
+        {k: v.replace(BOARD, url) for k, v in PAGES.items()},
+        {url: siren},
+        stamp,
+    )
+    source = register_fixture(engine, siren, stamp)
+    with engine.begin() as conn:
+        conn.execute(
+            scan_quotas.insert().values(provider="greenhouse", requests=2, credits=2)
+        )
+        conn.execute(
+            scan_queue.insert().values(
+                source_id=source,
+                provider="greenhouse",
+                tier=0,
+                due_at=stamp,
+                enabled=True,
+            )
+        )
+    transport = http.MockTransport(lambda _: http.Response(200, json=board([ROW])))
+    assert run_batch(
+        engine,
+        {source: transport},
+        slots=1,
+        provider="greenhouse",
+        enable_fixtures=True,
+    ) == {source: "succeeded"}
+    # Even a receipt awaiting commit timestamp resolution must not poison Lever replay.
+    assert replay_checkpoint(engine, key, enabled=True)["rows"] == 1
+    assert capture_commits(engine) == 1
+    monkeypatch.setattr(archive, "_LIMIT", 1)
+    with fixture_batch(engine, day, enabled=True) as batch:
+        assert batch.replay()["rows"] == 1
+    assert publish_checkpoint(engine, day, enabled=True) == key
+    assert replay_checkpoint(engine, key, enabled=True)["rows"] == 1
+    with engine.connect() as conn:
+        assert (
+            conn.scalar(sa.select(sa.func.count()).select_from(fixture_observations))
+            == 2
+        )
+        assert (
+            conn.execute(
+                sa.select(ingestion_runs.c.source_id).join(fixture_checkpoint_runs)
+            ).scalar_one()
+            != source
+        )
+    engine.dispose()
 
 
 @pytest.mark.skipif(

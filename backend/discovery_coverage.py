@@ -9,7 +9,7 @@ from backend.careers import current_boards
 from backend.collection.reservations import registered_sources
 from backend.discovery import verified_domains
 from backend.registration import RECHECK
-from backend.schema import companies, scan_queue, source_registrations
+from backend.schema import companies, scan_queue, source_registrations, sources
 
 
 @dataclass(frozen=True)
@@ -46,12 +46,12 @@ def discovery_coverage(conn: sa.Connection) -> Coverage:
             reg.career_at == boards.c.observed_at,
         ),
     )
-    eligible = registered_sources().cte("eligible")
-    queued = eligible.outerjoin(
+    eligible = registered_sources(provider=None).cte("eligible")
+    queued = eligible.join(sources, sources.c.id == eligible.c.source_id).outerjoin(
         scan_queue,
         sa.and_(
             scan_queue.c.source_id == eligible.c.source_id,
-            scan_queue.c.provider == "lever",
+            scan_queue.c.provider == sources.c.kind,
             scan_queue.c.enabled.is_(True),
         ),
     )
