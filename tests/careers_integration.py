@@ -459,6 +459,12 @@ def test_scheduled_collection(monkeypatch: pytest.MonkeyPatch) -> None:
     }
     assert run_batch(engine, {source: transport}, slots=1, enable_fixtures=True) == {}
     with engine.connect() as conn:
+        r = ingestion_runs.c
+        assert conn.execute(
+            sa.select(r.request_attempts, r.request_retries, r.reserved_requests)
+            .where(r.source_id == source)
+            .order_by(r.started_at)
+        ).all() == [(2, 0, 6), (2, 1, 6), (3, 1, 6)]
         assert (
             conn.scalar(
                 sa.select(sa.func.count())
@@ -909,6 +915,12 @@ def test_shared_provider_delay(monkeypatch: pytest.MonkeyPatch) -> None:
     )
     assert len(calls) == 2
     with engine.connect() as conn:
+        r = ingestion_runs.c
+        assert conn.execute(
+            sa.select(r.request_attempts, r.request_retries, r.reserved_requests)
+            .where(r.source_id == second)
+            .order_by(r.request_attempts)
+        ).all() == [(0, 0, 6), (1, 0, 6)]
         assert conn.scalar(sa.select(quota.suspended).where(lever))
         assert (
             conn.scalar(

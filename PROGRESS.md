@@ -1,5 +1,17 @@
 # Progress and agent handoff
 
+## 2026-12-16 · #31 Request accounting on e48ec4d
+
+Reconciled the #69 cooldown and #68 documentation. Reran Ruff check and format, pytest -q (248), reporting unittest (15), Docker PostgreSQL suites (30), gh03 → 0011 → gh03 and fixture_restore.ps1 including interrupted rollback. All passed with zero reopened receipts. No live access or spending. Downgrade loses request counters. Restore the matching gh02 code and quarantine guard. Next obtain independent review.
+
+## 2026-12-16 · #31 Request counters on partial responses
+
+Integrated d75c04d. Ashby and Recruitee each made eight mock requests across six runs, including two retries. An empty successful retry records two attempts, one retry and zero listings. Four omitted jobs remained unchanged. Ruff check and format, pytest -q (248), reporting unittest (15), six Docker PostgreSQL suites (30), Alembic downgrade 0011 and upgrade gh03 passed with zero reopened receipts. fixture_restore.ps1 passed including interrupted rollback. No live access or spending. Downgrade to gh02 loses counters and needs matching code and restore guard. Queue after provider cooldown.
+
+## 2026-12-16 · #31 Durable per-run request counts
+
+Migration gh03 distinguishes actual requests and retries from reserved capacity. Verified zero attempts on a provider pause before transport, one on a pause between pages, and nulls on legacy records. Ruff and format passed, pytest -q 248, reporting unittest 15 and six PostgreSQL suites 28. Alembic downgrade 0011 and upgrade gh03 passed with clean checks and zero reopened receipts. FIXTURE_WINDOW=degraded reconciled measured requests against independent transport counts (120, 108 including two retries, 120) with 120 reserved per phase. fixture_restore.ps1 passed. Synthetic fixtures only, no spending. Downgrade to gh02 discards run counts. Restore matching application and quarantine guard. Uncommitted crashes still lack a per-run record.
+
 ## 2026-12-16 · #31 Scheduled cooldown after partial-list correction
 
 Integrated #57 and local 98b8777. Added a one-of-five response test for Ashby and Recruitee. Each returned job updates while all four omitted records remain unchanged. Ruff check and format, pytest -q (248), reporting unittest (15), Docker PostgreSQL suites (30), Alembic downgrade 0011 and upgrade gh02 passed, zero reopened receipts. fixture_restore.ps1 passed. No live access or spending. Stop workers before downgrading to gh01 and restore the matching guard. Queue after #58.

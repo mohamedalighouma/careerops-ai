@@ -9,7 +9,7 @@ from uuid import UUID
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 
-from backend.collection import Adapter, IncompleteScan, Posting
+from backend.collection import Adapter, IncompleteScan, Posting, RequestCounts
 from backend.collection.lever import Lever
 from backend.collection.planning import Cadence, next_scan
 from backend.collection.recruitee import Recruitee
@@ -22,6 +22,7 @@ from backend.collection.reservations import (
     registered_sources,
 )
 from backend.collection.retry import DeferredScan, ProviderDelay
+from backend.collection.snapshot import FixtureBoard
 from backend.provenance import record_observation
 from backend.schema import (
     fixture_observations,
@@ -108,6 +109,7 @@ def collect(
         candidates: list[dict[str, object]] = []
         error = None
         retry_seconds = 0
+        counts = RequestCounts() if isinstance(adapter, (Lever, FixtureBoard)) else None
         try:
             if lease is not None and isinstance(adapter, Lever):
 
@@ -122,7 +124,11 @@ def collect(
                         raise IncompleteScan("registration_expired")
 
                 check_request()
-                listings = adapter.scan(scheduled=True, before_followup=check_request)
+                listings = adapter.scan(
+                    scheduled=True, before_followup=check_request, counts=counts
+                )
+            elif isinstance(adapter, (Lever, FixtureBoard)):
+                listings = adapter.scan(counts=counts)
             else:
                 listings = adapter.scan()
             partial = source.kind in {"ashby", "recruitee"}
@@ -240,6 +246,9 @@ def collect(
                 status=status,
                 error_code=error,
                 records_seen=len(listings),
+                request_attempts=counts.attempts if counts else None,
+                request_retries=counts.retries if counts else None,
+                reserved_requests=MAX_ATTEMPTS if lease else None,
             )
         )
         if (

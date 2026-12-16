@@ -1,5 +1,11 @@
 # Resume checkpoint · 2026-12-16 01:10 UTC
 
+Request counters tested on verified main e48ec4d after #69 and #68. Preserve those planning documents in the subsequent ledger branch. No V2 dispatch.
+
+Request counters follow d75c04d. Preserve the two partial-provider retry cases in the reservation ledger branch. Reconcile any further review corrections first.
+
+#31 local · codex/co-031-request-accounting follows ca85f4c. Keep gh03 and restore guard together. Retain the zero-attempt case when integrating reservation recovery.
+
 Scheduled provider delay follows #58. Reconcile any subsequent review changes before publishing. Retain the five-to-one partial listing regression through request accounting.
 
 #31 local · codex/co-031-provider-delay follows 241db81. Keep gh02, the quarantine guard and fault drill together. Confirm the integrated parent before publishing.
