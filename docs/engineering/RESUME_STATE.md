@@ -1,5 +1,7 @@
 # Resume checkpoint · 2026-12-16 01:10 UTC
 
+#31 local · codex/co-031-greenhouse-review follows f30d02c. Verify the integrated Lever tree before publication. Keep the gh01 restore guard and legacy checkpoint test together.
+
 #31 local · codex/co-031-lever-completeness prepared against #53 tree 065f3c1. Verify main includes that tree and push CI passed before publication. Keep the larger provider changes separate.
 
 2026-12-16 09:09 UTC · codex/co-006-feed-review prepared against #52 tree 28ca70f. Confirm main includes #52 unchanged and push CI passed before publication. No live access. Preserve the one implementation PR limit.

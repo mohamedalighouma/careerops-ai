@@ -9,6 +9,9 @@ from uuid import UUID
 import httpx2 as http
 import pytest
 import sqlalchemy as sa
+from test_greenhouse import ROW as GREENHOUSE_ROW
+from test_greenhouse import board as greenhouse_board
+from test_greenhouse import fixture as greenhouse_fixture
 from test_lever import ROW, fixture
 
 from backend.collection import Posting
@@ -312,3 +315,62 @@ def test_republication_evidence() -> None:
         )
         assert len(set(aliases.values())) == len(original.keys() | changed.keys())
         assert (aliases["a"], aliases["g"]) == (hint.previous_job_id, hint.new_job_id)
+
+
+def test_greenhouse_snapshot_lifecycle() -> None:
+    engine = sa.create_engine(database_url())
+    stamp = datetime(2026, 1, 4, tzinfo=UTC)
+
+    def scan(day: int, payload: dict) -> str:
+        return collect(engine, greenhouse_fixture(payload), stamp + timedelta(days=day))
+
+    def state() -> sa.Row:
+        with engine.connect() as conn:
+            return conn.execute(
+                sa.select(
+                    jobs.c.id,
+                    jobs.c.status,
+                    jobs.c.posted_at,
+                    job_sources.c.source_updated_at,
+                    job_sources.c.observed_at,
+                    job_sources.c.missing_scans,
+                    sources.c.cursor,
+                )
+                .select_from(job_sources.join(jobs).join(sources))
+                .where(sources.c.kind == "greenhouse")
+            ).one()
+
+    original = greenhouse_board([GREENHOUSE_ROW])
+    assert scan(0, original) == "succeeded"
+    initial = state()
+    assert initial.posted_at is None and initial.observed_at == stamp
+    assert initial.source_updated_at == datetime(2026, 1, 2, 1, 4, 5, tzinfo=UTC)
+    assert scan(0, greenhouse_board([])) == "ignored"
+    assert scan(1, greenhouse_board([]) | {"meta": {"total": 1}}) == "failed"
+    assert state() == initial
+    for day in (1, 4):
+        partial = greenhouse_board([]) | {"meta": {"total": 0, "hasMore": True}}
+        assert scan(day, partial) == "failed"
+        assert state() == initial
+    for revision in ("2026-01-01T00:00:00Z", "2027-01-01T00:00:00Z"):
+        assert (
+            scan(1, greenhouse_board([GREENHOUSE_ROW | {"updated_at": revision}]))
+            == "failed"
+        )
+        assert state() == initial
+    assert scan(2, greenhouse_board([])) == "succeeded"
+    assert state().status == "MISSING"
+    assert scan(5, greenhouse_board([])) == "succeeded"
+    assert state().status == "CLOSED"
+    assert scan(6, original) == "succeeded"
+    final = state()
+    assert final.status == "REOPENED" and final.id == initial.id
+    change = GREENHOUSE_ROW | {"title": "New title"}
+    assert scan(7, greenhouse_board([change])) == "failed"
+    assert state() == final
+    newer = change | {"updated_at": "2026-01-03T00:00:00Z"}
+    assert scan(7, greenhouse_board([newer])) == "succeeded"
+    assert state().status == "UPDATED"
+    assert scan(8, greenhouse_board([newer])) == "succeeded"
+    assert state().status == "ACTIVE"
+    engine.dispose()

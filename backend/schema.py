@@ -97,6 +97,7 @@ job_sources = sa.Table(
     timestamp("observed_at"),
     sa.Column("apply_url", sa.Text),
     timestamp("source_created_at", optional=True),
+    timestamp("source_updated_at", optional=True),
     timestamp("source_discovered_at", optional=True),
     timestamp("missing_since", optional=True),
     sa.Column("missing_scans", sa.Integer, nullable=False, server_default="0"),
