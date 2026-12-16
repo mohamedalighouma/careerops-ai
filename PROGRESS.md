@@ -1,5 +1,13 @@
 # Progress and agent handoff
 
+## 2026-12-16 · #31 Verify five-provider registration after partial-list correction
+
+Reconciled 070be33. Registration and competing Greenhouse mirror tests passed alongside the partial-provider retry and ledger checks. Ruff check and format, pytest -q (265), reporting unittest (15), Docker PostgreSQL suites (31) and gh04 to 0011 and back passed with zero prior receipts unblocked. Synthetic only, no migration or spending. Revert this increment to restore the previous adapter scope.
+
+## 2026-12-16 · #11 / #31 offline ATS registration
+
+Extended discovery and idempotent fixture registration to Greenhouse, Ashby, Recruitee and SmartRecruiters. PostgreSQL verified endpoint mapping, rival Greenhouse mirrors and denial of leases even with enabled queues. Ruff check and format, pytest (265), reporting unittest (15), six PostgreSQL suites (29), Alembic check and gh04 → 0011 → gh04 passed with zero reopened receipts. No new migration, live requests or spend. Revert this increment to stop new registrations, retaining historical evidence. Next verify one scheduled adapter at a time.
+
 ## 2026-12-16 · #31 Ledger on the request accounting tree
 
 Preserved #68 documentation and reconciled with #70 tree 550d195. Ruff check and format, pytest -q (256), reporting unittest (15), Docker PostgreSQL suites (30), worker_crash.py::test_worker_death and gh04 → 0011 → gh04 passed with zero prior receipts unblocked. Synthetic only, no spend. Stop workers and preserve ledger evidence before downgrade. Queue after #70.

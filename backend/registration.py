@@ -8,9 +8,26 @@ from uuid import UUID
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 
-from backend.careers import BOARD, current_boards
+from backend.careers import BOARD, GREENHOUSE_ROOTS, board_provider, current_boards
 from backend.discovery import current_domain, verified_domains
 from backend.schema import career_checks, companies, source_registrations, sources
+
+PROVIDERS = ("lever", "greenhouse", "ashby", "recruitee", "smartrecruiters")
+
+
+def board_api(provider: str, tenant: str | sa.Column) -> str | sa.ColumnElement:
+    if provider == "smartrecruiters":
+        return "https://api.smartrecruiters.com/v1/companies/" + tenant + "/postings"
+    if provider == "recruitee":
+        return "https://" + tenant + ".recruitee.com/api/offers/"
+    if provider == "lever":
+        return "https://api.lever.co/v0/postings/" + tenant
+    if provider == "ashby":
+        return "https://api.ashbyhq.com/posting-api/job-board/" + tenant
+    if provider == "greenhouse":
+        return "https://boards-api.greenhouse.io/v1/boards/" + tenant + "/jobs"
+    raise ValueError("Unsupported fixture provider")
+
 
 RECHECK = timedelta(days=30)
 
@@ -21,11 +38,22 @@ def policy_time(now: datetime) -> datetime:
     return now.astimezone(UTC)
 
 
+def board_urls(target: sa.CTE) -> sa.CompoundSelect:
+    return sa.union_all(
+        sa.select(target.c.board_url),
+        *(
+            sa.select(prefix + target.c.tenant).where(target.c.provider == "greenhouse")
+            for prefix in GREENHOUSE_ROOTS
+        ),
+    )
+
+
 def ownership_evidence(siren: str) -> sa.Select:
     """Check rival claims even when the other company has no registration."""
     target = current_boards(current_domain(siren)).cte()
+    urls = board_urls(target)
     candidates = sa.select(career_checks.c.company_id).where(
-        career_checks.c.board_url.in_(sa.select(target.c.board_url)),
+        career_checks.c.board_url.in_(urls),
         career_checks.c.reason == "corroborated",
     )
     rivals = current_boards(
@@ -35,7 +63,8 @@ def ownership_evidence(siren: str) -> sa.Select:
         sa.select(rivals.c.company_id)
         .where(
             rivals.c.company_id != target.c.company_id,
-            rivals.c.board_url == target.c.board_url,
+            rivals.c.provider == target.c.provider,
+            rivals.c.tenant == target.c.tenant,
         )
         .exists()
     )
@@ -59,22 +88,22 @@ def register_fixture(engine: sa.Engine, siren: str, now: datetime) -> UUID:
         match = BOARD.fullmatch(board.board_url or "")
         if (
             not match
-            or match[1] != board.tenant
-            or board.provider != "lever"
+            or (match["subdomain"] or match["tenant"]) != board.tenant
+            or board.provider != board_provider(match)
             or board.owner_siren != siren
         ):
             raise ValueError("Inconsistent board evidence")
-        url = f"https://api.lever.co/v0/postings/{board.tenant}"
+        url = board_api(board.provider, board.tenant)
         conn.execute(
             insert(sources)
-            .values(url=url, kind="lever", policy="fixtures only")
+            .values(url=url, kind=board.provider, policy="fixtures only")
             .on_conflict_do_nothing(index_elements=[sources.c.url])
         )
         source = conn.execute(
             sa.select(sources).where(sources.c.url == url).with_for_update()
         ).one()
         reg = source_registrations.c
-        if source.kind != "lever" or source.policy != "fixtures only":
+        if source.kind != board.provider or source.policy != "fixtures only":
             raise ValueError("Incompatible fixture policy")
         if conn.scalar(
             sa.select(reg.company_id)
@@ -135,7 +164,8 @@ def revalidation_page(
         .where(
             board.c.domain_at <= cutoff,
             board.c.observed_at <= now,
-            sources.c.kind == "lever",
+            sources.c.kind == board.c.provider,
+            board.c.provider.in_(PROVIDERS),
             sources.c.policy == "fixtures only",
         )
         .order_by(board.c.domain_at, companies.c.siren)

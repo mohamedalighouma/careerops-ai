@@ -1,5 +1,9 @@
 # Roadmap — V1 → V1.5 → V2
 
+#31 local Verify five-provider registration after partial-list correction. Registration and competing Greenhouse mirror tests passed alongside the partial-provider retry and ledger checks.
+
+#11 / #31 · Five ATS providers recognized in local fixture registration. Scheduled eligibility remains Lever-only until each adapter passes ownership and quota tests.
+
 #31 prepaid reservation ledger verified locally on the request-accounting tree. Five-provider registration follows separately.
 
 #31 local ledger checks separate unscheduled partial-provider requests from prepaid scheduled work.

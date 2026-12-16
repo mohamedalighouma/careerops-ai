@@ -1,5 +1,9 @@
 # Resume checkpoint · 2026-12-16 01:10 UTC
 
+#31 Verify five-provider registration after partial-list correction follows 070be33. Retain alias checks in scheduled Greenhouse batches.
+
+Local codex/co-031-board-registration follows 893906d. Preserve provider and tenant identity across mirrors. Next add bounded Greenhouse fixture scheduling. #53 remains the sole open review.
+
 Ledger follows #70 tree 550d195. Retain the #68 planning documents and reconcile any subsequent upstream code changes before publishing.
 
 Reservation ledger reconciled on 6da0a10c. Retain the no-charge and no-receipt checks on unscheduled partial-provider runs. #68 is V2 planning only. Continue V1.

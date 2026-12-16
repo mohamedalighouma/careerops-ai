@@ -932,3 +932,86 @@ def test_shared_provider_delay(monkeypatch: pytest.MonkeyPatch) -> None:
             sa.select(sa.exists().where(job_sources.c.source_id == second))
         )
     engine.dispose()
+
+
+def test_provider_registration_without_dispatch() -> None:
+    engine = sa.create_engine(database_url())
+    stamp = datetime.now(UTC) - timedelta(days=2)
+    fixtures = [
+        (
+            "greenhouse",
+            "https://boards.greenhouse.io/demo",
+            "https://boards-api.greenhouse.io/v1/boards/demo/jobs",
+        ),
+        (
+            "ashby",
+            "https://jobs.ashbyhq.com/demo",
+            "https://api.ashbyhq.com/posting-api/job-board/demo",
+        ),
+        (
+            "recruitee",
+            "https://demo.recruitee.com/",
+            "https://demo.recruitee.com/api/offers/",
+        ),
+        (
+            "smartrecruiters",
+            "https://careers.smartrecruiters.com/demo/",
+            "https://api.smartrecruiters.com/v1/companies/demo/postings",
+        ),
+    ]
+
+    def claim(siren: str, url: str) -> None:
+        with engine.begin() as conn:
+            conn.execute(
+                companies.insert().values(
+                    siren=siren, legal_name="Demo", active=True, last_seen_at=stamp
+                )
+            )
+        discover(
+            engine,
+            {siren: [{"siren": siren, "legal_name": "Demo", "url": ROOT + "legal"}]},
+            stamp,
+            budget=1,
+        )
+        pages = {k: v.replace(BOARD, url) for k, v in PAGES.items()}
+        inspect_careers(engine, siren, pages, {url: siren}, stamp + timedelta(hours=1))
+
+    now = stamp + timedelta(days=1)
+    for i, (provider, url, endpoint) in enumerate(fixtures):
+        siren = f"00777100{i}"
+        claim(siren, url)
+        source = register_fixture(engine, siren, now)
+        assert register_fixture(engine, siren, now) == source
+        with engine.connect() as conn:
+            assert conn.execute(
+                sa.select(sources.c.kind, sources.c.url, sources.c.policy).where(
+                    sources.c.id == source
+                )
+            ).one() == (provider, endpoint, "fixtures only")
+            assert not conn.scalar(registered_sources(source))
+            assert not conn.scalar(
+                sa.select(sa.exists().where(scan_queue.c.source_id == source))
+            )
+            conn.execute(
+                scan_quotas.insert().values(provider=provider, requests=6, credits=6)
+            )
+            conn.execute(
+                scan_queue.insert().values(
+                    provider=provider,
+                    source_id=source,
+                    tier=0,
+                    enabled=True,
+                    due_at=stamp,
+                )
+            )
+            assert reserve(conn, provider, slots=1) == []
+
+    with engine.connect() as conn:
+        before = discovery_coverage(conn)
+    claim("007771009", "https://job-boards.greenhouse.io/demo")
+    with engine.connect() as conn:
+        assert discovery_coverage(conn).disputed == before.disputed + 2
+    for siren in ("007771000", "007771009"):
+        with pytest.raises(ValueError, match="Conflicting"):
+            register_fixture(engine, siren, now)
+    engine.dispose()

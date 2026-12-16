@@ -1,5 +1,9 @@
 # Company domain evidence
 
+## Offline ATS registration
+
+A verified employer domain and corroborated career page can identify a Lever, Greenhouse, Ashby, Recruitee or SmartRecruiters fixture. Match exact hosts and tenant identifiers. The boards and job-boards Greenhouse hosts share one identity for each tenant. Conflicting owner evidence fails validation, and competing current company claims block registration even without a rival registration. Registration records the fixture API endpoint and provenance. It never creates a queue or grants collection rights. Only Lever currently qualifies for scheduled fixture reservations.
+
 ## Offline coverage snapshot
 
 Call `backend.discovery_coverage.discovery_coverage(conn)` on the fixture database for a single statement-time snapshot. Active companies form the denominator. Verified and corroborated count current positive domain and career evidence. Disputed counts companies sharing a corroborated board, including unregistered rivals. Registered counts exact links to the current career check, even if expired or revoked. Expired counts those links whose domain evidence is at least 30 days old. These diagnostic groups overlap.

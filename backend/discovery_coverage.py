@@ -31,7 +31,10 @@ def discovery_coverage(conn: sa.Connection) -> Coverage:
     domains = verified_domains().cte("verified")
     current = current_boards(sa.select(domains)).subquery()
     boards = sa.select(
-        current, sa.func.count().over(partition_by=current.c.board_url).label("claims")
+        current,
+        sa.func.count()
+        .over(partition_by=(current.c.provider, current.c.tenant))
+        .label("claims"),
     ).subquery()
     reg = source_registrations.c
     # Aggregate independently. Joining the domain and eligibility lists by
