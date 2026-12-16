@@ -139,6 +139,9 @@ def collect(
                 observed,
                 misses,
                 grace,
+                # Neither fixture proves that the board enumerated every job.
+                # Reuse feed upserts so omissions cannot age or replace aliases.
+                incremental=source.kind in {"ashby", "recruitee"},
                 candidates=candidates,
             )
             conn.execute(

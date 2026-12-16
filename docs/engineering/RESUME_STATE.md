@@ -1,5 +1,7 @@
 # Resume checkpoint · 2026-12-16 01:10 UTC
 
+#56 supersedes ac242aa for partial lists. Carry the incremental flag and omission tests forward through the collection queue, including scheduled scans. Verify fresh review and CI before integration.
+
 #31 local · codex/co-031-ats-fixtures follows c2de90e. Verify the integrated Greenhouse tree and migration gh01 before publication. Keep the single PR sequence.
 
 #31 local · codex/co-031-greenhouse-review follows f30d02c. Verify the integrated Lever tree before publication. Keep the gh01 restore guard and legacy checkpoint test together.

@@ -1,5 +1,9 @@
 # Progress and agent handoff
 
+## 2026-12-16 · #56 Partial board responses
+
+Both new PostgreSQL regressions reproduced ACTIVE becoming MISSING on omission at ac242aa. Ashby and Recruitee now upsert only. Repeated shortened and empty responses beyond grace preserve omitted rows and update present jobs. Ruff check and format, pytest -q (240), reporting unittest (15), six Docker PostgreSQL suites (27) and Alembic downgrade 0011 and upgrade gh01 passed with zero prior receipts reopened. No live data, migration or spending. Roll back by disabling these fixtures. Request fresh independent review.
+
 ## 2026-12-16 · #31 Ashby, Recruitee and SmartRecruiters fixture collection
 
 Reconciled the three fixture adapters with the isolated Greenhouse tree. Added PostgreSQL checks for replay, incomplete Ashby snapshots, omitted Recruitee revisions and SmartRecruiters detail conflicts after a changed first row. Each preserves the complete prior state and recovers with stable job IDs. Ruff and format passed, pytest -q 240 and reporting unittest 15 passed. Six disposable PostgreSQL suites passed 25. Alembic downgrade 0011 and upgrade gh01 passed with clean checks and zero reopened receipts. No new migration, credentials, live requests or spending. Revert this increment to roll back. Queue after Greenhouse.
