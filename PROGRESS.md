@@ -1,5 +1,9 @@
 # Progress and agent handoff
 
+## 2026-12-16 · #31 changed-ID review evidence
+
+External #42 merge 7a6905f contains 2f0ba6c. Push CI 49682296956 and reporter 49682296898 passed. Reconciled local cbb2edd onto that tree. Ruff check and format --check backend migrations tests passed. python -m pytest -q passed 116, isolated unittest discovery under reporting passed 15, fresh Compose PostgreSQL passed all six CI integration modules (20 tests). Alembic check, downgrade 0010, upgrade head, current --check-heads and check passed at 0011. No spending or live requests. Downgrade drops review evidence only. Independent review required. Continue separate #31 sustained audit.
+
 ## 2026-12-15 · #31 replay and rotation
 
 #37 and #41 integrated on 34c0811. Push CI 49666818876 and status 49666818792 passed. python -m pytest -q passed 116 tests. Ruff check and format --check backend tests migrations passed. The [disposable Compose test](docs/engineering/CAPACITY.md) migrated a fresh PostgreSQL database and passed in 41.49 s. No production changes or purchases. Remove the opt-in test to roll back. Sustained measurement remains separate.

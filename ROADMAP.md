@@ -1,6 +1,6 @@
 # Roadmap — V1 → V1.5 → V2
 
-#31 after #37 · [Replay and rotation](docs/engineering/CAPACITY.md) measure distinct source IDs. Next verify changed-ID examples and sustained acquisition before accepting the target.
+#31 after #42 · [Replay and rotation](docs/engineering/CAPACITY.md) integrated. Changed-ID candidates preserve separate identities. Verify sustained acquisition and policy-controlled exports before acceptance.
 
 **V1 requires working Big Data and machine learning.** Follow the [V1 release checklist](https://github.com/mohamedalighouma/careerops-ai/issues/40). V1.5 and V2 may change infrastructure after V1 delivers the features. Preserve separate live access, model validation, spending and deployment gates.
 

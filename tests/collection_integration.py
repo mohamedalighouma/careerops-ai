@@ -18,6 +18,7 @@ from backend.schema import (
     ingestion_runs,
     job_sources,
     jobs,
+    republication_candidates,
     sources,
 )
 
@@ -208,3 +209,67 @@ def test_concurrent_last_alias_closures(skew: int) -> None:
             _apply(conn, ids[1], [item], seen + timedelta(days=5), 2, timedelta(days=2))
             assert conn.execute(state).one() == ("REOPENED", "Shared", latest)
     engine.dispose()
+
+
+def test_republication_evidence() -> None:
+    engine = sa.create_engine(database_url())
+    stamp = datetime(2026, 1, 1, tzinfo=UTC)
+
+    def scan(day: int, rows: dict[str, str], *, fail: bool = False) -> str:
+        from backend.collection.lever import Lever
+
+        page = [
+            {
+                "id": key,
+                "text": title,
+                "hostedUrl": "https://jobs.lever.co/republish/" + key,
+            }
+            for key, title in rows.items()
+        ]
+        pages = iter([page, {} if fail else []])
+        adapter = Lever(
+            "republish",
+            http.MockTransport(lambda _: http.Response(200, json=next(pages))),
+        )
+        return collect(engine, adapter, stamp + timedelta(days=day))
+
+    original = {
+        "a": "Cloud Engineer",
+        "b": "SRE",
+        "c": "SRE",
+        "d": "Platform",
+        "e": "DevOps",
+        "f": "Tester",
+    }
+    changed = {
+        "g": " cloud  ENGINEER ",
+        "h": "SRE",
+        "d": "Platform",
+        "i": "Platform",
+        "j": "DevOps",
+        "k": "DevOps",
+        "l": "Other",
+    }
+    assert scan(0, original) == "succeeded"
+    assert scan(1, changed, fail=True) == "failed"
+    assert scan(2, changed) == "succeeded"
+    assert scan(2, changed) == "ignored"
+    assert scan(3, changed) == "succeeded"
+    with engine.connect() as conn:
+        hint = conn.execute(
+            sa.select(republication_candidates)
+            .join_from(republication_candidates, ingestion_runs)
+            .join(sources)
+            .where(sources.c.url.endswith("/republish"))
+        ).one()
+        assert (hint.previous_external_id, hint.new_external_id) == ("a", "g")
+        assert hint.previous_job_id != hint.new_job_id
+        aliases = dict(
+            conn.execute(
+                sa.select(job_sources.c.external_id, job_sources.c.job_id)
+                .join(sources)
+                .where(sources.c.url.endswith("/republish"))
+            ).all()
+        )
+        assert len(set(aliases.values())) == len(original.keys() | changed.keys())
+        assert (aliases["a"], aliases["g"]) == (hint.previous_job_id, hint.new_job_id)
