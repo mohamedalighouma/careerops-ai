@@ -1,5 +1,9 @@
 # Progress and agent handoff
 
+## 2026-12-16 · #31 Offline incremental vacancy yield
+
+pytest -q tests/test_source_yield.py passed 6 checks. SmartRecruiters and Adzuna fixtures plus a simulated alert credited two distinct jobs in five ATS attempts including a retry. The feed added no jobs and one unresolved destination. One synthetic role via three channels counts once, replay adds zero, a second role adds one. Failed attempts count. No migration, live access or paid calls. Actual costs unknown. Remove the standalone reducer to roll back. PostgreSQL now resolves SmartRecruiters links at the exact successful snapshot before applying the eligible cohort. Reconciled #76. Ruff lint and format, pytest -q (279), reporting unittest (15), Docker PostgreSQL suites (34), Alembic gh04 to 0011 and back passed with zero reopened receipts. Next connect #75 employer evidence and #7 eligibility.
+
 ## 2026-12-16 · #31 Bounded five-provider fixture dispatch
 
 Integrated the remaining schedulers and shared per-invocation worker bound on the corrected #73 tree. Ruff checks and formatting, pytest -q (273), reporting unittest (15), Docker PostgreSQL suites (34), fleet and mixed archive (one each) passed. Alembic gh04 to 0011 and back passed with no drift or reopened prior receipts. Disable queues and drain workers before reverting. No live requests or paid services. Actual resource cost unknown. Next verify employer identity for the Montpellier pilot.
