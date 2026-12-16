@@ -1,5 +1,33 @@
 # Progress and agent handoff
 
+## 2026-12-16 · #31 Bounded five-provider fixture dispatch
+
+Integrated the remaining schedulers and shared per-invocation worker bound on the corrected #73 tree. Ruff checks and formatting, pytest -q (273), reporting unittest (15), Docker PostgreSQL suites (34), fleet and mixed archive (one each) passed. Alembic gh04 to 0011 and back passed with no drift or reopened prior receipts. Disable queues and drain workers before reverting. No live requests or paid services. Actual resource cost unknown. Next verify employer identity for the Montpellier pilot.
+
+## 2026-12-16 · #31 Fleet recovery after rejected completion
+
+Reconciled 8fe68b3. The rejected Ashby listing left zero jobs, aliases or observations. No retry before expiry. A replacement lease committed one job and one matching receipt. Both prepaid charges survived. Ruff check and format, pytest -q (273), reporting unittest (15), Docker PostgreSQL suites (34), crash and fleet tests on separate databases and gh04 → 0011 → gh04 passed with zero prior receipts unblocked. Synthetic only, no migration or spending. Drain workers before reverting fleet calls. Queue after provider scheduling.
+
+## 2026-12-16 · #10 / #31 shared fixture workers
+
+Rotated five providers under three worker slots. A 429 paused Greenhouse and an injected Ashby completion rejection rolled back its run while retaining the lease. Three other scans succeeded. Five prepaid charges totaled 112 synthetic credits. Ruff check and format, pytest (273), reporting unittest (15), PostgreSQL (32), Alembic check and gh04 → 0011 → gh04 passed with zero reopened receipts. Worker crash and FIXTURE_FLEET=1 tests passed consecutively on separate disposable databases. CI workflow updated locally. No new migration, spend or live requests. Disable fleet calls and drain leases before reverting. Next persist interrupted dispatch evidence.
+
+## 2026-12-16 · #31 Scheduled adapters after archive isolation
+
+Reconciled #73 head 4919c13. Ruff check and format, pytest -q (267), reporting unittest (15), Docker PostgreSQL suites (34), isolated mixed checkpoint regression and gh04 → 0011 → gh04 passed with zero prior receipts unblocked. Synthetic only, no migration or spending. Drain provider queues before reverting. Keep the Lever archive filter.
+
+## 2026-12-16 · #31 Preserve active jobs across scheduled partial-provider scans
+
+Reconciled 5990708. Two empty scans advanced cursors without changing either active alias. Each provider completed five reservations for ten credits and five requests. Ownership withdrawal prevented further requests. Drain queues before rollback. Ruff check and format, pytest -q (267), reporting unittest (15), Docker PostgreSQL suites (34) and gh04 to 0011 and back passed with zero prior receipts unblocked. Synthetic only, no migration or spending. Revert this increment to restore the previous adapter scope.
+
+## 2026-12-16 · #31 SmartRecruiters fixture scheduling
+
+Three scheduled scans reserved 300 synthetic credits and made seven mock requests. PostgreSQL verified that an INTERNAL final detail preserved both existing jobs and that a 99-listing board stopped after one request. The remaining 99 requests could not fund another scan. At the exact ceiling, two pages and 98 details passed without retries. One retry exhausted the budget before the last detail. Ruff check and format, pytest (267), reporting unittest (15), PostgreSQL (32), Alembic check and gh04 → 0011 → gh04 passed with zero reopened receipts. No new migration, spend or live collection. Disable SmartRecruiters queues and drain leases before reverting.
+
+## 2026-12-16 · #31 Ashby and Recruitee fixture scheduling
+
+Each provider reserved six credits across three mock scans and made three requests. Replay retained the job ID. Ashby skipped unlisted roles and rejected continuation metadata. Recruitee rejected a missing prior revision. Neither failure advanced the cursor. Restored two credits and withdrew ownership evidence for each provider, then verified zero new leases and both credits intact. Ruff check and format, pytest (265), reporting unittest (15), PostgreSQL (31), Alembic check and gh04 → 0011 → gh04 passed with zero reopened receipts. No new migration, live calls or spend. Disable the two queues and drain leases before reverting.
+
 ## 2026-12-16 · #73 Mixed-provider checkpoint isolation
 
 Reproduced PermissionError on Lever replay after a scheduled Greenhouse listing. Scoped the archive to Lever before limiting rows. The isolated mixed-provider regression passed with a pending receipt and again after capture with a one-row limit. Two operational receipts, one archived Lever run. Ruff check and format, pytest -q (265), reporting unittest (15), six Docker PostgreSQL suites (31), gh04 → 0011 → gh04 and fixture_restore.ps1 passed with zero prior receipts reopened. No migration or spending. Keep isolation when rolling back scheduling. Fresh review requested.

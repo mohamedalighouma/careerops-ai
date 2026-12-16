@@ -64,6 +64,12 @@ jobs:
           docker compose run --rm --no-deps migrate alembic check
       - name: Verify worker crash recovery on the empty upgraded database
         run: docker compose run --rm --no-deps -e POSTGRES_PASSWORD -e POSTGRES_HOST=postgres -e POSTGRES_DB=careerops -e POSTGRES_USER=careerops -e CHECKPOINT_STEP=crash checks python -m pytest -q -p no:cacheprovider tests/worker_crash.py::test_worker_death
+      - name: Verify five-provider scheduling on a separate fixture database
+        run: |
+          docker compose exec -T postgres createdb -U careerops fixture_fleet
+          docker compose run --rm --no-deps -e POSTGRES_DB=fixture_fleet migrate alembic upgrade head
+          docker compose run --rm --no-deps -e POSTGRES_PASSWORD -e POSTGRES_HOST=postgres -e POSTGRES_DB=fixture_fleet -e POSTGRES_USER=careerops -e FIXTURE_FLEET=1 checks python -m pytest -q -p no:cacheprovider tests/fleet_integration.py
+
       - name: Verify Lever checkpoints with Greenhouse receipts
         run: |
           docker compose exec -T postgres createdb -U careerops fixture_mixed

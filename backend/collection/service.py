@@ -10,6 +10,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 
 from backend.collection import Adapter, IncompleteScan, Posting, RequestCounts
+from backend.collection.ashby import Ashby
 from backend.collection.greenhouse import Greenhouse
 from backend.collection.lever import Lever
 from backend.collection.planning import Cadence, next_scan
@@ -25,6 +26,7 @@ from backend.collection.reservations import (
     registered_sources,
 )
 from backend.collection.retry import DeferredScan, ProviderDelay
+from backend.collection.smartrecruiters import SmartRecruiters
 from backend.collection.snapshot import FixtureBoard
 from backend.provenance import record_observation
 from backend.schema import (
@@ -38,6 +40,19 @@ from backend.schema import (
     sources,
 )
 
+SNAPSHOT_ADAPTERS = {
+    cls.kind: cls for cls in (Greenhouse, Ashby, Recruitee, SmartRecruiters)
+}
+SCHEDULED_ADAPTERS = (Lever, *SNAPSHOT_ADAPTERS.values())
+
+
+class ReservationRejected(ValueError):
+    """The reserved source no longer meets the collection preconditions."""
+
+
+class CompletionRejected(RuntimeError):
+    """The reservation failed its final check and the scan rolled back."""
+
 
 def _lock_source(
     conn: sa.Connection, adapter: Adapter, lease: Lease | None, observed: datetime
@@ -46,14 +61,14 @@ def _lock_source(
         sa.select(sources).where(sources.c.url == adapter.url).with_for_update()
     ).one()
     if source.kind != adapter.kind:
-        raise ValueError("Source kind mismatch")
+        raise ReservationRejected("Source kind mismatch")
     schedule = conn.execute(
         sa.select(scan_queue)
         .where(scan_queue.c.source_id == source.id)
         .with_for_update()
     ).one_or_none()
     if source.policy != "fixtures only":
-        raise ValueError("Fixture policy required")
+        raise ReservationRejected("Fixture policy required")
     if (schedule is not None or lease is not None) and (
         schedule is None
         or lease is None
@@ -73,17 +88,17 @@ def _lock_source(
             )
         )
     ):
-        raise ValueError("Current lease required")
+        raise ReservationRejected("Current lease required")
     if lease is not None and not conn.scalar(
         sa.select(registered_sources(source.id, provider=source.kind).exists())
     ):
-        raise ValueError("Current registration required")
+        raise ReservationRejected("Current registration required")
     if (
         lease is not None
         and source.last_success_at
         and source.last_success_at >= observed
     ):
-        raise ValueError("Stale scheduled observation")
+        raise ReservationRejected("Stale scheduled observation")
     return source, schedule
 
 
@@ -103,7 +118,7 @@ def collect(
     if (lease is None) != (next_due is None):
         raise ValueError("Lease and next due time required together")
     if lease is not None and (
-        not isinstance(adapter, (Lever, Greenhouse))
+        not isinstance(adapter, SCHEDULED_ADAPTERS)
         or adapter.requests > attempt_limit(adapter.kind)
         or adapter.retries > RETRIES
     ):
@@ -124,7 +139,7 @@ def collect(
         retry_seconds = 0
         counts = RequestCounts() if isinstance(adapter, (Lever, FixtureBoard)) else None
         try:
-            if lease is not None and isinstance(adapter, (Lever, Greenhouse)):
+            if lease is not None and isinstance(adapter, SCHEDULED_ADAPTERS):
 
                 def check_request() -> None:
                     if not provider_ready(conn, source.kind):
@@ -271,7 +286,7 @@ def collect(
             and next_due is not None
             and not complete(conn, lease, next_due, run_id=run_id)
         ):
-            raise RuntimeError("Lease completion rejected")
+            raise CompletionRejected("Lease completion rejected")
         if suspend:
             conn.execute(
                 scan_queue.update()

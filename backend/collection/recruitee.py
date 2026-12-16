@@ -1,4 +1,4 @@
-"""Synthetic Careers Site offers only. No account access or scheduling."""
+"""Synthetic Careers Site offers only. No account access or live requests."""
 
 import re
 
