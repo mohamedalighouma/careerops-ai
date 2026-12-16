@@ -192,3 +192,27 @@ if another company still corroborates the same board, including when it
 has never registered. A superseded or revoked rival claim stops blocking
 the original company. The historical source binding still prevents automatic
 transfer. Resolve ownership outside this fixture workflow before any live use.
+
+### Offline incremental yield (#31)
+
+Run python -m pytest -q tests/test_source_yield.py. Supply backend.source_yield.measure
+with acquisition-ordered samples for one region and window, plus prior canonical
+job IDs. Filter to active, relevant vacancies first. Keep fixtures and live data
+separate and exclude project leads. Use confirmed shared job IDs only, leaving
+unresolved matches as None. First observation receives credit, so keep the same
+source order when comparing runs. Include empty and failed requests. Zero or
+unknown denominators give no rate. This calculation neither resolves aliases nor
+fetches data. No live yield has been measured.
+
+Use confirmed_links with trusted active destinations only. Look up parsed
+listing or alert URLs exactly in that index. Unknown redirects and URLs
+claimed by multiple jobs remain unresolved even if a claim repeats.
+The fixture test measures actual mock transport attempts including retries.
+Feed pages stand in for attempts only in this single-page offline example.
+
+For stored SmartRecruiters fixtures, snapshot_links takes the approved source
+ID, exact last successful observation time and eligible job IDs. It excludes
+missing and closed rows and checks board-wide conflicts before filtering.
+An older timestamp cannot select superseded results. The caller still owns
+employer verification, acceptable age and regional relevance. Reproduce in
+tests/collection_integration.py with test_fixture_source_atomicity.

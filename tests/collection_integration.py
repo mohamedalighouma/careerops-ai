@@ -446,6 +446,38 @@ def test_fixture_source_atomicity(kind: str) -> None:
     assert [row.job_id for row in recovered] == [row.job_id for row in initial]
     assert all(row.status == "ACTIVE" and row.missing_scans == 0 for row in recovered)
     if kind == "smartrecruiters":
+        from backend.source_yield import Sample, measure, snapshot_links
+
+        source_id = recovered[0].source_id
+        eligible = {row.job_id for row in recovered}
+        current = stamp + timedelta(days=5)
+        with engine.connect() as conn:
+            assert not snapshot_links(conn, source_id, stamp, eligible)
+            first, second = recovered
+            links = snapshot_links(conn, source_id, current, eligible)
+            assert links == {row.url: row.job_id for row in recovered}
+            assert snapshot_links(conn, source_id, current, {first.job_id}) == {
+                first.url: first.job_id
+            }
+            rows = measure(
+                [
+                    Sample("ATS", 4, None, tuple(links.values())),
+                    Sample("feed", 1, None, (links.get(first.url),)),
+                    Sample("alert", 0, None, (links.get(second.url),)),
+                ]
+            )
+            assert [r.new for r in rows.values()] == [2, 0, 0]
+            # Transaction rolls back before the recovery scan.
+            conn.execute(
+                job_sources.update()
+                .where(job_sources.c.job_id == second.job_id)
+                .values(url=first.url)
+            )
+            assert not snapshot_links(conn, source_id, current, {first.job_id})
+            conn.execute(
+                jobs.update().where(jobs.c.id == first.job_id).values(status="CLOSED")
+            )
+            assert not snapshot_links(conn, source_id, current, {first.job_id})
         empty = {"limit": 1, "offset": 0, "totalFound": 0, "content": []}
         assert (
             collect(engine, smart.fixture([empty]), stamp + timedelta(days=6))
