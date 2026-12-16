@@ -12,6 +12,7 @@ import sqlalchemy as sa
 
 from backend.careers import inspect_careers
 from backend.collection.accounting import capture_commits, hourly_count
+from backend.collection.archive import fixture_batch
 from backend.collection.worker import run_batch
 from backend.database import database_url
 from backend.discovery import discover
@@ -199,3 +200,49 @@ def test_short_capacity() -> None:
         assert results == dict.fromkeys(fixtures, "succeeded")
         assert len(calls) == BOARDS and set(calls.values()) == {6}
         assert quota == (0, 0) and backlog == 0
+    total = 0
+    for day in {hour.date() for hour in by_hour}:
+        with fixture_batch(engine, day, enabled=True) as batch:
+            stats = batch.replay()
+            print("REPLAY", day, stats)
+            total += stats["rows"]
+            assert (
+                stats["listings"]
+                == stats["jobs"]
+                == len(
+                    set().union(
+                        *(keys for hour, keys in by_hour.items() if hour.date() == day)
+                    )
+                )
+            )
+    assert total == 3 * BOARDS * ROWS
+    # A policy change between reads must survive restoration. Other boards
+    # retain their receipts, even when they share the same external IDs.
+    source = next(iter(fixtures))
+    with engine.begin() as conn:
+        for policy in (None, "fixtures only"):
+            conn.execute(
+                sources.update().where(sources.c.id == source).values(policy=policy)
+            )
+    remaining = 0
+    for day in {hour.date() for hour in by_hour}:
+        expected_keys = {
+            key
+            for hour, keys in by_hour.items()
+            if hour.date() == day
+            for key in keys
+            if key[0] != source
+        }
+        if not expected_keys:
+            with (
+                pytest.raises(PermissionError),
+                fixture_batch(engine, day, enabled=True),
+            ):
+                pytest.fail("Excluded partition reopened")
+            continue
+        with fixture_batch(engine, day, enabled=True) as filtered:
+            stats = filtered.replay()
+            assert stats["listings"] == stats["jobs"] == len(expected_keys)
+            remaining += stats["rows"]
+    assert remaining == 3 * (BOARDS - 1) * ROWS
+    print("AFTER EXCLUSION", remaining)

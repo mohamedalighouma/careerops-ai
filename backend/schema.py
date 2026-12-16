@@ -249,3 +249,17 @@ republication_candidates = sa.Table(
         "previous_job_id <> new_job_id", name="ck_republication_distinct"
     ),
 )
+
+fixture_export_blocks = sa.Table(
+    "fixture_export_blocks",
+    metadata,
+    sa.Column(
+        "run_id", sa.UUID(), sa.ForeignKey("ingestion_runs.id"), primary_key=True
+    ),
+    sa.Column(
+        "blocked_at",
+        sa.DateTime(timezone=True),
+        nullable=False,
+        server_default=sa.text("now()"),
+    ),
+)
