@@ -1,5 +1,7 @@
 # Roadmap — V1 → V1.5 → V2
 
+CO-010 · #49 integrated. Measured pressure and quota contention prepared for review. Adaptive cadence and shadow evaluation remain open.
+
 CO-010 · Bounded fixture dispatch and injected backpressure tested. Measured pressure, adaptive cadence and integration of offline shadow evaluation remain open.
 
 CO-018 / #40 · Tested worker process death on both sides of commit and isolated failures on four of twenty boards. Sustained evidence and pilot readiness remain separate.

@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 
 from backend.collection.archive import _Receipt, _snapshot, _validate, fixture_batch
-from backend.schema import fixture_checkpoints, sources
+from backend.schema import fixture_checkpoint_runs, fixture_checkpoints, sources
 
 _LAYERS = ("bronze", "silver", "gold")
 
@@ -87,6 +87,14 @@ def publish_checkpoint(engine: sa.Engine, day: date, *, enabled: bool = False) -
             .on_conflict_do_nothing(index_elements=[fixture_checkpoints.c.batch_key])
         )
         _verify(conn, key)
+        # Re-publishing a verified legacy checkpoint also indexes its runs.
+        conn.execute(
+            insert(fixture_checkpoint_runs).on_conflict_do_nothing(),
+            [
+                {"run_id": UUID(run), "batch_key": key}
+                for run in sorted({row[1] for row in rows})
+            ],
+        )
     return key
 
 

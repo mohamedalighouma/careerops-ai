@@ -276,3 +276,18 @@ fixture_checkpoints = sa.Table(
     sa.Column("silver", sa.LargeBinary, nullable=False),
     sa.Column("gold", sa.LargeBinary, nullable=False),
 )
+
+fixture_checkpoint_runs = sa.Table(
+    "fixture_checkpoint_runs",
+    metadata,
+    sa.Column(
+        "run_id", sa.UUID(), sa.ForeignKey("ingestion_runs.id"), primary_key=True
+    ),
+    sa.Column(
+        "batch_key",
+        sa.String(64),
+        sa.ForeignKey("fixture_checkpoints.batch_key", ondelete="CASCADE"),
+        primary_key=True,
+        index=True,
+    ),
+)

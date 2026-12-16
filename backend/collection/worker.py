@@ -3,7 +3,9 @@
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from math import ceil
+from time import perf_counter
 from uuid import UUID
 
 import httpx2 as http
@@ -13,7 +15,14 @@ from backend.collection.lever import Lever
 from backend.collection.planning import Cadence, interval
 from backend.collection.reservations import MAX_ATTEMPTS, Lease, reserve
 from backend.collection.service import collect
-from backend.schema import scan_queue, sources
+from backend.schema import (
+    fixture_checkpoint_runs,
+    fixture_export_blocks,
+    fixture_observations,
+    ingestion_runs,
+    scan_queue,
+    sources,
+)
 
 
 def run_batch(
@@ -111,7 +120,7 @@ def dispatch_fixtures(
     *,
     concurrency: int,
     limits: Pressure,
-    measure: Callable[[], Pressure],
+    measure: Callable[[], Pressure] | None = None,
     enable_fixtures: bool = False,
 ) -> DispatchReport:
     """Drain a bounded snapshot in waves. Never queue work beyond free slots."""
@@ -131,7 +140,7 @@ def dispatch_fixtures(
     outcomes: dict[UUID, str] = {}
     waves = 0
     while remaining:
-        reading = measure()
+        reading = measure_pressure(engine) if measure is None else measure()
         if not isinstance(reading, Pressure):
             raise TypeError("Pressure reading required")
         if reading.exceeds(limits):
@@ -146,3 +155,47 @@ def dispatch_fixtures(
         if any(status != "succeeded" for status in wave.values()):
             return DispatchReport(outcomes, waves, "scan_failure")
     return DispatchReport(outcomes, waves, "drained")
+
+
+def measure_pressure(engine: sa.Engine) -> Pressure:
+    """One PostgreSQL snapshot for Lever export age and five-minute errors."""
+    start = perf_counter()
+    runs = ingestion_runs.c
+    now = sa.func.statement_timestamp()
+    eligible = sa.and_(sources.c.kind == "lever", sources.c.policy == "fixtures only")
+    pending = (
+        sa.select(
+            sa.func.min(
+                sa.func.coalesce(
+                    fixture_observations.c.committed_at,
+                    runs.finished_at,
+                    runs.started_at,
+                )
+            )
+        )
+        .select_from(fixture_observations.join(ingestion_runs).join(sources))
+        .where(
+            eligible,
+            runs.status == "succeeded",
+            sources.c.fixture_export_until > now,
+            sa.func.isfinite(sources.c.fixture_export_until),
+            ~sa.exists().where(fixture_export_blocks.c.run_id == runs.id),
+            ~sa.exists().where(fixture_checkpoint_runs.c.run_id == runs.id),
+        )
+        .scalar_subquery()
+    )
+    errors = (
+        sa.select(sa.func.count())
+        .select_from(ingestion_runs.join(sources))
+        .where(
+            eligible,
+            runs.status == "failed",
+            runs.finished_at >= now - timedelta(minutes=5),
+            runs.finished_at <= now,
+        )
+        .scalar_subquery()
+    )
+    with engine.connect() as conn:
+        stamp, oldest, failed = conn.execute(sa.select(now, pending, errors)).one()
+    age = max(0, ceil((stamp - oldest).total_seconds())) if oldest else 0
+    return Pressure(ceil(1000 * (perf_counter() - start)), age, failed)
