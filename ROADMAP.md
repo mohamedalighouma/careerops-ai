@@ -1,5 +1,7 @@
 # Roadmap — V1 → V1.5 → V2
 
+#31 · Reject contradictory Lever snapshot evidence before vacancy closure. Independent review pending.
+
 CO-006 · Validate complete feed windows and consistent same-time evidence across overlapping search scopes. Keep provider access disabled pending terms, pricing and owner review.
 
 CO-011 · Review synthetic coverage from active companies through enabled Lever boards. Extend to additional providers only with verified ownership and scheduling tests.

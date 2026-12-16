@@ -1,5 +1,9 @@
 # Progress and agent handoff
 
+## 2026-12-16 · #31 Lever snapshot completeness
+
+Ported only the Lever safeguards onto the reviewed #53 tree. Before the fix 26 Lever cases failed. After the fix all 41 Lever tests passed. Ruff check and format passed, pytest -q passed 170, reporting unittest passed 15, and six Compose PostgreSQL suites passed 21. Failed terminal pages preserved vacancy absence state. Alembic check, downgrade 0011, upgrade head, current --check-heads and check passed at 0015 with zero reopened receipts. Synthetic fixtures only, no migration, live calls or spending. Revert this increment to roll back. Verify the integrated #53 base before publication.
+
 ## 2026-12-16 09:09 UTC · CO-006 feed checkpoint integrity
 
 Reconciled the earlier pagination and observation fixes with the #52 tree. Contiguous integer page keys and the declared total must agree on the final supplied page. Conflicting same-time incremental evidence rolls back all incoming rows, quota and checkpoint. Two competing TheirStack scopes with sufficient quota and different discovery timestamps produced one successful commit and one conflict. The winning replay was ignored and a corrected retry succeeded.
