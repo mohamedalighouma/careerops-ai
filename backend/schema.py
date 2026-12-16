@@ -263,3 +263,15 @@ fixture_export_blocks = sa.Table(
         server_default=sa.text("now()"),
     ),
 )
+
+fixture_checkpoints = sa.Table(
+    "fixture_checkpoints",
+    metadata,
+    sa.Column("batch_key", sa.String(64), primary_key=True),
+    sa.Column("utc_day", sa.Date, nullable=False),
+    sa.Column("source_ids", sa.ARRAY(sa.UUID()), nullable=False),
+    sa.Column("manifest", sa.Text, nullable=False),
+    sa.Column("bronze", sa.LargeBinary, nullable=False),
+    sa.Column("silver", sa.LargeBinary, nullable=False),
+    sa.Column("gold", sa.LargeBinary, nullable=False),
+)

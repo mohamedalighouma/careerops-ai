@@ -48,15 +48,54 @@ Both runs used one worker with 16 Docker CPUs and 16,596,713,472 bytes available
 
 ## Replay and rotation
 
-After rotation the test opens a temporary Parquet batch for each observed UTC date. Only successful fixture receipts with a current verified Lever registration are eligible. The fixed projection contains source, run and job UUIDs, a hashed listing identifier and UTC commit microseconds. Hashing does not anonymize identifiers. No descriptions, URLs or contact fields are exported.
+After rotation the test opens a temporary Parquet batch for each observed UTC commit date. Only successful fixture receipts with a current verified Lever registration are eligible. Hashing does not anonymize identifiers. No descriptions, URLs or contact fields are exported.
 
-The opt-in context rejects empty partitions, unresolved commits and more than 50,000 rows. DuckDB validates all ordered rows before the manifest is published by rename. The manifest contains the schema version, provider, UTC date, maximum commit time, counts and file checksum. Each replay checks the in-memory manifest reference, checksum and current PostgreSQL partition in an isolated DuckDB table. A policy change, corruption or changed evidence invalidates the batch on replay. The temporary directory is removed on normal or exceptional context exit.
+| Version 2 file | Contents | Validation |
+| --- | --- | --- |
+| Bronze | Source and run identifiers, SHA-256 of listing ID, run start and commit in UTC epoch microseconds | Compare projected metadata with every eligible PostgreSQL receipt |
+| Silver | Typed UUIDs including job identity, listing hash and timezone-aware timestamps | Round-trip identifiers and integer microseconds for every row |
+| Gold | UTC commit date, receipt count, distinct source-listing pairs, jobs, sources and commit watermark | Aggregate Silver in DuckDB and compare with independent sets from PostgreSQL |
+
+Two boards may share a job. A scan started before midnight belongs to the day of commit. These counts describe the fixture receipt population only. Bronze cannot reconstruct original response bodies. Version history, skill trends and regional market reporting require additional evidence.
+
+The opt-in context rejects empty partitions, unresolved commits and more than 50,000 rows. DuckDB validates all three files before manifest publication by rename. The manifest contains the schema version, provider, UTC date, maximum commit time, counts and a checksum for each file. Replay checks the in-memory manifest reference, all checksums and current PostgreSQL evidence. A failed check invalidates the entire batch. Normal and exceptional context exit remove the temporary directory.
 
 Migration 0012 excludes every pre-existing receipt run because earlier policy history is unknown. A PostgreSQL trigger records affected Lever run IDs when policy, kind or URL changes. Restoring the previous value does not remove exclusions. Rebuilding the partition omits those runs and retains unaffected boards. The benchmark changes one source policy to null and back, then repeats the audit. No source jobs or observations are deleted. Registration expiry independently prevents access while the source is ineligible.
 
 Stop exports before downgrading to 0011. Downgrade drops the trigger and exclusion table. Keep older exporters disabled. Upgrading again quarantines all existing receipt runs, including those previously allowed. To exercise this on a disposable database, run the scheduled collection integration test, downgrade to 0011, upgrade to head and verify that both receipt runs appear in fixture_export_blocks.
 
-This single-process exercise does not provide encrypted archival, immediate physical deletion, crash cleanup, backup restoration controls or per-source retention. A reader rechecks access at replay time. Keep it disabled for live data. The 50,000-row cap cannot cover a full day at the target rate.
+The fixture prototype does not provide encrypted archival, immediate physical deletion, crash cleanup of temporary directories, backup restoration controls or per-source retention. A reader rechecks access at replay time. Keep it disabled for live data. The 50,000-row cap cannot cover a full day at the target rate.
+
+### Restart recovery for small fixture partitions
+
+Migration 0013 adds an opt-in PostgreSQL checkpoint. The content key hashes the schema version, provider, UTC day and sorted canonical receipt rows. Publication locks source rows in ID order, rechecks eligibility and commits the manifest and three Parquet byte arrays together after replay verification. The API never overwrites an existing key. A repeat publish checks the existing bytes. Readers require the current eligible partition to match exactly. A later receipt makes an old key stale. Republish the current day to obtain a new key.
+
+An insertion into the exclusion ledger deletes whole mixed-source checkpoints containing the affected source. Rebuild permitted derivatives from current receipts. This logical deletion cannot erase backup copies. Before downgrading to 0012 stop checkpoint users. Downgrade drops stored batches and the purge trigger while retaining the run exclusions. Rebuild eligible checkpoints after upgrade.
+
+Run this in a fresh shell. It creates a unique disposable project and restarts only its PostgreSQL container. The second test uses a new process and verifies the server start time is later than the receipt commit.
+
+```powershell
+$env:COMPOSE_PROJECT_NAME = 'capacity' + [guid]::NewGuid().ToString('N')
+$env:POSTGRES_PASSWORD = [guid]::NewGuid().ToString('N')
+$env:POSTGRES_DB = 'careerops'
+$env:POSTGRES_USER = 'careerops'
+try {
+    docker compose --profile test build checks migrate
+    if ($LASTEXITCODE) { throw 'Build failed' }
+    docker compose run --rm migrate
+    if ($LASTEXITCODE) { throw 'Migration failed' }
+    docker compose run --rm --no-deps -e POSTGRES_PASSWORD -e POSTGRES_HOST=postgres -e POSTGRES_DB -e POSTGRES_USER -e CHECKPOINT_STEP=publish checks python -m pytest -s -q -p no:cacheprovider tests/checkpoint_recovery.py::test_publish
+    if ($LASTEXITCODE) { throw 'Publish failed' }
+    docker compose restart postgres
+    if ($LASTEXITCODE) { throw 'Restart failed' }
+    docker compose up --wait postgres
+    if ($LASTEXITCODE) { throw 'Database unavailable' }
+    docker compose run --rm --no-deps -e POSTGRES_PASSWORD -e POSTGRES_HOST=postgres -e POSTGRES_DB -e POSTGRES_USER -e CHECKPOINT_STEP=recover checks python -m pytest -s -q -p no:cacheprovider tests/checkpoint_recovery.py::test_recover
+    if ($LASTEXITCODE) { throw 'Recovery failed' }
+} finally {
+    docker compose down --volumes
+}
+```
 
 The current command runs three phases in one database. It advances only queue eligibility and replenishes a fixed allowance of 120 synthetic requests per phase after checking that an exhausted quota blocks reservations. PostgreSQL commit timestamps remain real. The replay repeats every listing. The final phase replaces ID 0 with ID 250 on each board, using distinct titles and URLs. This represents new openings, not changed-ID republications.
 
