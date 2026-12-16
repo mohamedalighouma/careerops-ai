@@ -37,6 +37,7 @@ from backend.schema import (
     jobs,
     scan_queue,
     scan_quotas,
+    source_registrations,
     sources,
 )
 
@@ -817,6 +818,24 @@ def _dispatch_test(
     assert capture_commits(engine) == 2 * ROWS
     lag = measure_pressure(engine)
     assert lag.export_lag_seconds > 0
+    # Keep both grants active while withdrawing registry evidence one board at a time.
+    owners = sa.select(source_registrations.c.company_id).where(
+        source_registrations.c.source_id.in_(first.outcomes)
+    )
+    with engine.connect() as conn:
+        targets = list(conn.scalars(owners))
+    assert len(targets) == 2
+    for index, owner in enumerate(targets):
+        with engine.begin() as conn:
+            conn.execute(
+                companies.update().where(companies.c.id == owner).values(active=False)
+            )
+        assert (measure_pressure(engine).export_lag_seconds > 0) == (index == 0)
+    with engine.begin() as conn:
+        conn.execute(
+            companies.update().where(companies.c.id.in_(targets)).values(active=True)
+        )
+    assert measure_pressure(engine).export_lag_seconds > 0
     publish()
     assert measure_pressure(engine).export_lag_seconds == 0
     limits = Pressure(5000, 60, 0)

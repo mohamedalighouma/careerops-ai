@@ -1,5 +1,7 @@
 # Offline acquisition capacity
 
+The dispatch regression withdraws two registry owners while retaining export grants. Pressure follows the oldest uncovered receipt among currently registered sources. Withdrawal does not delete observations or relax archive checks. A mixed partition containing a denied source can still require operator intervention before publishing eligible peers.
+
 ## Competing dispatchers
 
 Use the dispatch drill below with FIXTURE_WINDOW=contention and then contention_requests, each in a fresh disposable project. On 2026-12-16 two dispatchers with two slots each held three distinct leases. Both runs consumed 18 mock requests, recorded 750 observations and left 17 boards due with no leases. Remaining requests and credits were (6, 0) in 2.06 s and (0, 6) in 2.10 s. These tests inject zero pressure to isolate quota enforcement.

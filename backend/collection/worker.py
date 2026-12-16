@@ -13,7 +13,12 @@ import sqlalchemy as sa
 
 from backend.collection.lever import Lever
 from backend.collection.planning import Cadence, interval
-from backend.collection.reservations import MAX_ATTEMPTS, Lease, reserve
+from backend.collection.reservations import (
+    MAX_ATTEMPTS,
+    Lease,
+    registered_sources,
+    reserve,
+)
 from backend.collection.service import collect
 from backend.schema import (
     fixture_checkpoint_runs,
@@ -163,15 +168,16 @@ def measure_pressure(engine: sa.Engine) -> Pressure:
     runs = ingestion_runs.c
     now = sa.func.statement_timestamp()
     eligible = sa.and_(sources.c.kind == "lever", sources.c.policy == "fixtures only")
-    pending = (
+    uncovered = (
         sa.select(
+            runs.source_id,
             sa.func.min(
                 sa.func.coalesce(
                     fixture_observations.c.committed_at,
                     runs.finished_at,
                     runs.started_at,
                 )
-            )
+            ).label("oldest"),
         )
         .select_from(fixture_observations.join(ingestion_runs).join(sources))
         .where(
@@ -182,6 +188,14 @@ def measure_pressure(engine: sa.Engine) -> Pressure:
             ~sa.exists().where(fixture_export_blocks.c.run_id == runs.id),
             ~sa.exists().where(fixture_checkpoint_runs.c.run_id == runs.id),
         )
+        .group_by(runs.source_id)
+        .cte("uncovered")
+        .prefix_with("MATERIALIZED")
+    )
+    targets = sa.select(uncovered.c.source_id).correlate(None)
+    pending = (
+        sa.select(sa.func.min(uncovered.c.oldest))
+        .where(uncovered.c.source_id.in_(registered_sources(targets)))
         .scalar_subquery()
     )
     errors = (

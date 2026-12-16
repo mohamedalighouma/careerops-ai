@@ -1,5 +1,7 @@
 # Resume checkpoint · 2026-12-16 01:10 UTC
 
+#50 correction · verify fresh CI and review after filtering unregistered export backlog. The original review finding applies to 175e11c.
+
 CO-010 · #49 merged into 4fd116e. Check CI and independent review for codex/co-010-pressure-review. Next reconcile adaptive cadence. The [three-hour #31 run](https://github.com/mohamedalighouma/careerops-ai/issues/31#issuecomment-7756453587) finished and its disposable stack was removed. Earlier running-test instructions below are historical.
 
 CO-010 · #48 merged at 13b9d23. Recheck exact-head CI and independent review for codex/co-010-wave-review. Next reconcile measured pressure with the reviewed dispatcher. Preserve the running 23:00–02:00 UTC synthetic test until terminal.

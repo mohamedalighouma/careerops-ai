@@ -1,5 +1,9 @@
 # Progress and agent handoff
 
+## 2026-12-16 · #50 Registration review correction
+
+With both registry owners withdrawn and export grants still active, the dispatch regression initially reported one second of lag. After checking current registration for uncovered sources, lag persisted with one owner, cleared with neither and returned upon restoration. FIXTURE_WINDOW=dispatch passed in 5.01 s. Ruff, pytest -q (119), reporting unittest (15), PostgreSQL integrations (20), migration round trip and worker death passed. No change to archive denial, DDL, costs or live access. Next request independent review of the corrected head.
+
 ## 2026-12-16 · CO-010 Measured dispatch pressure
 
 #49 merged at 4fd116e with [green main CI](https://github.com/mohamedalighouma/careerops-ai/actions/runs/49749356409). Added PostgreSQL latency, export lag and recent failure checks before each fixture wave. Ruff, pytest -q (119), reporting unittest (15), six PostgreSQL suites (20), Alembic downgrade 0011 and upgrade 0015 with drift checks passed. Dispatch took 6.31 s, worker crash 2.26 s. Legacy indexing, restore and both [quota drills](docs/engineering/CAPACITY.md#competing-dispatchers) passed. No live calls or spending. Stop dispatcher before rollback to 0014. Next verify CI and independent review, then reconcile adaptive cadence.
