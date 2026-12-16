@@ -12,7 +12,12 @@ import duckdb
 import sqlalchemy as sa
 
 from backend.collection.reservations import registered_sources
-from backend.schema import fixture_export_blocks, fixture_observations, ingestion_runs
+from backend.schema import (
+    fixture_export_blocks,
+    fixture_observations,
+    ingestion_runs,
+    sources,
+)
 
 _LIMIT = 50000
 _Receipt = tuple[str, str, str, str, int, int]
@@ -51,6 +56,10 @@ def _snapshot(engine: sa.Engine | sa.Connection, day: date) -> list[_Receipt]:
     targets = sa.select(partition.c.source_id).distinct().correlate(None)
     eligible = (
         registered_sources(targets)
+        .where(
+            sources.c.fixture_export_until > sa.func.statement_timestamp(),
+            sa.func.isfinite(sources.c.fixture_export_until),
+        )
         .distinct()
         .cte("eligible")
         .prefix_with("MATERIALIZED")
@@ -214,3 +223,23 @@ def fixture_batch(
         raise PermissionError("Fixture archive disabled")
     with TemporaryDirectory(prefix="careerops-") as directory:
         yield _FixtureBatch(engine, day, Path(directory))
+
+
+def expire_fixture_exports(engine: sa.Engine, *, enabled: bool = False) -> int:
+    """Retire expired grants and purge affected checkpoints in one transaction."""
+    if enabled is not True:
+        raise PermissionError("Fixture cleanup disabled")
+    deadline = sources.c.fixture_export_until
+    with engine.begin() as conn:
+        return conn.execute(
+            sources.update()
+            .where(
+                sources.c.kind == "lever",
+                deadline.is_not(None),
+                sa.or_(
+                    deadline <= sa.func.statement_timestamp(),
+                    ~sa.func.isfinite(deadline),
+                ),
+            )
+            .values(fixture_export_until=None)
+        ).rowcount

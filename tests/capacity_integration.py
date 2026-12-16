@@ -114,6 +114,14 @@ def test_short_capacity() -> None:
         fixtures[source] = http.MockTransport(respond)
         with engine.begin() as conn:
             conn.execute(
+                sources.update()
+                .where(sources.c.id == source)
+                .values(
+                    fixture_export_until=sa.func.statement_timestamp()
+                    + sa.text("interval '1 day'")
+                )
+            )
+            conn.execute(
                 scan_queue.insert().values(
                     source_id=source,
                     provider="lever",

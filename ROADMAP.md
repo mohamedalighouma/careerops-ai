@@ -1,5 +1,7 @@
 # Roadmap — V1 → V1.5 → V2
 
+CO-018 / #40 · Fixture expiry, interrupted logical restore and quarantine after grant renewal tested. Next verify worker death before and after commit. No production recovery claim.
+
 CO-018 / #40 · Three Parquet layers and bounded fixture checkpoint restart tested. Backup quarantine, retention and crash recovery still need separate review. Keep #31 open.
 
 #31 after #44 · Temporary Parquet and exclusions integrated. [History and hourly measurement](docs/engineering/CAPACITY.md) require a complete independent audit before acceptance. Durable layered checkpoints remain separate.

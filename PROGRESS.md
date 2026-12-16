@@ -1,5 +1,9 @@
 # Progress and agent handoff
 
+## 2026-12-16 · CO-018 fixture expiry and restore quarantine (#31, #40)
+
+Verified #46 on main 5be5ab2, push CI 49694485210 and reporter passed. Migration 0014 requires finite future export deadlines. Ruff check and format --check passed. python -m pytest -q passed 118 tests and python -m unittest discover -s reporting passed 15. Compose passed 20 PostgreSQL tests, Alembic check before and after the 0011 round trip, zero unblocked prior receipts, downgrade base and upgrade head. [Capacity commands](docs/engineering/CAPACITY.md) passed restart publish/recover, expiry, missing deadline and the short run (15,000 receipts, 5,020 distinct pairs, 14,250 receipts after exclusion). pwsh -NoProfile -File tests/fixture_restore.ps1 passed both tests and verified rollback after injected failure. Temporary stacks removed. No live data or external cost. Downgrade to 0013 preserves exclusions but removes deadline enforcement. Keep exporters disabled. Next test worker crashes around commit.
+
 ## 2026-12-16 · CO-018 fixture layers and restart recovery (#31, #40)
 
 Verified #45 on main bf2a9b3 with successful push CI 49693139902. Added temporary Bronze, Silver and Gold Parquet validation and opt-in migration 0013 checkpoints. Ruff check and format --check passed. python -m pytest -q passed 118 tests, unittest discover -s reporting passed 15, and Docker Compose passed 20 PostgreSQL tests. Alembic check passed before and after the 0011 round trip with zero unblocked prior receipts. Downgrade to base and upgrade head passed. Both [restart checks](docs/engineering/CAPACITY.md#restart-recovery-for-small-fixture-partitions) passed with key 2b8be367b0c44bbeefa5766c0ab01033b46de83c0ca7de6ef84e704303a8a1b4. Two unique disposable stacks removed. No live data or external cost. Downgrading to 0012 discards stored checkpoints. Next test quarantine of restored backups. Sustained measurement uses an earlier pinned fixture image.

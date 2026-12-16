@@ -22,6 +22,7 @@ sources = sa.Table(
     sa.Column("kind", sa.Text, nullable=False),
     sa.Column("url", sa.Text, nullable=False, unique=True),
     sa.Column("policy", sa.Text),
+    timestamp("fixture_export_until", optional=True),
     timestamp("last_success_at", optional=True),
     sa.Column("cursor", sa.Text),
     sa.Column("priority", sa.Integer),
