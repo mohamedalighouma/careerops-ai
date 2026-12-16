@@ -1,7 +1,7 @@
 """Pure capacity estimates. A plan grants no collection rights."""
 
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from enum import IntEnum
 
 
@@ -74,3 +74,45 @@ def allocate(
                 counts[tier] += 1
                 break
     return tuple(counts), cursor
+
+
+_SCHEMA_ERRORS = frozenset(
+    {
+        "invalid_response",
+        "invalid_page",
+        "invalid_listing",
+        "malformed_json",
+        "duplicate_id",
+        "request_budget",
+    }
+)
+
+
+def next_scan(
+    cadence: Cadence,
+    seed: int,
+    now: datetime,
+    requested: datetime,
+    error: str | None,
+    seen: int,
+    prior: list[tuple[str | None, int]],
+    retry_seconds: int | None,
+) -> tuple[datetime, bool]:
+    """Newest history first. Never shorten the requested or tier delay."""
+    floor = interval(cadence, seed % (6 * cadence + 1))
+    delay = floor
+    suspend = error == "access_denied" or retry_seconds is None
+    if error:
+        failures = 0
+        for reason, _ in prior[:2]:
+            if reason is None:
+                break
+            failures += 1
+        delay = max(
+            floor * (2 ** (1 + failures)), timedelta(seconds=retry_seconds or 0)
+        )
+        if error in _SCHEMA_ERRORS and prior and prior[0][0] in _SCHEMA_ERRORS:
+            suspend = True
+    elif seen == 0 and prior and prior[0] == (None, 0):
+        delay = floor * 2
+    return max(requested, now + delay), suspend

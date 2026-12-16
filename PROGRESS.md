@@ -1,5 +1,9 @@
 # Progress and agent handoff
 
+## 2026-12-16 · CO-010 Adaptive fixture scheduling
+
+#50 merged at 2293558 with [green main CI](https://github.com/mohamedalighouma/careerops-ai/actions/runs/49755864710). Added bounded failure backoff, consecutive empty scan delay, access and malformed-response suspension, numeric and HTTP-date Retry-After handling. Ruff check and format, pytest -q (137), reporting unittest (15), PostgreSQL suites (20), Alembic downgrade 0011 and upgrade 0015 with both drift checks passed. CHECKPOINT_STEP=cadence passed in 0.94 s. FIXTURE_WINDOW=dispatch passed in 4.80 s with 2,000 receipts. No new DDL, live access or spending. To roll back revert the scheduling change and review existing suspensions manually. Next verify CI and independent review.
+
 ## 2026-12-16 · #50 Registration review correction
 
 With both registry owners withdrawn and export grants still active, the dispatch regression initially reported one second of lag. After checking current registration for uncovered sources, lag persisted with one owner, cleared with neither and returned upon restoration. FIXTURE_WINDOW=dispatch passed in 5.01 s. Ruff, pytest -q (119), reporting unittest (15), PostgreSQL integrations (20), migration round trip and worker death passed. No change to archive denial, DDL, costs or live access. Next request independent review of the corrected head.

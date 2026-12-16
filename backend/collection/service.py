@@ -10,7 +10,8 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 
 from backend.collection import Adapter, IncompleteScan, Posting
-from backend.collection.lever import Lever
+from backend.collection.lever import DeferredScan, Lever
+from backend.collection.planning import Cadence, next_scan
 from backend.collection.reservations import (
     MAX_ATTEMPTS,
     Lease,
@@ -91,10 +92,13 @@ def collect(
         started = datetime.now(UTC)
         candidates: list[dict[str, object]] = []
         error = None
+        retry_seconds = 0
         try:
             listings = adapter.scan()
         except IncompleteScan as exc:
             error = str(exc)
+            if isinstance(exc, DeferredScan):
+                retry_seconds = exc.seconds
             listings = []
         else:
             applied = _apply(
@@ -112,6 +116,30 @@ def collect(
                 .values(last_success_at=observed, cursor=observed.isoformat())
             )
         status = "failed" if error is not None else "succeeded"
+        suspend = False
+        if lease is not None and next_due is not None:
+            prior = []
+            if error or not listings:
+                prior = conn.execute(
+                    sa.select(
+                        ingestion_runs.c.error_code, ingestion_runs.c.records_seen
+                    )
+                    .where(ingestion_runs.c.source_id == source.id)
+                    .order_by(
+                        ingestion_runs.c.started_at.desc(), ingestion_runs.c.id.desc()
+                    )
+                    .limit(2)
+                ).all()
+            next_due, suspend = next_scan(
+                tuple(Cadence)[schedule.tier],
+                source.id.int,
+                conn.scalar(sa.select(sa.func.clock_timestamp())),
+                next_due,
+                error,
+                len(listings),
+                prior,
+                retry_seconds,
+            )
         run_id = conn.scalar(
             ingestion_runs.insert()
             .returning(ingestion_runs.c.id)
@@ -130,6 +158,12 @@ def collect(
             and not complete(conn, lease, next_due)
         ):
             raise RuntimeError("Lease completion rejected")
+        if suspend:
+            conn.execute(
+                scan_queue.update()
+                .where(scan_queue.c.source_id == source.id)
+                .values(enabled=False)
+            )
         if candidates:
             conn.execute(
                 republication_candidates.insert(),
