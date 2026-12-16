@@ -1,5 +1,9 @@
 # Lever fixture adapter
 
+### Scheduled provider delays
+
+A scheduled 429 stops the scan immediately. A missing Retry-After sets a 60-second cooldown. Invalid or unsupported delays suspend the provider pending review. Migration gh02 stores these controls on scan_quotas. A shorter delay cannot shorten the existing deadline. The cooldown commits before recording the failed run so it survives rejected lease completion. Existing reservations remain charged. New reservations and scheduled page or retry requests check the shared state. Requests already in flight cannot be recalled. Downgrade loses cooldown and suspension state. Stop workers first and restore restrictions before restarting.
+
 ### Complete fixture responses
 
 Offset scans require a terminal empty page. Optional X-Total-Count values must agree across pages and match the final number of unique postings. This is a synthetic fixture convention. A count alone never ends pagination. Conflicting continuation headers, duplicate JSON keys, nonstandard numeric constants, unsupported content coding or a mismatched Content-Length fail the scan. Use plain JSON and measure body length in bytes. Failed scans cannot add missing observations. Request, page-size and retry budgets require integers.
@@ -25,7 +29,7 @@ scans are ignored. Failed scans may be retried. The source URL is the board iden
   Any nonempty page advances by its actual count. Only an empty JSON array
   completes a scan. Duplicate IDs, malformed pages, oversized responses (over
   2 MB per fixture), permanent failures and exhausted budgets invalidate the scan.
-  Retry transport errors, 429 and 500/502/503/504 twice by default with exponential
+  For unscheduled fixtures retry transport errors, 429 and 500/502/503/504 twice by default with exponential
   backoff and jitter. Respect numeric Retry-After up to 30 seconds. Defer the
   whole scan on unsupported or longer delays.
 - A per-source row lock serializes bounded fixture scans. After validation,

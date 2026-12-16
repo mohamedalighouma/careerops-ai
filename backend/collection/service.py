@@ -10,15 +10,18 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 
 from backend.collection import Adapter, IncompleteScan, Posting
-from backend.collection.lever import DeferredScan, Lever
+from backend.collection.lever import Lever
 from backend.collection.planning import Cadence, next_scan
 from backend.collection.recruitee import Recruitee
 from backend.collection.reservations import (
     MAX_ATTEMPTS,
     Lease,
     complete,
+    defer_provider,
+    provider_ready,
     registered_sources,
 )
+from backend.collection.retry import DeferredScan, ProviderDelay
 from backend.provenance import record_observation
 from backend.schema import (
     fixture_observations,
@@ -29,6 +32,45 @@ from backend.schema import (
     scan_queue,
     sources,
 )
+
+
+def _lock_source(
+    conn: sa.Connection, adapter: Adapter, lease: Lease | None, observed: datetime
+) -> tuple[sa.Row, sa.Row | None]:
+    source = conn.execute(
+        sa.select(sources).where(sources.c.url == adapter.url).with_for_update()
+    ).one()
+    if source.kind != adapter.kind:
+        raise ValueError("Source kind mismatch")
+    schedule = conn.execute(
+        sa.select(scan_queue)
+        .where(scan_queue.c.source_id == source.id)
+        .with_for_update()
+    ).one_or_none()
+    if source.policy != "fixtures only":
+        raise ValueError("Fixture policy required")
+    if (schedule is not None or lease is not None) and (
+        schedule is None
+        or lease is None
+        or not schedule.enabled
+        or schedule.provider != source.kind
+        or lease.source_id != source.id
+        or schedule.token != lease.token
+        or schedule.expires_at is None
+        or schedule.expires_at <= conn.scalar(sa.select(sa.func.clock_timestamp()))
+    ):
+        raise ValueError("Current lease required")
+    if lease is not None and not conn.scalar(
+        sa.select(registered_sources(source.id).exists())
+    ):
+        raise ValueError("Current registration required")
+    if (
+        lease is not None
+        and source.last_success_at
+        and source.last_success_at >= observed
+    ):
+        raise ValueError("Stale scheduled observation")
+    return source, schedule
 
 
 def collect(
@@ -53,49 +95,36 @@ def collect(
     ):
         raise ValueError("Invalid reserved adapter budget")
     observed = observed.astimezone(UTC)
-    with engine.begin() as conn:
+    with engine.connect() as conn:
         conn.execute(
             insert(sources)
             .values(kind=adapter.kind, url=adapter.url, policy="fixtures only")
             .on_conflict_do_nothing(index_elements=[sources.c.url])
         )
-        source = conn.execute(
-            sa.select(sources).where(sources.c.url == adapter.url).with_for_update()
-        ).one()
-        if source.kind != adapter.kind:
-            raise ValueError("Source kind mismatch")
-        schedule = conn.execute(
-            sa.select(scan_queue)
-            .where(scan_queue.c.source_id == source.id)
-            .with_for_update()
-        ).one_or_none()
-        if source.policy != "fixtures only":
-            raise ValueError("Fixture policy required")
-        if (schedule is not None or lease is not None) and (
-            schedule is None
-            or lease is None
-            or not schedule.enabled
-            or schedule.provider != source.kind
-            or lease.source_id != source.id
-            or schedule.token != lease.token
-            or schedule.expires_at is None
-            or schedule.expires_at <= conn.scalar(sa.select(sa.func.clock_timestamp()))
-        ):
-            raise ValueError("Current lease required")
-        if lease is not None and not conn.scalar(
-            sa.select(registered_sources(source.id).exists())
-        ):
-            raise ValueError("Current registration required")
+        source, schedule = _lock_source(conn, adapter, lease, observed)
         if source.last_success_at and source.last_success_at >= observed:
-            if lease is not None:
-                raise ValueError("Stale scheduled observation")
             return "ignored"
         started = datetime.now(UTC)
         candidates: list[dict[str, object]] = []
         error = None
         retry_seconds = 0
         try:
-            listings = adapter.scan()
+            if lease is not None and isinstance(adapter, Lever):
+
+                def check_request() -> None:
+                    if not provider_ready(conn, source.kind):
+                        raise IncompleteScan("provider_paused")
+                    if schedule.expires_at <= conn.scalar(
+                        sa.select(sa.func.clock_timestamp())
+                    ) or not conn.scalar(
+                        sa.select(registered_sources(source.id).exists())
+                    ):
+                        raise IncompleteScan("registration_expired")
+
+                check_request()
+                listings = adapter.scan(scheduled=True, before_followup=check_request)
+            else:
+                listings = adapter.scan()
             partial = source.kind in {"ashby", "recruitee"}
             if not partial and source.last_success_at is not None:
                 # Reject a drop of at least 75% in visible listings. Count only
@@ -152,6 +181,11 @@ def collect(
             error = str(exc)
             if isinstance(exc, DeferredScan):
                 retry_seconds = exc.seconds
+            if lease is not None and isinstance(exc, ProviderDelay):
+                # Retain provider throttling even if this lease expires before completion.
+                defer_provider(conn, source.kind, exc.seconds)
+                conn.commit()
+                source, schedule = _lock_source(conn, adapter, lease, observed)
             listings = []
         else:
             applied = _apply(
@@ -233,6 +267,7 @@ def collect(
                     for key, job in applied
                 ],
             )
+        conn.commit()
         return status
 
 

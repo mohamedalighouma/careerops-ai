@@ -178,6 +178,8 @@ scan_quotas = sa.Table(
     sa.Column("provider", sa.Text, primary_key=True),
     sa.Column("requests", sa.Integer, nullable=False),
     sa.Column("credits", sa.Integer, nullable=False),
+    timestamp("retry_until", optional=True),
+    sa.Column("suspended", sa.Boolean, nullable=False, server_default=sa.false()),
     sa.Column("cursor", sa.Integer, nullable=False, server_default="0"),
     sa.CheckConstraint(
         "requests >= 0 AND credits >= 0 AND cursor BETWEEN 0 AND 9",

@@ -229,6 +229,11 @@ def test_cadence() -> None:
             assert active == enabled and token is None
 
     scan(http.Response(429, headers={"Retry-After": "14400"}), 14400)
+    with engine.begin() as conn:
+        assert conn.scalar(sa.select(scan_quotas.c.retry_until)) > datetime.now(
+            UTC
+        ) + timedelta(hours=3)
+        conn.execute(scan_quotas.update().values(retry_until=sa.func.now()))
     now = datetime.now(UTC).replace(microsecond=0)
     scan(
         http.Response(

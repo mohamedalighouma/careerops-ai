@@ -506,14 +506,17 @@ def test_partial_lists_never_imply_absence(kind: str) -> None:
                 )
             }
 
+    # An 80% drop would reject an authoritative full-board scan.
+    omitted = {"101": "Platform", "103": "Ops", "104": "Cloud", "105": "Linux"}
     for day in (0, 1):
-        scan(day, {"101": "Platform", "102": "SRE"})
+        scan(day, {**omitted, "102": "SRE"})
     before = state()
     assert before["101"].status == "ACTIVE"
     for day in (2, 6):
         scan(day, {"102": f"SRE {day}"})
         current = state()
-        assert current["101"] == before["101"]
+        for key in omitted:
+            assert current[key] == before[key]
         assert current["102"].job_id == before["102"].job_id
         assert current["102"].title == f"SRE {day}"
         assert current["102"].last_seen_at == stamp + timedelta(days=day)

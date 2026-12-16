@@ -446,7 +446,7 @@ def test_scheduled_collection(monkeypatch: pytest.MonkeyPatch) -> None:
     make_due()
     responses = iter(
         [
-            http.Response(429),
+            http.Response(503),
             http.Response(
                 200, json=[ROW | {"hostedUrl": "https://jobs.lever.co/scheduled/a"}]
             ),
@@ -709,12 +709,7 @@ def test_discovery_coverage() -> None:
     engine.dispose()
 
 
-@pytest.mark.parametrize(
-    "size,remaining,error", [(2, 0, "unexpected_empty"), (4, 1, "unexpected_shrink")]
-)
-def test_scheduled_board_disappearance(size: int, remaining: int, error: str) -> None:
-    engine = sa.create_engine(database_url())
-    stamp = datetime.now(UTC) - timedelta(hours=1)
+def _scheduled_board(engine: sa.Engine, stamp: datetime, size: int):
     siren = f"00555557{size}"
     board = f"https://jobs.lever.co/empty-check-{size}"
     with engine.begin() as conn:
@@ -751,6 +746,18 @@ def test_scheduled_board_disappearance(size: int, remaining: int, error: str) ->
                 source_id=source, provider="lever", tier=0, due_at=stamp, enabled=True
             )
         )
+
+    return source
+
+
+@pytest.mark.parametrize(
+    "size,remaining,error", [(2, 0, "unexpected_empty"), (4, 1, "unexpected_shrink")]
+)
+def test_scheduled_board_disappearance(size: int, remaining: int, error: str) -> None:
+    engine = sa.create_engine(database_url())
+    stamp = datetime.now(UTC) - timedelta(hours=1)
+    source = _scheduled_board(engine, stamp, size)
+    board = f"https://jobs.lever.co/empty-check-{size}"
 
     def run(rows):
         with engine.begin() as conn:
@@ -819,5 +826,97 @@ def test_scheduled_board_disappearance(size: int, remaining: int, error: str) ->
                 .where(ingestion_runs.c.source_id == source)
             )
             == size
+        )
+    engine.dispose()
+
+
+def test_shared_provider_delay(monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.collection.reservations import defer_provider
+
+    engine = sa.create_engine(database_url())
+    stamp = datetime.now(UTC) - timedelta(hours=1)
+    first, second = (_scheduled_board(engine, stamp, n) for n in (6, 8))
+    with engine.begin() as conn:
+        leases = {
+            lease.source_id: lease
+            for lease in reserve(
+                conn, "lever", slots=2, source_ids=frozenset((first, second))
+            )
+        }
+    calls = []
+
+    def throttle(request):
+        calls.append(request.url.path)
+        return http.Response(429)
+
+    def attempt(source, n):
+        adapter = Lever(
+            f"empty-check-{n}", http.MockTransport(throttle), requests=6, retries=1
+        )
+        return collect(
+            engine,
+            adapter,
+            datetime.now(UTC),
+            lease=leases[source],
+            next_due=datetime.now(UTC) + timedelta(hours=1),
+        )
+
+    with monkeypatch.context() as patch:
+        patch.setattr(service, "complete", lambda *args: False)
+        with pytest.raises(RuntimeError, match="completion rejected"):
+            attempt(first, 6)
+    assert attempt(second, 8) == "failed"
+    assert len(calls) == 1
+    with engine.begin() as conn:
+        quota = scan_quotas.c
+        lever = quota.provider == "lever"
+        deadline = conn.scalar(sa.select(quota.retry_until).where(lever))
+        assert deadline > datetime.now(UTC) + timedelta(seconds=45)
+        defer_provider(conn, "lever", 1)
+        assert conn.scalar(sa.select(quota.retry_until).where(lever)) == deadline
+        conn.execute(
+            scan_queue.update()
+            .where(scan_queue.c.source_id == second)
+            .values(due_at=stamp)
+        )
+        assert reserve(conn, "lever", slots=1, source_ids=frozenset([second])) == []
+        assert conn.scalar(sa.select(quota.credits).where(lever)) == 12
+        assert (
+            conn.scalar(
+                sa.select(ingestion_runs.c.error_code).where(
+                    ingestion_runs.c.source_id == second
+                )
+            )
+            == "provider_paused"
+        )
+        conn.execute(scan_quotas.update().where(lever).values(retry_until=stamp))
+        (lease,) = reserve(conn, "lever", slots=1, source_ids=frozenset([second]))
+
+    def pause_after_page(request):
+        calls.append(request.url.path)
+        with engine.begin() as writer:
+            defer_provider(writer, "lever", None)
+        item = ROW | {"hostedUrl": "https://jobs.lever.co/empty-check-8/a"}
+        return http.Response(200, json=[item])
+
+    adapter = Lever(
+        "empty-check-8", http.MockTransport(pause_after_page), requests=6, retries=1
+    )
+    now = datetime.now(UTC)
+    assert (
+        collect(engine, adapter, now, lease=lease, next_due=now + timedelta(hours=1))
+        == "failed"
+    )
+    assert len(calls) == 2
+    with engine.connect() as conn:
+        assert conn.scalar(sa.select(quota.suspended).where(lever))
+        assert (
+            conn.scalar(
+                sa.select(sources.c.last_success_at).where(sources.c.id == second)
+            )
+            is None
+        )
+        assert not conn.scalar(
+            sa.select(sa.exists().where(job_sources.c.source_id == second))
         )
     engine.dispose()

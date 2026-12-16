@@ -1,5 +1,13 @@
 # Progress and agent handoff
 
+## 2026-12-16 · #31 Scheduled cooldown after partial-list correction
+
+Integrated #57 and local 98b8777. Added a one-of-five response test for Ashby and Recruitee. Each returned job updates while all four omitted records remain unchanged. Ruff check and format, pytest -q (248), reporting unittest (15), Docker PostgreSQL suites (30), Alembic downgrade 0011 and upgrade gh02 passed, zero reopened receipts. fixture_restore.ps1 passed. No live access or spending. Stop workers before downgrading to gh01 and restore the matching guard. Queue after #58.
+
+## 2026-12-16 · #31 Scheduled Lever provider cooldown
+
+Migration gh02 stores provider retry deadlines and suspension. Verified durable throttling despite a rejected lease completion, no request from a second reserved board, no additional charge during cooldown, and interruption between pages without partial writes. Ruff and format passed, pytest -q 248, reporting unittest 15 and six PostgreSQL suites 28. Alembic downgrade 0011 and upgrade gh02 passed, zero reopened receipts. Disposable cadence and fixture_restore.ps1 passed. FIXTURE_WINDOW=degraded recorded 5,000 / 4,000 / 5,000 observations across baseline, four faults and recovery. No live access or spending. Stop scheduled workers before rollback to gh01 because downgrade loses provider limits. Restore matching code and guard and verify limits before restart.
+
 ## 2026-12-16 · #31 Reconcile partial responses with drop detection
 
 Retained #57 upserts and excluded both partial providers from full-board drop checks. Ruff check and format, pytest -q (248), reporting unittest (15), Docker PostgreSQL suites (29), Alembic downgrade 0011 and upgrade gh01 passed with zero reopened receipts. No new migration or spending. Revert drop detection separately from the partial-response fix. Queue after #57.
