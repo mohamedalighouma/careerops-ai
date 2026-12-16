@@ -12,6 +12,7 @@ from sqlalchemy.dialects.postgresql import insert
 from backend.collection import Adapter, IncompleteScan, Posting
 from backend.collection.lever import DeferredScan, Lever
 from backend.collection.planning import Cadence, next_scan
+from backend.collection.recruitee import Recruitee
 from backend.collection.reservations import (
     MAX_ATTEMPTS,
     Lease,
@@ -95,7 +96,10 @@ def collect(
         retry_seconds = 0
         try:
             listings = adapter.scan()
-            if any(item.updated_at is not None for item in listings):
+            if listings and (
+                isinstance(adapter, Recruitee)
+                or any(item.updated_at is not None for item in listings)
+            ):
                 by_id = {item.external_id: item for item in listings}
                 if any(
                     item.updated_at is not None and item.updated_at > observed

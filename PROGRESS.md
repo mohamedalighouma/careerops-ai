@@ -1,5 +1,9 @@
 # Progress and agent handoff
 
+## 2026-12-16 · #31 Ashby, Recruitee and SmartRecruiters fixture collection
+
+Reconciled the three fixture adapters with the isolated Greenhouse tree. Added PostgreSQL checks for replay, incomplete Ashby snapshots, omitted Recruitee revisions and SmartRecruiters detail conflicts after a changed first row. Each preserves the complete prior state and recovers with stable job IDs. Ruff and format passed, pytest -q 240 and reporting unittest 15 passed. Six disposable PostgreSQL suites passed 25. Alembic downgrade 0011 and upgrade gh01 passed with clean checks and zero reopened receipts. No new migration, credentials, live requests or spending. Revert this increment to roll back. Queue after Greenhouse.
+
 ## 2026-12-16 · #31 Greenhouse fixture snapshots
 
 Reconciled the opt-in Greenhouse adapter with the Lever completeness changes and #53. Revision gh01 adds nullable source_updated_at after 0015. Existing postings without revision times keep their prior hashes. Ruff check and format passed, pytest -q 195 and reporting unittest 15 passed. Six disposable PostgreSQL suites passed 22 including revision conflicts, closure and reopening. Alembic downgrade 0011 and upgrade gh01 passed with clean checks and zero reopened receipts. fixture_restore.ps1 and legacy_checkpoint.ps1 passed. Synthetic fixtures only, no live use or spending. Downgrade to 0015 loses revision timestamps and requires the previous restore guard and code. Queue after the Lever change.

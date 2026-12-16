@@ -1,5 +1,7 @@
 # Roadmap — V1 → V1.5 → V2
 
+#31 local · Five fixture adapters tested on the queued tree. Registration, scheduler integration and persistent request accounting remain separate.
+
 #31 · Greenhouse fixture snapshots and provider revision tracking verified locally. Scheduling, live access and broader provider rollout remain separate.
 
 #31 · Reject contradictory Lever snapshot evidence before vacancy closure. Independent review pending.

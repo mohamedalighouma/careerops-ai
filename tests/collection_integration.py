@@ -374,3 +374,60 @@ def test_greenhouse_snapshot_lifecycle() -> None:
     assert scan(8, greenhouse_board([newer])) == "succeeded"
     assert state().status == "ACTIVE"
     engine.dispose()
+
+
+@pytest.mark.parametrize("kind", ["ashby", "recruitee", "smartrecruiters"])
+def test_fixture_source_atomicity(kind: str) -> None:
+    import test_ashby as ash
+    import test_recruitee as rec
+    import test_smartrecruiters as smart
+
+    engine = sa.create_engine(database_url())
+    stamp = datetime(2026, 1, 5, tzinfo=UTC)
+    revised = rec.OFFER | {"updated_at": "2026-01-04T00:00:00Z"}
+
+    def adapter(incomplete: bool = False):
+        if kind == "ashby":
+            return ash.fixture(ash.BODY | ({"next": "more"} if incomplete else {}))
+        if kind == "recruitee":
+            return rec.fixture(rec.BODY if incomplete else {"offers": [revised]})
+        pages = smart.payloads()
+        if incomplete:
+            # A change in the first detail must roll back if the last detail fails.
+            pages[0]["content"][0]["name"] = pages[2]["name"] = "Changed"
+            pages[-1]["id"] = "12"
+        return smart.fixture(pages, requests=4)
+
+    def state():
+        with engine.connect() as conn:
+            return conn.execute(
+                sa.select(
+                    job_sources,
+                    jobs.c.title,
+                    jobs.c.posted_at,
+                    jobs.c.status,
+                    sources.c.cursor,
+                    sources.c.last_success_at,
+                )
+                .select_from(job_sources.join(jobs).join(sources))
+                .where(sources.c.url == adapter().url)
+                .order_by(job_sources.c.external_id)
+            ).all()
+
+    assert collect(engine, adapter(), stamp) == "succeeded"
+    initial = state()
+    assert [row.external_id for row in initial] == {
+        "ashby": ["role-123"],
+        "recruitee": ["19"],
+        "smartrecruiters": ["10", "11"],
+    }[kind]
+    assert all(row.posted_at == datetime(2026, 1, 2, 23, tzinfo=UTC) for row in initial)
+    assert collect(engine, adapter(), stamp) == "ignored"
+    for day in (1, 4):
+        assert collect(engine, adapter(True), stamp + timedelta(days=day)) == "failed"
+        assert state() == initial
+    assert collect(engine, adapter(), stamp + timedelta(days=5)) == "succeeded"
+    recovered = state()
+    assert [row.job_id for row in recovered] == [row.job_id for row in initial]
+    assert all(row.status == "ACTIVE" and row.missing_scans == 0 for row in recovered)
+    engine.dispose()
