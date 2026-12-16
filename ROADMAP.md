@@ -1,5 +1,7 @@
 # Roadmap — V1 → V1.5 → V2
 
+CO-010 · Bounded fixture dispatch and injected backpressure tested. Measured pressure, adaptive cadence and integration of offline shadow evaluation remain open.
+
 CO-018 / #40 · Tested worker process death on both sides of commit and isolated failures on four of twenty boards. Sustained evidence and pilot readiness remain separate.
 
 CO-018 / #40 · Fixture expiry, interrupted logical restore and quarantine after grant renewal tested. Next verify worker death before and after commit. No production recovery claim.

@@ -1,5 +1,9 @@
 # Progress and agent handoff
 
+## 2026-12-16 · CO-010 bounded dispatch (#10, #40)
+
+Verified #48 on main 13b9d23 with push CI 49696138864 green. Ruff check and format --check passed, python -m pytest -q passed 119 tests and python -m unittest discover -s reporting passed 15. Docker Compose passed 20 PostgreSQL tests, Alembic checks before and after the 0011 round trip, 0014 head and zero reopened receipts. [Dispatch drill](docs/engineering/CAPACITY.md#bounded-dispatch-and-backpressure) passed in 4.45 s. Two simultaneous scans, pressure stop, exhausted credits, 503 failures and subset recovery left 2,000 receipts, ten due boards outside the subset and no outstanding leases. Worker crash drill passed in 2.24 s. Removed all three disposable stacks. No migration, live access or extra cost. Revert to serial run_batch. Next evaluate measured pressure and adaptive cadence.
+
 ## 2026-12-16 · CO-018 worker exits and degraded recovery (#31, #40)
 
 Verified #47 merged on 6064e42 with push CI 49695367942 green. Ruff check and format --check passed, python -m pytest -q passed 118 tests and python -m unittest discover -s reporting passed 15. [Disposable Compose commands](docs/engineering/CAPACITY.md#worker-crash-drill) passed worker exits in 2.58 s and degraded collection in 32.24 s. Clean, impaired and recovered batches committed 5,000 / 4,000 / 5,000 receipts. No migration, live data or external cost. Removed both disposable stacks. Revert the test and documentation changes to roll back. Next verify the separate sustained experiment at its terminal boundary.
