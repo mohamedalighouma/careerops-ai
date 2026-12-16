@@ -2,8 +2,9 @@
 
 import os
 from collections import Counter
-from datetime import UTC, datetime
-from time import perf_counter
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from time import perf_counter, sleep
 from uuid import UUID
 
 import httpx2 as http
@@ -13,9 +14,10 @@ import sqlalchemy as sa
 from backend.careers import inspect_careers
 from backend.collection.accounting import capture_commits, hourly_count
 from backend.collection.archive import fixture_batch
+from backend.collection.reservations import registered_sources
 from backend.collection.worker import run_batch
 from backend.database import database_url
-from backend.discovery import discover
+from backend.discovery import PROVIDER, discover
 from backend.registration import register_fixture
 from backend.schema import (
     companies,
@@ -35,6 +37,14 @@ ROWS = 250
     os.getenv("FIXTURE_CAPACITY") != "1", reason="Disposable database required"
 )
 def test_short_capacity() -> None:
+    mode = os.getenv("FIXTURE_WINDOW", "short")
+    if mode not in {"short", "diagnostic", "sustained"}:
+        raise ValueError("Invalid benchmark mode")
+    history = int(os.getenv("FIXTURE_HISTORY", "0"))
+    if history not in (0, 1000000, 5000000):
+        raise ValueError("Unsupported history size")
+    if mode == "sustained" and history != 5000000:
+        raise ValueError("Full history required")
     engine = sa.create_engine(database_url())
     started = perf_counter()
     stamp = datetime.now(UTC)
@@ -46,6 +56,8 @@ def test_short_capacity() -> None:
     def respond(request: http.Request) -> http.Response:
         tenant = request.url.path.split("/")[-1]
         calls[tenant] += 1
+        if mode != "short":
+            sleep(0.005)
         skip = int(request.url.params["skip"])
         limit = int(request.url.params["limit"])
         return http.Response(
@@ -110,7 +122,17 @@ def test_short_capacity() -> None:
                     enabled=True,
                 )
             )
+    if history:
+        _seed_history(engine, history)
     print("SETUP", stamp.isoformat(), round(perf_counter() - started, 3))
+    if mode != "short":
+
+        def rotate(index: int) -> None:
+            nonlocal offset
+            offset = index
+
+        _windows(engine, fixtures, calls, rotate, mode == "sustained", history)
+        return
     known: dict[tuple[UUID, str], UUID] = {}
     by_hour: dict[datetime, set[tuple[UUID, str]]] = {}
     previous: set[UUID] = set()
@@ -167,7 +189,16 @@ def test_short_capacity() -> None:
                 by_hour.setdefault(hour, set()).add(key)
             counts = {h.isoformat(): hourly_count(conn, h) for h in by_hour}
             assert counts == {h.isoformat(): len(keys) for h, keys in by_hour.items()}
-            actual = dict(conn.execute(sa.select(jobs.c.id, jobs.c.status)).all())
+            actual = dict(
+                conn.execute(
+                    sa.select(jobs.c.id, jobs.c.status).where(
+                        jobs.c.id.in_(known.values())
+                    )
+                ).all()
+            )
+            assert conn.scalar(
+                sa.select(sa.func.count()).select_from(jobs)
+            ) == history + len(known)
             assert set(actual) == set(known.values()) and len(actual) == len(known)
             assert {j for j, status in actual.items() if status == "MISSING"} == {
                 known[k] for k in known.keys() - expected
@@ -246,3 +277,233 @@ def test_short_capacity() -> None:
             remaining += stats["rows"]
     assert remaining == 3 * (BOARDS - 1) * ROWS
     print("AFTER EXCLUSION", remaining)
+
+
+def _seed_history(engine: sa.Engine, history: int) -> None:
+    """Load inactive history alongside the twenty discovered boards."""
+    with engine.begin() as conn:
+        conn.exec_driver_sql("SET LOCAL statement_timeout = '180s'")
+        conn.execute(
+            sa.text("""
+            INSERT INTO companies(id,siren,legal_name,active,last_seen_at)
+            SELECT md5('company-'||n)::uuid,lpad(n::text,9,'0'),'Fixture '||n,true,now()
+            FROM generate_series(:first,500000) n
+        """),
+            {"first": BOARDS + 1},
+        )
+        conn.execute(
+            sa.text("""
+            INSERT INTO domain_checks(company_id,observed_at,registry_at,siren,legal_name,
+                provider,evidence,status,reason,domain)
+            SELECT id,now(),last_seen_at,siren,legal_name,:provider,'{}','verified','fixture',
+                'board'||siren||'.invalid'
+            FROM companies WHERE siren BETWEEN :first AND '000010000'
+        """),
+            {"first": str(BOARDS + 1).zfill(9), "provider": PROVIDER},
+        )
+        conn.exec_driver_sql("""
+            INSERT INTO career_checks(company_id,observed_at,domain_at,board_url,provider,tenant,owner_siren,reason)
+            SELECT company_id,now(),observed_at,'https://jobs.lever.co/'||siren,'lever',siren,siren,'corroborated'
+            FROM domain_checks WHERE reason='fixture' AND domain = 'board'||siren||'.invalid'
+        """)
+        conn.exec_driver_sql("""
+            INSERT INTO sources(id,kind,url,policy)
+            SELECT md5('board-'||tenant)::uuid,'lever','https://api.lever.co/v0/postings/'||tenant,'fixtures only'
+            FROM career_checks WHERE tenant ~ '^[0-9]{9}$'
+        """)
+        conn.exec_driver_sql("""
+            INSERT INTO source_registrations(company_id,career_at,source_id)
+            SELECT company_id,observed_at,md5('board-'||tenant)::uuid
+            FROM career_checks WHERE tenant ~ '^[0-9]{9}$'
+        """)
+        for table in (
+            "companies",
+            "sources",
+            "domain_checks",
+            "career_checks",
+            "source_registrations",
+        ):
+            conn.exec_driver_sql(f"ANALYZE {table}")
+        eligible = conn.scalar(
+            sa.select(sa.func.count()).select_from(registered_sources().subquery())
+        )
+        assert eligible == 10000
+        assert conn.scalar(sa.select(sa.func.count()).select_from(companies)) == 500000
+        print("REGISTERED", eligible, flush=True)
+    for n in range(history // 500000):
+        with engine.begin() as conn:
+            conn.exec_driver_sql("SET LOCAL statement_timeout = '180s'")
+            conn.execute(
+                sa.text("""
+                INSERT INTO jobs(id,company_id,title,first_seen_at,last_seen_at,status)
+                SELECT md5(siren||'-'||:n)::uuid,id,'History '||:n,
+                    '2026-01-01 00:00+00','2026-01-02 00:00+00','CLOSED'
+                FROM companies
+            """),
+                {"n": str(n)},
+            )
+            print("LOADED", (n + 1) * 500000, flush=True)
+    with engine.begin() as conn:
+        conn.exec_driver_sql("ANALYZE jobs")
+        count, size = conn.exec_driver_sql("""
+            SELECT count(*),pg_database_size(current_database()) FROM jobs WHERE status='CLOSED'
+        """).one()
+        assert count == history
+        print("HISTORY", count, "database_bytes", size, flush=True)
+
+
+def _wait_until(target: datetime) -> None:
+    while (delay := (target - datetime.now(UTC)).total_seconds()) > 0:
+        sleep(min(60, delay))
+
+
+def _windows(
+    engine: sa.Engine,
+    fixtures: dict[UUID, http.MockTransport],
+    calls: Counter[str],
+    rotate: Callable[[int], None],
+    sustained: bool,
+    history: int,
+) -> None:
+    """Compare every successful run with its expected identity set."""
+    hour = timedelta(hours=1)
+    query = sa.select(ingestion_runs.c.source_id, fixture_observations).select_from(
+        fixture_observations.join(ingestion_runs)
+    )
+    assert run_batch(
+        engine, fixtures, slots=BOARDS, enable_fixtures=True
+    ) == dict.fromkeys(fixtures, "succeeded")
+    assert capture_commits(engine) == BOARDS * ROWS
+    with engine.connect() as conn:
+        warm = conn.execute(query).all()
+        known = {(row.source_id, row.external_id): row.job_id for row in warm}
+        assert set(known) == {(key, str(i)) for key in fixtures for i in range(ROWS)}
+        assert len(set(known.values())) == BOARDS * ROWS
+        assert conn.execute(
+            sa.select(scan_quotas.c.requests, scan_quotas.c.credits)
+        ).one() == (0, 0)
+    now = datetime.now(UTC)
+    first = now.replace(minute=0, second=0, microsecond=0) + hour if sustained else now
+    hours = 3 if sustained else 1
+    allowance = hours * 2 * BOARDS * 6
+    with engine.begin() as conn:
+        conn.execute(scan_quotas.update().values(requests=allowance, credits=allowance))
+        for index, key in enumerate(fixtures):
+            due = first + timedelta(seconds=60 + index * 15) if sustained else first
+            conn.execute(
+                scan_queue.update()
+                .where(scan_queue.c.source_id == key)
+                .values(due_at=due)
+            )
+    print("WINDOW PLAN", first.isoformat(), hours, "sustained", sustained, flush=True)
+    _wait_until(first)
+    began = perf_counter()
+    for current in range(hours):
+        start = first + current * hour
+        end = start + hour
+        rotate(current + 1)
+        calls.clear()
+        latencies = []
+        delays = []
+        for turn in range(2 * BOARDS):
+            if not sustained and turn == BOARDS:
+                with engine.begin() as conn:
+                    conn.execute(scan_queue.update().values(due_at=first))
+            with engine.connect() as conn:
+                due = conn.scalar(sa.select(sa.func.min(scan_queue.c.due_at)))
+            assert due < end
+            _wait_until(due)
+            delays.append((datetime.now(UTC) - due).total_seconds())
+            assert delays[-1] < 60
+            before = perf_counter()
+            result = run_batch(engine, fixtures, slots=1, enable_fixtures=True)
+            assert list(result.values()) == ["succeeded"]
+            assert capture_commits(engine) == ROWS
+            latencies.append(perf_counter() - before)
+        if sustained:
+            _wait_until(end)
+        expected = {
+            (key, str(i))
+            for key in fixtures
+            for i in range(current + 1, ROWS + current + 1)
+        }
+        before_count = len(known)
+        with engine.connect() as conn:
+            receipt = fixture_observations.c
+            rows = conn.execute(
+                query.where(receipt.committed_at >= start, receipt.committed_at < end)
+            ).all()
+            by_run: dict[UUID, set[tuple[UUID, str]]] = {}
+            for row in rows:
+                key = (row.source_id, row.external_id)
+                assert known.setdefault(key, row.job_id) == row.job_id
+                by_run.setdefault(row.run_id, set()).add(key)
+            assert len(rows) == 2 * BOARDS * ROWS
+            assert len(by_run) == 2 * BOARDS and all(
+                len(keys) == ROWS for keys in by_run.values()
+            )
+            assert Counter((row.source_id, row.external_id) for row in rows) == Counter(
+                dict.fromkeys(expected, 2)
+            )
+            assert len(known) - before_count == BOARDS and len(
+                set(known.values())
+            ) == len(known)
+            statuses = dict(
+                conn.execute(
+                    sa.select(jobs.c.id, jobs.c.status).where(
+                        jobs.c.id.in_(known.values())
+                    )
+                ).all()
+            )
+            assert len(statuses) == len(known)
+            assert {job for job, status in statuses.items() if status == "MISSING"} == {
+                known[k] for k in known.keys() - expected
+            }
+            assert "CLOSED" not in statuses.values()
+            assert conn.scalar(
+                sa.select(sa.func.count()).select_from(jobs)
+            ) == history + len(known)
+            backlog = conn.scalar(
+                sa.select(sa.func.count())
+                .select_from(scan_queue)
+                .where(scan_queue.c.due_at <= sa.func.now())
+            )
+            assert backlog == 0
+            allowance -= calls.total()
+            assert conn.execute(
+                sa.select(scan_quotas.c.requests, scan_quotas.c.credits)
+            ).one() == (allowance, allowance)
+            assert len(calls) == BOARDS and set(calls.values()) == {12}
+            if sustained:
+                assert hourly_count(conn, start) == len(expected) == 5000
+            size = conn.exec_driver_sql(
+                "SELECT pg_database_size(current_database())"
+            ).scalar_one()
+        print(
+            "WINDOW",
+            start.isoformat(),
+            "sustained",
+            sustained,
+            "receipts",
+            len(rows),
+            "distinct",
+            len(expected),
+            "new",
+            len(known) - before_count,
+            "requests",
+            calls.total(),
+            "remaining",
+            allowance,
+            "due",
+            backlog,
+            "max_lag_s",
+            round(max(delays), 3),
+            "p95_s",
+            round(sorted(latencies)[37], 3),
+            "database_bytes",
+            size,
+            flush=True,
+        )
+    assert allowance == 0
+    if sustained:
+        assert perf_counter() - began >= 3 * 3600 - 1

@@ -1,5 +1,11 @@
 # Progress and agent handoff
 
+## 2026-12-16 · #31 scoped eligibility and hourly measurement
+
+External #44 merge 3e38be0 contains reviewed 392f37d. Push CI 49689537241 and reporter 49689537224 passed. Reconciled local 75cafba and 34bdc12. Ruff check and format --check backend migrations tests clean, pytest -q 116 passed, isolated reporting unittest discovery 15 passed. Fresh Compose PostgreSQL 20 integration tests passed including denial on competing claims. Alembic downgrade 0011 and upgrade head with metadata checks passed. Zero unblocked pre-upgrade receipts.
+
+[Historical commands](docs/engineering/CAPACITY.md) previously passed on the same implementation at 1M and 5M rows. Diagnostic passed in 37.46 seconds. The isolated sustained run started on that implementation before publication. First two full UTC hours verified 5,000 distinct pairs each with no overdue boards. Final hour pending. Other local tests shared the host. No live access, schema changes or spending. Revert the test and scoped query together to roll back.
+
 ## 2026-12-16 · #31 temporary archive and exclusions
 
 External #43 merge 5f7cd44 contains reviewed 75bc646. Push CI 49688250908 and reporter 49688250880 passed. Reconciled local 9fcc637 against that tree. Ruff check and format --check backend migrations tests clean, pytest -q 116 passed, isolated reporting unittest discovery 15 passed. Fresh Compose PostgreSQL 20 integration tests passed. Alembic check, downgrade 0011, upgrade head, current --check-heads and check passed. Zero unblocked pre-upgrade receipts. [Short rehearsal](docs/engineering/CAPACITY.md) passed with 15,000 receipts before exclusion and 14,250 after. No live access or spending. Stop exporters before downgrade. Independent review and continued retention work required.

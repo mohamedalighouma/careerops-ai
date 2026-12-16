@@ -1,6 +1,6 @@
 # Roadmap — V1 → V1.5 → V2
 
-#31 after #43 · Changed-ID review evidence integrated. [Temporary Parquet and revocation tests](docs/engineering/CAPACITY.md) precede durable layered checkpoints and sustained validation.
+#31 after #44 · Temporary Parquet and exclusions integrated. [History and hourly measurement](docs/engineering/CAPACITY.md) require a complete independent audit before acceptance. Durable layered checkpoints remain separate.
 
 **V1 requires working Big Data and machine learning.** Follow the [V1 release checklist](https://github.com/mohamedalighouma/careerops-ai/issues/40). V1.5 and V2 may change infrastructure after V1 delivers the features. Preserve separate live access, model validation, spending and deployment gates.
 
