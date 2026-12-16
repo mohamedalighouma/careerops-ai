@@ -9,7 +9,7 @@ from test_careers import BOARD, CAREER, PAGES, ROOT, SIREN
 from test_lever import ROW
 
 from backend.careers import current_board, inspect_careers
-from backend.collection import service
+from backend.collection import checkpoint, service
 from backend.collection.accounting import capture_commits, hourly_count
 from backend.collection.archive import fixture_batch
 from backend.collection.lever import Lever
@@ -27,6 +27,7 @@ from backend.registration import (
 from backend.schema import (
     career_checks,
     companies,
+    fixture_checkpoints,
     fixture_observations,
     ingestion_runs,
     job_sources,
@@ -494,12 +495,45 @@ def test_scheduled_collection(monkeypatch: pytest.MonkeyPatch) -> None:
         assert stats["rows"] == days.count(day)
         assert stats["listings"] == stats["jobs"] == 1
         assert batch.replay() == stats
-    assert not batch._file.exists() and not batch._manifest.exists()
-    with fixture_batch(engine, day, enabled=True) as batch:
-        batch._file.write_bytes(b"corrupt")
+    assert (
+        not any(path.exists() for path in batch._files.values())
+        and not batch._manifest.exists()
+    )
+    with pytest.raises(PermissionError):
+        checkpoint.publish_checkpoint(engine, day)
+    with monkeypatch.context() as patch:
+
+        def abort(*args: object) -> None:
+            raise RuntimeError("interrupted publication")
+
+        patch.setattr(checkpoint, "_verify", abort)
+        with pytest.raises(RuntimeError, match="interrupted publication"):
+            checkpoint.publish_checkpoint(engine, day, enabled=True)
+    with engine.connect() as conn:
+        assert not conn.scalar(sa.select(sa.exists().select_from(fixture_checkpoints)))
+    key = checkpoint.publish_checkpoint(engine, day, enabled=True)
+    assert checkpoint.publish_checkpoint(engine, day, enabled=True) == key
+    fresh = sa.create_engine(database_url())
+    try:
+        assert checkpoint.replay_checkpoint(fresh, key, enabled=True) == stats
+        with pytest.raises(PermissionError):
+            checkpoint.replay_checkpoint(fresh, key)
+    finally:
+        fresh.dispose()
+    with engine.connect() as conn:
+        conn.execute(fixture_checkpoints.update().values(silver=b"corrupt"))
         with pytest.raises(ValueError, match="integrity"):
-            batch.replay()
-        assert not batch._file.exists() and not batch._manifest.exists()
+            checkpoint._verify(conn, key)
+        conn.rollback()
+    for layer in ("bronze", "silver", "gold"):
+        with fixture_batch(engine, day, enabled=True) as batch:
+            batch._files[layer].write_bytes(b"corrupt")
+            with pytest.raises(ValueError, match="integrity"):
+                batch.replay()
+            assert (
+                not any(path.exists() for path in batch._files.values())
+                and not batch._manifest.exists()
+            )
     rival = "005555564"
     with engine.begin() as conn:
         conn.execute(
@@ -523,6 +557,8 @@ def test_scheduled_collection(monkeypatch: pytest.MonkeyPatch) -> None:
             assert (source in conn.scalars(registered_sources()).all()) is expected
 
     check_claim(False)
+    with pytest.raises(PermissionError):
+        checkpoint.replay_checkpoint(engine, key, enabled=True)
     # The rival has no receipts in this partition. It still invalidates ownership.
     with (
         pytest.raises(PermissionError, match="registration"),
@@ -551,7 +587,10 @@ def test_scheduled_collection(monkeypatch: pytest.MonkeyPatch) -> None:
             )
         with pytest.raises(PermissionError):
             batch.replay()
-        assert not batch._file.exists() and not batch._manifest.exists()
+        assert (
+            not any(path.exists() for path in batch._files.values())
+            and not batch._manifest.exists()
+        )
         with pytest.raises(PermissionError), fixture_batch(engine, day, enabled=True):
             pytest.fail("Revoked data republished")
         with engine.begin() as conn:
@@ -560,9 +599,14 @@ def test_scheduled_collection(monkeypatch: pytest.MonkeyPatch) -> None:
                 .where(sources.c.id == source)
                 .values(policy="fixtures only")
             )
+        with pytest.raises(LookupError):
+            checkpoint.replay_checkpoint(engine, key, enabled=True)
         with pytest.raises(PermissionError):
             stale.replay()
-        assert not stale._file.exists() and not stale._manifest.exists()
+        assert (
+            not any(path.exists() for path in stale._files.values())
+            and not stale._manifest.exists()
+        )
     with pytest.raises(PermissionError), fixture_batch(engine, day, enabled=True):
         pytest.fail("Restoring policy must not restore old receipts")
     later = stamp + timedelta(minutes=5)

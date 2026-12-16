@@ -3,7 +3,7 @@
 import hashlib
 import json
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -15,9 +15,10 @@ from backend.collection.reservations import registered_sources
 from backend.schema import fixture_export_blocks, fixture_observations, ingestion_runs
 
 _LIMIT = 50000
+_Receipt = tuple[str, str, str, str, int, int]
 
 
-def _snapshot(engine: sa.Engine, day: date) -> list[tuple[str, str, str, str, int]]:
+def _snapshot(engine: sa.Engine | sa.Connection, day: date) -> list[_Receipt]:
     start = datetime.combine(day, datetime.min.time(), UTC)
     r = fixture_observations.c
     runs = ingestion_runs.c
@@ -28,6 +29,7 @@ def _snapshot(engine: sa.Engine, day: date) -> list[tuple[str, str, str, str, in
             r.job_id,
             r.external_id,
             r.committed_at,
+            runs.started_at,
         )
         .select_from(fixture_observations.join(ingestion_runs))
         .where(
@@ -58,7 +60,9 @@ def _snapshot(engine: sa.Engine, day: date) -> list[tuple[str, str, str, str, in
     ).select_from(
         partition.outerjoin(eligible, eligible.c.source_id == partition.c.source_id)
     )
-    with engine.connect() as conn:
+    with (
+        nullcontext(engine) if isinstance(engine, sa.Connection) else engine.connect()
+    ) as conn:
         rows = conn.execute(query).all()
     if not rows:
         raise PermissionError("No eligible fixture receipts")
@@ -79,6 +83,7 @@ def _snapshot(engine: sa.Engine, day: date) -> list[tuple[str, str, str, str, in
                 str(row.job_id),
                 key,
                 (row.committed_at - epoch) // timedelta(microseconds=1),
+                (row.started_at - epoch) // timedelta(microseconds=1),
             )
         )
     return sorted(result)
@@ -88,23 +93,48 @@ def _digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def _validate(path: Path, rows: list[tuple[str, str, str, str, int]]) -> dict[str, int]:
+def _validate(
+    files: dict[str, Path], rows: list[_Receipt], day: date
+) -> dict[str, int]:
+    expected = (
+        day,
+        len(rows),
+        len({(r[0], r[3]) for r in rows}),
+        len({r[2] for r in rows}),
+        len({r[0] for r in rows}),
+        max(r[4] for r in rows),
+    )
     with duckdb.connect(":memory:", config={"threads": 2}) as db:
+        bronze = db.execute(
+            "SELECT * FROM read_parquet(?) ORDER BY ALL", [str(files["bronze"])]
+        ).fetchall()
+        if bronze != sorted(
+            (source, run, key, commit, started)
+            for source, run, _, key, commit, started in rows
+        ):
+            raise ValueError("Bronze differs from PostgreSQL")
         db.execute(
-            "CREATE TEMP TABLE replay AS SELECT * FROM read_parquet(?)", [str(path)]
+            "CREATE TEMP TABLE replay AS SELECT * FROM read_parquet(?)",
+            [str(files["silver"])],
         )
-        if db.execute("SELECT * FROM replay ORDER BY ALL").fetchall() != rows:
-            raise ValueError("Replay differs from PostgreSQL")
-        count, listings, jobs, watermark = db.execute("""
-            SELECT count(*), count(distinct (source_id, listing_hash)),
-                   count(distinct job_id), max(committed_us) FROM replay
-        """).fetchone()
-        return {
-            "rows": count,
-            "listings": listings,
-            "jobs": jobs,
-            "watermark_us": watermark,
-        }
+        silver = db.execute("""
+            SELECT source_id::VARCHAR,run_id::VARCHAR,job_id::VARCHAR,listing_hash,
+                   epoch_us(committed_at),epoch_us(started_at) FROM replay ORDER BY ALL
+        """).fetchall()
+        if silver != rows:
+            raise ValueError("Silver differs from PostgreSQL")
+        gold = db.execute(
+            "SELECT * FROM read_parquet(?)", [str(files["gold"])]
+        ).fetchall()
+        if gold != [expected]:
+            raise ValueError("Gold differs from PostgreSQL")
+    return {
+        "rows": expected[1],
+        "listings": expected[2],
+        "jobs": expected[3],
+        "sources": expected[4],
+        "watermark_us": expected[5],
+    }
 
 
 class _FixtureBatch:
@@ -113,28 +143,46 @@ class _FixtureBatch:
     def __init__(self, engine: sa.Engine, day: date, root: Path):
         self._engine = engine
         self._day = day
-        self._file = root / "observations.parquet"
+        self._files = {
+            layer: root / f"{layer}.parquet" for layer in ("bronze", "silver", "gold")
+        }
         self._manifest = root / "manifest.json"
         rows = _snapshot(engine, day)
+        self._source_ids = sorted({row[0] for row in rows})
         with duckdb.connect(":memory:", config={"threads": 2}) as db:
             db.execute(
                 """
                 CREATE TEMP TABLE evidence AS SELECT
                 unnest(?::VARCHAR[]) AS source_id, unnest(?::VARCHAR[]) AS run_id,
                 unnest(?::VARCHAR[]) AS job_id, unnest(?::VARCHAR[]) AS listing_hash,
-                unnest(?::BIGINT[]) AS committed_us
+                unnest(?::BIGINT[]) AS committed_us, unnest(?::BIGINT[]) AS started_us
             """,
                 [list(column) for column in zip(*rows, strict=True)],
             )
-            db.table("evidence").write_parquet(str(self._file), compression="zstd")
-        stats = _validate(self._file, rows)
-        self._checksum = _digest(self._file)
+            db.sql("""
+                SELECT source_id,run_id,listing_hash,committed_us,started_us FROM evidence
+            """).write_parquet(str(self._files["bronze"]), compression="zstd")
+            db.sql("""
+                SELECT source_id::UUID AS source_id,run_id::UUID AS run_id,job_id::UUID AS job_id,
+                    listing_hash,make_timestamptz(committed_us) AS committed_at,
+                    make_timestamptz(started_us) AS started_at FROM evidence
+            """).write_parquet(str(self._files["silver"]), compression="zstd")
+            db.read_parquet(str(self._files["silver"])).create_view("observations")
+            db.sql("""
+                SELECT (committed_at AT TIME ZONE 'UTC')::DATE AS utc_day,
+                       count(*) AS receipts,count(distinct (source_id,listing_hash)) AS listings,
+                       count(distinct job_id) AS jobs,count(distinct source_id) AS sources,
+                       max(epoch_us(committed_at)) AS watermark_us
+                FROM observations GROUP BY utc_day
+            """).write_parquet(str(self._files["gold"]), compression="zstd")
+        stats = _validate(self._files, rows, day)
+        self._checksums = {name: _digest(path) for name, path in self._files.items()}
         self._metadata = json.dumps(
             dict(
-                schema=1,
+                schema=2,
                 provider="lever",
                 day=day.isoformat(),
-                sha256=self._checksum,
+                sha256=self._checksums,
                 **stats,
             ),
             sort_keys=True,
@@ -145,15 +193,16 @@ class _FixtureBatch:
 
     def replay(self) -> dict[str, int]:
         try:
-            if (
-                self._manifest.read_text(encoding="utf-8") != self._metadata
-                or _digest(self._file) != self._checksum
+            if self._manifest.read_text(encoding="utf-8") != self._metadata or any(
+                _digest(path) != self._checksums[name]
+                for name, path in self._files.items()
             ):
                 raise ValueError("Fixture archive integrity failure")
-            return _validate(self._file, _snapshot(self._engine, self._day))
+            return _validate(self._files, _snapshot(self._engine, self._day), self._day)
         except Exception:
             self._manifest.unlink(missing_ok=True)
-            self._file.unlink(missing_ok=True)
+            for path in self._files.values():
+                path.unlink(missing_ok=True)
             raise
 
 

@@ -1,5 +1,9 @@
 # Progress and agent handoff
 
+## 2026-12-16 · CO-018 fixture layers and restart recovery (#31, #40)
+
+Verified #45 on main bf2a9b3 with successful push CI 49693139902. Added temporary Bronze, Silver and Gold Parquet validation and opt-in migration 0013 checkpoints. Ruff check and format --check passed. python -m pytest -q passed 118 tests, unittest discover -s reporting passed 15, and Docker Compose passed 20 PostgreSQL tests. Alembic check passed before and after the 0011 round trip with zero unblocked prior receipts. Downgrade to base and upgrade head passed. Both [restart checks](docs/engineering/CAPACITY.md#restart-recovery-for-small-fixture-partitions) passed with key 2b8be367b0c44bbeefa5766c0ab01033b46de83c0ca7de6ef84e704303a8a1b4. Two unique disposable stacks removed. No live data or external cost. Downgrading to 0012 discards stored checkpoints. Next test quarantine of restored backups. Sustained measurement uses an earlier pinned fixture image.
+
 ## 2026-12-16 · #31 scoped eligibility and hourly measurement
 
 External #44 merge 3e38be0 contains reviewed 392f37d. Push CI 49689537241 and reporter 49689537224 passed. Reconciled local 75cafba and 34bdc12. Ruff check and format --check backend migrations tests clean, pytest -q 116 passed, isolated reporting unittest discovery 15 passed. Fresh Compose PostgreSQL 20 integration tests passed including denial on competing claims. Alembic downgrade 0011 and upgrade head with metadata checks passed. Zero unblocked pre-upgrade receipts.
