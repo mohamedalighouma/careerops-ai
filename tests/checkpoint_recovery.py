@@ -1,7 +1,7 @@
 """Explicit two-process recovery test for a new disposable database."""
 
 import os
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 
 import httpx2 as http
 import pytest
@@ -10,6 +10,7 @@ from test_careers import BOARD, PAGES, ROOT, SIREN
 
 from backend.careers import inspect_careers
 from backend.collection.accounting import capture_commits
+from backend.collection.archive import expire_fixture_exports
 from backend.collection.checkpoint import publish_checkpoint, replay_checkpoint
 from backend.collection.worker import run_batch
 from backend.database import database_url
@@ -18,18 +19,16 @@ from backend.registration import register_fixture
 from backend.schema import (
     companies,
     fixture_checkpoints,
+    fixture_export_blocks,
     fixture_observations,
+    jobs,
     scan_queue,
     scan_quotas,
     sources,
 )
 
 
-@pytest.mark.skipif(
-    os.getenv("CHECKPOINT_STEP") != "publish", reason="Disposable database required"
-)
-def test_publish() -> None:
-    engine = sa.create_engine(database_url())
+def _seed(engine: sa.Engine, grant: timedelta | None) -> date:
     stamp = datetime.now(UTC)
     with engine.begin() as conn:
         for table in (
@@ -56,6 +55,15 @@ def test_publish() -> None:
     source = register_fixture(engine, SIREN, stamp)
     with engine.begin() as conn:
         conn.execute(
+            sources.update()
+            .where(sources.c.id == source)
+            .values(
+                fixture_export_until=sa.func.statement_timestamp() + grant
+                if grant is not None
+                else None
+            )
+        )
+        conn.execute(
             scan_quotas.insert().values(provider="lever", requests=6, credits=6)
         )
         conn.execute(
@@ -76,6 +84,54 @@ def test_publish() -> None:
             .astimezone(UTC)
             .date()
         )
+    return day
+
+
+@pytest.mark.skipif(
+    os.getenv("CHECKPOINT_STEP") != "expiry", reason="Disposable database required"
+)
+def test_expiry() -> None:
+    engine = sa.create_engine(database_url())
+    day = _seed(engine, timedelta(seconds=8))
+    key = publish_checkpoint(engine, day, enabled=True)
+    with pytest.raises(PermissionError):
+        expire_fixture_exports(engine)
+    assert expire_fixture_exports(engine, enabled=True) == 0
+    with engine.connect() as conn:
+        conn.exec_driver_sql("""SELECT pg_sleep(greatest(0,extract(epoch from
+            fixture_export_until-clock_timestamp()))) FROM sources""")
+    with pytest.raises(PermissionError):
+        replay_checkpoint(engine, key, enabled=True)
+    assert expire_fixture_exports(engine, enabled=True) == 1
+    assert expire_fixture_exports(engine, enabled=True) == 0
+    with pytest.raises(LookupError):
+        replay_checkpoint(engine, key, enabled=True)
+    with engine.begin() as conn:
+        conn.execute(
+            sources.update().values(
+                fixture_export_until=sa.func.statement_timestamp() + timedelta(days=1)
+            )
+        )
+    with pytest.raises(PermissionError):
+        publish_checkpoint(engine, day, enabled=True)
+
+
+@pytest.mark.skipif(
+    os.getenv("CHECKPOINT_STEP") != "missing", reason="Disposable database required"
+)
+def test_missing() -> None:
+    engine = sa.create_engine(database_url())
+    day = _seed(engine, None)
+    with pytest.raises(PermissionError):
+        publish_checkpoint(engine, day, enabled=True)
+
+
+@pytest.mark.skipif(
+    os.getenv("CHECKPOINT_STEP") != "publish", reason="Disposable database required"
+)
+def test_publish() -> None:
+    engine = sa.create_engine(database_url())
+    day = _seed(engine, timedelta(days=1))
     print("PUBLISHED", publish_checkpoint(engine, day, enabled=True))
 
 
@@ -93,3 +149,44 @@ def test_recover() -> None:
     stats = replay_checkpoint(engine, key, enabled=True)
     assert stats["rows"] == stats["jobs"] == stats["listings"] == stats["sources"] == 1
     print("RECOVERED", key)
+
+
+@pytest.mark.skipif(
+    os.getenv("CHECKPOINT_STEP") != "quarantine", reason="Isolated logical restore only"
+)
+def test_quarantine() -> None:
+    url = database_url()
+    if url.database != "fixture_restore" or url.host != "postgres":
+        pytest.fail("Disposable restore database required")
+    engine = sa.create_engine(url)
+    with engine.connect() as conn:
+        receipt = conn.execute(sa.select(fixture_observations)).one()
+        assert conn.scalar(sa.select(jobs.c.id)) == receipt.job_id
+        assert (
+            conn.execute(sa.select(fixture_export_blocks.c.run_id)).scalar_one()
+            == receipt.run_id
+        )
+        assert not conn.scalar(sa.select(sa.exists().select_from(fixture_checkpoints)))
+        assert conn.execute(
+            sa.select(scan_queue.c.enabled, scan_queue.c.token, scan_queue.c.expires_at)
+        ).one() == (False, None, None)
+        assert conn.execute(
+            sa.select(sources.c.policy, sources.c.fixture_export_until)
+        ).one() == (None, None)
+        assert conn.execute(
+            sa.select(scan_quotas.c.requests, scan_quotas.c.credits)
+        ).one() == (0, 0)
+    with pytest.raises(LookupError):
+        replay_checkpoint(engine, os.environ["OLD_BATCH_KEY"], enabled=True)
+    # Even simulated policy restoration cannot make a historical run eligible.
+    with engine.begin() as conn:
+        conn.execute(
+            sources.update().values(
+                policy="fixtures only",
+                fixture_export_until=sa.func.statement_timestamp() + timedelta(days=1),
+            )
+        )
+    with pytest.raises(PermissionError, match="eligible"):
+        publish_checkpoint(
+            engine, receipt.committed_at.astimezone(UTC).date(), enabled=True
+        )

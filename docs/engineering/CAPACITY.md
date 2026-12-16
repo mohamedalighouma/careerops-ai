@@ -64,7 +64,17 @@ Migration 0012 excludes every pre-existing receipt run because earlier policy hi
 
 Stop exports before downgrading to 0011. Downgrade drops the trigger and exclusion table. Keep older exporters disabled. Upgrading again quarantines all existing receipt runs, including those previously allowed. To exercise this on a disposable database, run the scheduled collection integration test, downgrade to 0011, upgrade to head and verify that both receipt runs appear in fixture_export_blocks.
 
-The fixture prototype does not provide encrypted archival, immediate physical deletion, crash cleanup of temporary directories, backup restoration controls or per-source retention. A reader rechecks access at replay time. Keep it disabled for live data. The 50,000-row cap cannot cover a full day at the target rate.
+The fixture prototype does not provide encrypted archival, immediate physical deletion, crash cleanup of temporary directories or a production retention service. Keep it disabled for live data. The 50,000-row cap cannot cover a full day at the target rate.
+
+### Fixture export deadlines
+
+Migration 0014 requires a finite future `sources.fixture_export_until` at each PostgreSQL eligibility query. A missing or elapsed grant fails the batch before reading it into DuckDB. Collection and operational receipt counting remain separate. Only the synthetic tests set example deadlines. No live retention period has been selected.
+
+Changing a deadline retires all prior receipt runs from that source and deletes affected checkpoints through the exclusion ledger. The opt-in `expire_fixture_exports(engine, enabled=True)` sweep clears elapsed grants. Readers deny expired data even before the sweep, but stored bytes may remain until it runs. The sweep has no scheduler. Rebuild mixed partitions from the remaining permitted sources after cleanup. Neither extending a deadline nor reissuing a grant restores earlier runs.
+
+Run the short command above twice in fresh projects. Replace `-e FIXTURE_CAPACITY=1` with `-e CHECKPOINT_STEP=expiry` and the test path with `tests/checkpoint_recovery.py::test_expiry`. Repeat with `CHECKPOINT_STEP=missing` and `tests/checkpoint_recovery.py::test_missing`. The first test waits for PostgreSQL time to reach an eight-second fixture deadline. It checks denial, cleanup, repeated cleanup and renewal.
+
+Both migration directions exclude all existing receipt runs. Stop exporters before downgrade to 0013. Older code cannot check a deadline for newly collected runs. Keep it disabled until the guard is restored. Historical job records remain intact.
 
 ### Restart recovery for small fixture partitions
 
@@ -108,6 +118,14 @@ At 21:37 UTC on 2026-12-15 all 60 scans succeeded. Each phase consumed 120 mock 
 | Initial | 12.335 | 5,000 | 5,000 |
 | Replay | 12.967 | 0 | 5,000 |
 | Rotation | 13.517 | 20 | 5,020 |
+
+### Pre-revocation backup drill
+
+Run `pwsh -NoProfile -File tests/fixture_restore.ps1` from the repository root. This drill creates a unique disposable Compose project, publishes one synthetic checkpoint, dumps the database inside its PostgreSQL container and then revokes the source. It accepts no external backup or database target.
+
+The first restore injects a SQL failure after loading the dump. No public tables may survive rollback. The second runs the trusted dump and `tests/quarantine_restore.sql` in one transaction on the empty fixture_restore database. The script resets the schema search path cleared by pg_dump, verifies the database name and revision 0014, disables collection, clears leases and quotas, resets source policies, blocks every restored receipt run and removes derived checkpoints. A separate process verifies that the job survives and the old checkpoint cannot be read or regenerated even after restoring the fixture policy. The project and its volume are removed on exit.
+
+This conservative procedure sacrifices export eligibility for all historical receipts because a stale backup cannot prove present permission. It does not erase source history, sanitize backup bytes or authorize production restore. Never expose a raw restore to readers or workers. Backup encryption, expiry and reconciliation with independent current deletion evidence remain separate release requirements.
 
 ## 2026-12-15 initial single-phase run
 

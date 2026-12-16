@@ -350,6 +350,14 @@ def test_scheduled_collection(monkeypatch: pytest.MonkeyPatch) -> None:
     source = register_fixture(engine, siren, stamp)
     with engine.begin() as conn:
         conn.execute(
+            sources.update()
+            .where(sources.c.id == source)
+            .values(
+                fixture_export_until=sa.func.statement_timestamp()
+                + sa.text("interval '1 day'")
+            )
+        )
+        conn.execute(
             scan_quotas.insert().values(provider="lever", requests=6, credits=6)
         )
         conn.execute(
