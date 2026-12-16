@@ -6,6 +6,7 @@ Owner-selected direction: deliver the full career intelligence vision as a modul
 - [Machine learning and compensation](docs/engineering/MACHINE_LEARNING.md) — CDI pay, freelance TJM, matching and evaluation.
 - [V1 architecture](docs/engineering/ARCHITECTURE_V1.md): context, runtime, domains, ownership, events, APIs, AI and persistence.
 - [ATS engine](docs/engineering/ATS_ENGINE.md): verified employer endpoints, adapters, complete-scan lifecycle, identity, scheduler and source health.
+- [V2 service architecture](docs/engineering/ARCHITECTURE_V2.md) — post-V1 runtime, ownership, ML, data, cluster and capacity targets. See the [ordered tickets](BACKLOG.md#post-v1-delivery).
 - [Migration V2](docs/engineering/MIGRATION_V2.md): Strangler Fig, contracts, data transfer, single writer, shadow verification and cutover.
 - [Operations](docs/engineering/OPERATIONS.md): security, cost, deployment and reliability.
 - [Current schema](docs/SCHEMA.md) and [SIRENE importer](docs/SIRENE.md): implemented baseline.

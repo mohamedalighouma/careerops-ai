@@ -378,3 +378,7 @@ The [review receipt](https://github.com/mohamedalighouma/careerops-ai/pull/27#is
 - [#31](https://github.com/mohamedalighouma/careerops-ai/issues/31) reuses the scheduler and fixture-only Lever adapter. Migration 0010 records applied listings with each successful leased run. Local Compose enables PostgreSQL commit timestamps. See [accounting, limitations and rollback](docs/FIXTURE_WORKER.md).
 - Disposable Compose passed 101 unit, 19 PostgreSQL and 15 isolated reporter tests. Verified registration, failed transport, retry, lease fencing, restart, timestamp capture and distinct hourly counts. Ruff passed locally and in Linux on 49 files. No live access, paid services or throughput claim.
 - Next verify independent review and CI. Keep #31 open for export, recovery and three-hour capacity evidence.
+
+## 2026-12-16 · V2 planning [#59](https://github.com/mohamedalighouma/careerops-ai/issues/59)
+
+Added the [V2 design](docs/engineering/ARCHITECTURE_V2.md) and [delivery sequence](BACKLOG.md#post-v1-delivery) with eight dependent issues #60–67. Verified issue order, file links, section anchors and Markdown structure. This planning change leaves V1 execution, application code, infrastructure, deployment and spending unchanged. Resume the active V1 work. Audit the full V1 release evidence before any V1.5 or V2 implementation.

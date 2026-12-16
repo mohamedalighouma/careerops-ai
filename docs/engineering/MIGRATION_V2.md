@@ -2,6 +2,8 @@
 
 ## Decision
 
+**After V1 only.** Keep V1.5 and V2 blocked until all V1 requirements, including [#40](https://github.com/mohamedalighouma/careerops-ai/issues/40), the authorized regional pilot and recovery checks, have reviewed evidence on main. Record the entry decision in [#59](https://github.com/mohamedalighouma/careerops-ai/issues/59). A closed issue alone cannot unblock migration. See the [target architecture](ARCHITECTURE_V2.md) and [implementation sequence](../../BACKLOG.md#post-v1-delivery).
+
 V1 is functionally ambitious but operationally simple. V2 is a deployment/data ownership evolution, not a rewrite or a second permanent branch. Migrate through short-lived PRs from main. Advance only after useful V1 behavior is verified and the extraction rationale is measurable. Keep CareerOps independent of its development control plane.
 
 ```mermaid

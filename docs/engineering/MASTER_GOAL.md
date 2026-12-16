@@ -4,6 +4,8 @@
 
 ## Objective
 
+**After V1 only.** Keep V1.5 and V2 blocked until all V1 requirements, including [#40](https://github.com/mohamedalighouma/careerops-ai/issues/40), the authorized regional pilot and recovery checks, have reviewed evidence on main. Record the entry decision in [#59](https://github.com/mohamedalighouma/careerops-ai/issues/59). A closed issue alone cannot unblock migration. Consult [V2 architecture](ARCHITECTURE_V2.md) and [post-V1 delivery](../../BACKLOG.md#post-v1-delivery) when the entry decision is recorded.
+
 **V1 requires working Big Data and machine learning.** Follow the [V1 release checklist](https://github.com/mohamedalighouma/careerops-ai/issues/40). V1.5 and V2 may change infrastructure after V1 delivers the features. Preserve separate live access, model validation, spending and deployment gates. The [current sequence](../../BACKLOG.md#required-v1-delivery-sequence) supersedes the older one-million final target in the archived text below.
 
 Deliver a useful, secure, data-driven career acquisition platform as a modular monolith (V1), then progressively extract independently deployable services (V1.5/V2) without rewriting validated features. Prioritize direct-employer DevOps, Kubernetes, SRE, Platform, Cloud and CI/CD roles in Montpellier + 30 km, then Occitanie, nationwide remote/hybrid and France. Freelance is configurable. Preserve the existing repository, migrations, tests and provenance.

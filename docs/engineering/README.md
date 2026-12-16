@@ -17,6 +17,7 @@ Status: proposed in CO-015 (#18), 2026-12-15. The owner selected V1 first, progr
 | [Git workflow](GIT_WORKFLOW.md) | Trunk-based development, worktrees, PRs, approval and release policy |
 | [Bug and incident playbook](BUG_MANAGEMENT.md) | Regression tests, prioritization, hotfixes, RCA and recovery |
 | [Testing and delivery](QUALITY_AND_CI.md) | Test matrix, CI/CD, security and performance evidence |
+| [V2 architecture](ARCHITECTURE_V2.md) | Post-V1 service boundaries, data, ML, security, sizing and [ordered tasks](../../BACKLOG.md#post-v1-delivery) |
 | [V2 migration](MIGRATION_V2.md) | Strangler Fig extraction, data ownership, cutover and recovery |
 | [Persistent execution](GOAL_RECOVERY.md) | Checkpoints, limits, safe resume and AgentOps integration |
 | [Resume state](RESUME_STATE.md) | Recoverable checkpoint; refresh against GitHub before acting |
