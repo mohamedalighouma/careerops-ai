@@ -11,7 +11,25 @@ from backend.discovery import current_domain
 from backend.schema import career_checks, companies
 
 CAREERS = ("/careers", "/jobs", "/recrutement", "/carrieres")
-BOARD = re.compile(r"https://jobs[.]lever[.]co/([a-zA-Z0-9_-]{1,80})")
+GREENHOUSE_ROOTS = (
+    "https://boards.greenhouse.io/",
+    "https://job-boards.greenhouse.io/",
+)
+RECRUITEE_TENANT = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+BOARD = re.compile(
+    rf"https://(?P<subdomain>{RECRUITEE_TENANT})\.recruitee\.com/?|"
+    r"https://(?P<host>jobs\.lever\.co|jobs\.ashbyhq\.com|(?:job-)?boards\.greenhouse\.io|(?P<smart>careers\.smartrecruiters\.com))/(?P<tenant>[a-zA-Z0-9_-]{1,80})(?(smart)/?)"
+)
+
+
+def board_provider(match: re.Match[str]) -> str:
+    if match["smart"]:
+        return "smartrecruiters"
+    if match["subdomain"]:
+        return "recruitee"
+    if match["host"] == "jobs.ashbyhq.com":
+        return "ashby"
+    return "lever" if match["host"] == "jobs.lever.co" else "greenhouse"
 
 
 class Candidate(NamedTuple):
@@ -85,18 +103,39 @@ def _inspect(
     if len(careers) != 1:
         return Candidate("ambiguous_careers" if careers else "no_careers")
     career = careers.pop()
-    boards = {url for url in _links(pages, career) if BOARD.fullmatch(url)}
+    # One identity per provider and tenant. Keep an actual linked URL,
+    # choosing the same mirror regardless of link order.
+    boards = {}
+    for url in sorted(_links(pages, career)):
+        if match := BOARD.fullmatch(url):
+            key = (board_provider(match), match["subdomain"] or match["tenant"])
+            boards.setdefault(key, url.removesuffix("/"))
     if len(boards) != 1:
         return Candidate("ambiguous_boards" if boards else "no_board", career)
-    board = boards.pop()
-    owner = owners.get(board)
+    (provider, tenant), board = boards.popitem()
+    aliases = [board]
+    if provider == "greenhouse":
+        aliases = [root + tenant for root in GREENHOUSE_ROOTS]
+    elif provider in ("smartrecruiters", "recruitee"):
+        aliases.append(board + "/")
+    evidence = [owners[url] for url in aliases if url in owners]
+    owner = evidence[0] if evidence else None
+    if any(value != owner for value in evidence):
+        raise ValueError("Conflicting fixture aliases")
     if owner is None:
         reason = "unknown_owner"
     elif not isinstance(owner, str) or not re.fullmatch(r"[0-9]{9}", owner):
         raise ValueError("Invalid owner evidence")
     else:
         reason = "corroborated" if owner == siren else "owner_conflict"
-    return Candidate(reason, career, board, "lever", board.rsplit("/", 1)[1], owner)
+    return Candidate(
+        reason,
+        career,
+        board,
+        provider,
+        tenant,
+        owner,
+    )
 
 
 def inspect_careers(

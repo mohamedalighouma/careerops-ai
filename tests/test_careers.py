@@ -101,3 +101,80 @@ def test_self_closing_raw_text(tag: str) -> None:
     pages = PAGES | {CAREER: f"<{tag}/>{PAGES[CAREER]}</{tag}>"}
     with pytest.raises(ValueError):
         _inspect(DOMAIN, SIREN, pages, {BOARD: SIREN})
+
+
+@pytest.mark.parametrize("host", ["boards", "job-boards"])
+def test_greenhouse_board(host: str) -> None:
+    board = f"https://{host}.greenhouse.io/tenant"
+    link = f'<a href="{board}">Jobs</a>'
+    pages = PAGES | {CAREER: link}
+    result = _inspect(DOMAIN, SIREN, pages, {board: SIREN})
+    assert result == ("corroborated", CAREER, board, "greenhouse", "tenant", SIREN)
+    other = "job-boards" if host == "boards" else "boards"
+    alias = f"https://{other}.greenhouse.io/tenant"
+    assert _inspect(DOMAIN, SIREN, pages, {alias: SIREN}) == result
+    assert (
+        _inspect(DOMAIN, SIREN, pages, {alias: "001234567"}).reason == "owner_conflict"
+    )
+    assert (
+        _inspect(DOMAIN, SIREN, pages, {alias + "x": SIREN}).reason == "unknown_owner"
+    )
+    both = {CAREER: link + f'<a href="{alias}">Mirror</a>'}
+    assert (
+        _inspect(DOMAIN, SIREN, PAGES | both, {alias: SIREN}).board_url
+        == "https://boards.greenhouse.io/tenant"
+    )
+    assert (
+        _inspect(
+            DOMAIN,
+            SIREN,
+            PAGES | {CAREER: both[CAREER].replace(alias, alias + "x")},
+            {board: SIREN},
+        ).reason
+        == "ambiguous_boards"
+    )
+    with pytest.raises(ValueError, match="Conflicting fixture aliases"):
+        _inspect(DOMAIN, SIREN, pages, {alias: "001234567", board: SIREN})
+    assert _inspect(DOMAIN, SIREN, pages, {BOARD: SIREN}).reason == "unknown_owner"
+    assert (
+        _inspect(DOMAIN, SIREN, pages | {CAREER: link + PAGES[CAREER]}, {}).reason
+        == "ambiguous_boards"
+    )
+    for bad in (
+        board + "/jobs/1",
+        board + "?key=x",
+        board.replace(".io/", ".io.invalid/"),
+    ):
+        assert (
+            _inspect(
+                DOMAIN, SIREN, pages | {CAREER: link.replace(board, bad)}, {}
+            ).reason
+            == "no_board"
+        )
+
+
+def test_recruitee_aliases_and_disputes() -> None:
+    root = "https://team-fr.recruitee.com"
+    pages = PAGES | {CAREER: f'<a href="{root}">Jobs</a><a href="{root}/">Offers</a>'}
+    assert _inspect(DOMAIN, SIREN, pages, {root: SIREN}) == (
+        "corroborated",
+        CAREER,
+        root,
+        "recruitee",
+        "team-fr",
+        SIREN,
+    )
+    assert _inspect(DOMAIN, SIREN, pages, {}).reason == "unknown_owner"
+    with pytest.raises(ValueError, match="Conflicting"):
+        _inspect(DOMAIN, SIREN, pages, {root: SIREN, root + "/": "001234567"})
+    pages[CAREER] += PAGES[CAREER]
+    assert _inspect(DOMAIN, SIREN, pages, {root: SIREN}).reason == "ambiguous_boards"
+
+
+@pytest.mark.parametrize(
+    "host", ["bad_name", "a.b", "-team", "team-", "a" * 64, "x@team"]
+)
+def test_invalid_recruitee_tenant(host: str) -> None:
+    link = f"https://{host}.recruitee.com/"
+    pages = PAGES | {CAREER: f'<a href="{link}">Jobs</a>'}
+    assert _inspect(DOMAIN, SIREN, pages, {link: SIREN}).reason == "no_board"
