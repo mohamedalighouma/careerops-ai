@@ -6,8 +6,8 @@ import pytest
 from test_lever import fixture
 
 from backend.collection import IncompleteScan
-from backend.collection.lever import DeferredScan, retry_seconds
 from backend.collection.planning import Cadence, next_scan
+from backend.collection.retry import DeferredScan, retry_seconds
 
 
 def test_failure_cap_and_floor() -> None:

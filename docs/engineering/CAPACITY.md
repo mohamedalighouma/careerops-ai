@@ -157,8 +157,8 @@ Add `-e FIXTURE_WINDOW=degraded` before `checks python` in the short command. Ru
 
 | Board | Injected fault | Expected outcome |
 | --- | --- | --- |
-| capacity0 | HTTP 429 on first request | Retry succeeds but uses the request needed for the final empty page. Reject the incomplete scan. |
-| capacity1 | HTTP 429 with 60-second Retry-After | Defer without immediate retry. |
+| capacity0 | HTTP 503 on first request | Retry succeeds but uses the request needed for the final empty page. Reject the incomplete scan. |
+| capacity1 | HTTP 429 with 60-second Retry-After | Run last to isolate other faults. Pause the provider without immediate retry. Simulate expiry before recovery. |
 | capacity2 | Repeated timeout on second page | Stop after one retry. |
 | capacity3 | Second page repeats the first | Reject duplicate IDs. |
 

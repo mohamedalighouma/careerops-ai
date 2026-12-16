@@ -1,7 +1,7 @@
 """Shared retry policy for fixture adapters."""
 
 import re
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from email.utils import format_datetime, parsedate_to_datetime
 from math import ceil
 
@@ -46,3 +46,23 @@ class DeferredScan(IncompleteScan):
     def __init__(self, seconds: int | None) -> None:
         super().__init__("deferred")
         self.seconds = seconds
+
+
+class ProviderDelay(DeferredScan):
+    """A scheduled 429 pauses the shared provider queue."""
+
+
+def response_delay(
+    status: int, header: str | None, server_date: str | None, *, scheduled: bool
+) -> int | None:
+    """Stop a scheduled scan on any 429, even without a server deadline."""
+    if header is None:
+        if scheduled and status == 429:
+            raise ProviderDelay(60)
+        return None
+    delay = retry_seconds(header, datetime.now(UTC), server_date)
+    if scheduled and status == 429:
+        raise ProviderDelay(delay)
+    if delay is None or delay > 30:
+        raise DeferredScan(delay)
+    return delay

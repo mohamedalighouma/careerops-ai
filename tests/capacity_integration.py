@@ -91,7 +91,7 @@ def test_short_capacity() -> None:
         limit = int(request.url.params["limit"])
         if inject:
             if tenant == "capacity0" and calls[tenant] == 1:
-                return http.Response(429)
+                return http.Response(503)
             if tenant == "capacity1":
                 return http.Response(429, headers={"Retry-After": "60"})
             if tenant == "capacity2" and skip == 50:
@@ -618,8 +618,17 @@ def _degraded(
                 conn.execute(
                     scan_queue.update()
                     .where(scan_queue.c.source_id.in_(keys))
-                    .values(due_at=sa.func.now())
+                    .values(due_at=sa.func.now() - timedelta(seconds=1))
                 )
+                # Exercise every independent fault before the provider-wide 429.
+                if damaged:
+                    conn.execute(
+                        scan_queue.update()
+                        .where(scan_queue.c.source_id == keys[1])
+                        .values(due_at=sa.func.now())
+                    )
+                else:
+                    conn.execute(scan_quotas.update().values(retry_until=sa.func.now()))
                 conn.execute(
                     scan_quotas.update()
                     .where(scan_quotas.c.provider == "lever")
