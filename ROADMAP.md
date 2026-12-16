@@ -1,5 +1,9 @@
 # Roadmap — V1 → V1.5 → V2
 
+#31 local Lever cooldown reconciled with partial-board updates. The 80% drop case preserves all omitted Ashby and Recruitee jobs.
+
+#31 local · Scheduled Lever cooldown verified across boards. Additional scheduled adapters and durable per-run request totals remain separate.
+
 #31 severe drop detection applies only to full-board providers. Keep positive-only updates for Ashby and Recruitee.
 
 #31 local · Review the provisional 75% ATS listing drop threshold against authorized data before any live adoption.

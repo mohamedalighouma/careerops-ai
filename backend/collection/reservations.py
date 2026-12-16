@@ -87,6 +87,38 @@ def registered_sources(source_id: UUID | sa.Select | None = None) -> sa.Select:
     )
 
 
+def provider_available(
+    provider: str | sa.ColumnElement, now: sa.ColumnElement
+) -> sa.ColumnElement:
+    quotas = scan_quotas.c
+    return sa.exists().where(
+        quotas.provider == provider,
+        ~quotas.suspended,
+        sa.or_(quotas.retry_until.is_(None), quotas.retry_until <= now),
+    )
+
+
+def provider_ready(conn: sa.Connection, provider: str) -> bool:
+    return bool(
+        conn.scalar(sa.select(provider_available(provider, sa.func.clock_timestamp())))
+    )
+
+
+def defer_provider(conn: sa.Connection, provider: str, seconds: int | None) -> None:
+    # Each update is serialized by the quota row. Never shorten another worker's delay.
+    update = scan_quotas.update().where(scan_quotas.c.provider == provider)
+    if seconds is None:
+        update = update.values(suspended=True)
+    else:
+        update = update.values(
+            retry_until=sa.func.greatest(
+                scan_quotas.c.retry_until,
+                sa.func.clock_timestamp() + timedelta(seconds=seconds),
+            )
+        )
+    conn.execute(update)
+
+
 def reserve(
     conn: sa.Connection,
     provider: str,
@@ -102,7 +134,7 @@ def reserve(
         .with_for_update()
     ).one()
     budget = ScanBudget(state.requests, state.credits, slots, MAX_ATTEMPTS // 2, 1, 1)
-    if not budget.capacity:
+    if not budget.capacity or not provider_ready(conn, provider):
         return []
     now = conn.scalar(sa.select(sa.func.clock_timestamp()))
     due = sa.and_(

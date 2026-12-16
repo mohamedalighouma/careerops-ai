@@ -1,5 +1,9 @@
 # Resume checkpoint · 2026-12-16 01:10 UTC
 
+Scheduled provider delay follows #58. Reconcile any subsequent review changes before publishing. Retain the five-to-one partial listing regression through request accounting.
+
+#31 local · codex/co-031-provider-delay follows 241db81. Keep gh02, the quarantine guard and fault drill together. Confirm the integrated parent before publishing.
+
 Reconciled local drop detection with #57 a7ecfd3. Recheck main and review gates before publishing. Retain the partial-list exception in all later scheduled collection changes.
 
 #31 local · Keep sudden empty and partial scan protections together on codex/co-031-empty-scan. 290 tests passed on the updated tree. Publish only after provider integration.
