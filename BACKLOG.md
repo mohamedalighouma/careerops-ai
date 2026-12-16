@@ -16,6 +16,7 @@ GitHub Issues are the execution queue; keep this document aligned with them. The
 | CO-008 | P1 | Skills extraction and match scoring | CO-004 | Explained scores, required vs optional skills, tests |
 | CO-009 | P1 | Montpellier search and digest | CO-007,008 | Filters, freshness, original links and no duplicate notifications |
 | CO-010 | P2 | Adaptive scheduling and scale benchmark | CO-003,004 | 500k synthetic test, queue/rate/cost metrics |
+| [V1 #75](https://github.com/mohamedalighouma/careerops-ai/issues/75) | P0 | Smart web scraping engine for French employer career sites | CO-011, CO-010, CO-018 ingestion primitives | Reuse ATS routes, parse JobPosting JSON-LD and static HTML, verify deduplication and partial scans, measure additional unique vacancies per 100 requests and cost |
 | CO-011 | P0 | Career URL discovery and hiring signals | CO-003 | Verified domains, permitted sources, budget caps |
 | CO-012 | P2 | Recruitment CRM and CV experiments | CO-009 | Reviewable drafts, manual approval, funnel metrics |
 | CO-013 | P2 | Interview, negotiation and portfolio | CO-012 | Consented input, sanitized case studies |

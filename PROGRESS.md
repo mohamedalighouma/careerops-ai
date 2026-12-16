@@ -458,3 +458,5 @@ Added the [V2 design](docs/engineering/ARCHITECTURE_V2.md) and [delivery sequenc
 ## 2026-12-16 · V1 source priorities [#31](https://github.com/mohamedalighouma/careerops-ai/issues/31)
 
 Aligned the [acquisition backlog](BACKLOG.md#v1-acquisition-priorities) with six verified GitHub issues. Checked priority rows and source coverage by text comparison. Next prepare a named, capped pilot through an existing adapter. Planning only. No live access, new spend or runtime change.
+
+Linked P0 [#75](https://github.com/mohamedalighouma/careerops-ai/issues/75) to #11, #31 and #40. Next compare permitted employer page extraction against ATS-only coverage. No live collection authorized.
