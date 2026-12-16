@@ -422,6 +422,13 @@ def test_fixture_source_atomicity(kind: str) -> None:
 
     assert collect(engine, adapter(), stamp) == "succeeded"
     initial = state()
+    with engine.connect() as conn:
+        r = ingestion_runs.c
+        assert conn.execute(
+            sa.select(r.request_attempts, r.request_retries, r.reserved_requests).where(
+                r.source_id == initial[0].source_id
+            )
+        ).one() == (4 if kind == "smartrecruiters" else 1, 0, None)
     assert [row.external_id for row in initial] == {
         "ashby": ["role-123"],
         "recruitee": ["19"],
@@ -487,11 +494,15 @@ def test_partial_lists_never_imply_absence(kind: str) -> None:
         body = (
             {"apiVersion": "1", "jobs": rows} if kind == "ashby" else {"offers": rows}
         )
-        transport = http.MockTransport(lambda _: http.Response(200, json=body))
+        statuses = iter([503, 200] if day in (6, 11) else [200])
+        transport = http.MockTransport(
+            lambda _: http.Response(next(statuses), json=body)
+        )
         adapter = (Ashby if kind == "ashby" else Recruitee)(
-            "partial", transport, enable_fixtures=True
+            "partial", transport, enable_fixtures=True, sleep=lambda _: None
         )
         assert collect(engine, adapter, stamp + timedelta(days=day)) == "succeeded"
+        assert next(statuses, None) is None
 
     def state():
         with engine.connect() as conn:
@@ -523,4 +534,22 @@ def test_partial_lists_never_imply_absence(kind: str) -> None:
     for day in (7, 11):
         scan(day, {})
         assert state() == current
+    with engine.connect() as conn:
+        r = ingestion_runs.c
+        measurements = conn.execute(
+            sa.select(
+                r.records_seen,
+                r.request_attempts,
+                r.request_retries,
+                r.reserved_requests,
+            ).where(r.source_id == before["101"].source_id)
+        ).all()
+        assert sorted(measurements) == [
+            (0, 1, 0, None),
+            (0, 2, 1, None),
+            (1, 1, 0, None),
+            (1, 2, 1, None),
+            (5, 1, 0, None),
+            (5, 1, 0, None),
+        ]
     engine.dispose()

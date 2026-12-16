@@ -654,6 +654,9 @@ def _degraded(
                 sa.select(ingestion_runs).where(ingestion_runs.c.id.not_in(previous))
             ).all()
             assert len(runs) == BOARDS
+            assert sum(r.request_attempts for r in runs) == calls.total()
+            assert sum(r.request_retries for r in runs) == (2 if damaged else 0)
+            assert all(r.reserved_requests == 6 for r in runs)
             assert {
                 r.source_id: r.error_code for r in runs if r.status == "failed"
             } == errors

@@ -1,5 +1,9 @@
 # ATS and company discovery — P0 design
 
+### Request accounting
+
+Migration gh03 records request_attempts including timeouts and retries on committed ATS scans. request_retries is a subset. Scheduled Lever runs also store reserved_requests, the prepaid upper bound. An interruption before the first request due to a provider pause or expired registration records zero attempts and retains the charge. Legacy and unmeasured records have null counters. A crash before commit can leave a reservation without a run, so summing runs alone cannot establish total spend. Downgrading to gh02 drops these measurements.
+
 Apply sudden drop checks only to full-board snapshots. A smaller Ashby or Recruitee response remains valid for positive updates.
 
 ### Sudden drops in board listings

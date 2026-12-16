@@ -1,5 +1,11 @@
 # Roadmap — V1 → V1.5 → V2
 
+#31 measured request counters prepared against e48ec4d. Reservation history remains a separate V1 follow-up.
+
+#31 local request accounting covers both empty and shortened upsert-only responses after 503 retries.
+
+#31 local · Verified actual and reserved ATS request counts independently. Durable attribution of reservations interrupted before run commit remains separate.
+
 #31 local Lever cooldown reconciled with partial-board updates. The 80% drop case preserves all omitted Ashby and Recruitee jobs.
 
 #31 local · Scheduled Lever cooldown verified across boards. Additional scheduled adapters and durable per-run request totals remain separate.

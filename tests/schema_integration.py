@@ -108,6 +108,25 @@ def test_unknowns_and_time(db: sa.Connection, alias: dict[str, Any]) -> None:
     run = db.execute(sa.select(ingestion_runs)).one()
     assert run.started_at == NOW and run.started_at.utcoffset() == timedelta(0)
     assert run.finished_at is None and run.records_seen == 0
+    assert run.request_attempts is run.request_retries is run.reserved_requests is None
+    for attempts, retries, reserved in [
+        (1, None, 6),
+        (None, 0, None),
+        (0, 0, 6),
+        (1, 1, 6),
+        (2, -1, None),
+        (7, 0, 6),
+        (None, None, 6),
+    ]:
+        rejected(
+            db,
+            ingestion_runs.update().values(
+                request_attempts=attempts,
+                request_retries=retries,
+                reserved_requests=reserved,
+            ),
+            "23514",
+        )
     rejected(
         db,
         jobs.insert().values(JOB | {"last_seen_at": NOW - timedelta(seconds=1)}),
