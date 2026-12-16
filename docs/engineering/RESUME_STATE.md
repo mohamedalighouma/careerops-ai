@@ -1,6 +1,6 @@
 # Resume checkpoint · 2026-12-16 01:10 UTC
 
-#31 · Integrated on #73 (7c0e62d). See PROGRESS for 273 unit, 15 reporting and 36 PostgreSQL checks. Reconcile #74 before publishing. Next reuse employer evidence for the disabled Montpellier pilot.
+#31 · Integrated on #73 (7c0e62d). See PROGRESS for 273 unit, 15 reporting and 36 PostgreSQL checks. Reconciled #74 (476350c) with no runtime changes. Next reuse employer evidence for the disabled Montpellier pilot.
 
 Fleet recovery follows 8fe68b3. Preserve the nonempty rejected scan case when adding durable dispatch IDs. #71 independent review in progress.
 
