@@ -23,6 +23,7 @@ from backend.schema import (
     ingestion_runs,
     job_sources,
     jobs,
+    republication_candidates,
     scan_queue,
     sources,
 )
@@ -88,6 +89,7 @@ def collect(
                 raise ValueError("Stale scheduled observation")
             return "ignored"
         started = datetime.now(UTC)
+        candidates: list[dict[str, object]] = []
         error = None
         try:
             listings = adapter.scan()
@@ -95,7 +97,15 @@ def collect(
             error = str(exc)
             listings = []
         else:
-            applied = _apply(conn, source.id, listings, observed, misses, grace)
+            applied = _apply(
+                conn,
+                source.id,
+                listings,
+                observed,
+                misses,
+                grace,
+                candidates=candidates,
+            )
             conn.execute(
                 sources.update()
                 .where(sources.c.id == source.id)
@@ -120,6 +130,11 @@ def collect(
             and not complete(conn, lease, next_due)
         ):
             raise RuntimeError("Lease completion rejected")
+        if candidates:
+            conn.execute(
+                republication_candidates.insert(),
+                [dict(row, run_id=run_id) for row in candidates],
+            )
         if lease is not None and status == "succeeded" and applied:
             conn.execute(
                 fixture_observations.insert(),
@@ -140,6 +155,7 @@ def _apply(
     grace: timedelta,
     *,
     incremental: bool = False,
+    candidates: list[dict[str, object]] | None = None,
 ) -> list[tuple[str, UUID]]:
     applied = []
     aliases = job_sources.c
@@ -161,6 +177,11 @@ def _apply(
         .order_by(jobs.c.id)
         .with_for_update(key_share=True)
     ).all()
+    hints = (
+        _replacement_hints(conn, existing, listings, observed)
+        if candidates is not None and not incremental
+        else {}
+    )
     for item in listings:
         old = existing.pop(item.external_id, None)
         if old and old.observed_at >= observed:
@@ -202,6 +223,14 @@ def _apply(
                         for key, value in fields.items()
                     },
                     status=status,
+                )
+            )
+        if candidates is not None and item.external_id in hints:
+            candidates.append(
+                dict(
+                    hints[item.external_id],
+                    new_job_id=job_id,
+                    new_external_id=item.external_id,
                 )
             )
         applied.append((item.external_id, job_id))
@@ -260,3 +289,53 @@ def _apply(
             .values(status="CLOSED" if close else "MISSING")
         )
     return applied
+
+
+def _replacement_hints(
+    conn: sa.Connection,
+    existing: dict[str, sa.Row],
+    listings: list[Posting],
+    observed: datetime,
+) -> dict[str, dict[str, object]]:
+    """One outgoing and one incoming title, never an identity decision."""
+    current = {item.external_id for item in listings}
+    outgoing = {
+        row.job_id: row
+        for key, row in existing.items()
+        if key not in current
+        and row.missing_since is None
+        and row.closed_at is None
+        and row.observed_at < observed
+    }
+    if not outgoing or not current.difference(existing):
+        return {}
+
+    def normalize(title: str) -> str:
+        return " ".join(title.casefold().split())
+
+    # Shared jobs can carry a title from a different board. Require sole provenance.
+    aliases = job_sources.c
+    sole = (
+        sa.select(aliases.job_id)
+        .where(aliases.job_id.in_(outgoing))
+        .group_by(aliases.job_id)
+        .having(sa.func.count() == 1)
+    )
+    old: dict[str, list[sa.Row]] = {}
+    for job, title in conn.execute(
+        sa.select(jobs.c.id, jobs.c.title).where(jobs.c.id.in_(sole))
+    ):
+        old.setdefault(normalize(title), []).append(outgoing[job])
+    incoming: dict[str, list[str]] = {}
+    for item in listings:
+        incoming.setdefault(normalize(item.title), []).append(item.external_id)
+    hints = {}
+    for title, rows in old.items():
+        ids = incoming.get(title, [])
+        if title and len(rows) == len(ids) == 1 and ids[0] not in existing:
+            hints[ids[0]] = {
+                "previous_external_id": rows[0].external_id,
+                "previous_job_id": rows[0].job_id,
+                "title_sha256": hashlib.sha256(title.encode()).hexdigest(),
+            }
+    return hints

@@ -1,5 +1,9 @@
 # Job acquisition engine
 
+## Changed external identifiers · #31
+
+On a successful complete inventory, compare disappearing, previously present single-source jobs with genuinely new identifiers on that board. Match only a unique outgoing title and a single current title after case folding and whitespace normalization. Reject ambiguous replacements, shared outgoing jobs, partial scans and incremental feeds. Record both identifiers, distinct job keys, the ingestion run and a title digest in the same transaction. The digest is evidence for review only. Equal titles can describe different positions. Never merge jobs or count hints as observations. Existing missing and closure rules still apply. Migration 0011 adds a table and downgrade removes its evidence.
+
 M2 design for [CO-018](https://github.com/mohamedalighouma/careerops-ai/issues/31) · 2026-12-15
 
 **Target: 5,000 successful job observations per hour.** This is a capacity requirement. Market supply determines the number of new vacancies. Prioritize direct employers within 30 km of Montpellier, then DevOps roles across France.
