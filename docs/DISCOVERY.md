@@ -1,5 +1,15 @@
 # Company domain evidence
 
+## Offline coverage snapshot
+
+Call `backend.discovery_coverage.discovery_coverage(conn)` on the fixture database for a single statement-time snapshot. Active companies form the denominator. Verified and corroborated count current positive domain and career evidence. Disputed counts companies sharing a corroborated board, including unregistered rivals. Registered counts exact links to the current career check, even if expired or revoked. Expired counts those links whose domain evidence is at least 30 days old. These diagnostic groups overlap.
+
+Eligible uses the collection reservation identity and permission query. Enabled further requires an enabled Lever queue entry. Neither count guarantees available quota, an unexpired lease, live permission or current job postings. The report returns only counts and the PostgreSQL statement timestamp. It makes no writes and does not trigger collection.
+
+### Scale reproduction
+
+Use the [short disposable setup](engineering/CAPACITY.md) with `-e FIXTURE_WINDOW=coverage` before `checks python`. A fresh database receives 500,000 active fixture companies, 10,000 verified registrations and 20 enabled boards. The test makes no transport requests and reads three snapshots under a 30-second statement timeout each. Durations exclude fixture setup. On 2026-12-16 these took 1.289, 1.289 and 1.409 seconds. These synthetic proportions are test inputs, not estimates of real board coverage.
+
 CO-011 starts with offline verification. Only synthetic directory results are
 supported. No network client, real domain, credential, crawl, schedule or
 collection permission is involved. A verified result applies to this fixture

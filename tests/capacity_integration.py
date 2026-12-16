@@ -27,6 +27,7 @@ from backend.collection.worker import (
 )
 from backend.database import database_url
 from backend.discovery import PROVIDER, discover
+from backend.discovery_coverage import Coverage, discovery_coverage
 from backend.registration import register_fixture
 from backend.schema import (
     companies,
@@ -58,6 +59,7 @@ def test_short_capacity() -> None:
         "dispatch",
         "contention",
         "contention_requests",
+        "coverage",
     }:
         raise ValueError("Invalid benchmark mode")
     history = int(os.getenv("FIXTURE_HISTORY", "0"))
@@ -171,6 +173,21 @@ def test_short_capacity() -> None:
                     enabled=True,
                 )
             )
+    if mode == "coverage":
+        _seed_history(engine, 0)
+        with engine.begin() as conn:
+            conn.exec_driver_sql("SET TRANSACTION READ ONLY")
+            conn.exec_driver_sql("SET LOCAL statement_timeout = '30s'")
+            for _ in range(3):
+                before = perf_counter()
+                report = discovery_coverage(conn)
+                elapsed = perf_counter() - before
+                assert report == Coverage(
+                    report.observed_at, 500000, 10000, 10000, 0, 10000, 0, 10000, BOARDS
+                )
+                print("COVERAGE", report, "seconds", round(elapsed, 3), flush=True)
+        assert not calls
+        return
     if history:
         _seed_history(engine, history)
     print("SETUP", stamp.isoformat(), round(perf_counter() - started, 3))

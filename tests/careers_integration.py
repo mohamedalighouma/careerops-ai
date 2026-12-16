@@ -18,6 +18,7 @@ from backend.collection.service import collect
 from backend.collection.worker import run_batch
 from backend.database import database_url
 from backend.discovery import discover
+from backend.discovery_coverage import Coverage, discovery_coverage
 from backend.registration import (
     RevalidationKey,
     due_for_revalidation,
@@ -636,4 +637,73 @@ def test_scheduled_collection(monkeypatch: pytest.MonkeyPatch) -> None:
             )
             == 6
         )
+    engine.dispose()
+
+
+def test_discovery_coverage() -> None:
+    engine = sa.create_engine(database_url())
+
+    def report() -> Coverage:
+        with engine.connect() as conn:
+            return discovery_coverage(conn)
+
+    base = report()
+    stamp = base.observed_at - timedelta(days=31)
+    now = base.observed_at - timedelta(minutes=2)
+    owner, rival = "005554801", "005554802"
+    board = BOARD + "coverage"
+    pages = {k: v.replace(BOARD, board) for k, v in PAGES.items()}
+    with engine.begin() as conn:
+        for siren in (owner, rival):
+            conn.execute(
+                companies.insert().values(
+                    siren=siren, legal_name="Demo", active=True, last_seen_at=stamp
+                )
+            )
+
+    def verify(siren: str, at: datetime) -> None:
+        discover(
+            engine,
+            {siren: [{"siren": siren, "legal_name": "Demo", "url": ROOT + "legal"}]},
+            at,
+            budget=1,
+        )
+        inspect_careers(engine, siren, pages, {board: siren}, at)
+
+    verify(owner, stamp)
+    source = register_fixture(engine, owner, stamp)
+    old = report()
+    assert old.active == base.active + 2 and old.verified == base.verified + 1
+    assert old.expired == base.expired + 1 and old.eligible == base.eligible
+    verify(owner, now)
+    assert report().registered == base.registered
+    assert register_fixture(engine, owner, now) == source
+    renewed = report()
+    assert renewed.registered == base.registered + 1 and renewed.expired == base.expired
+    assert renewed.eligible == base.eligible + 1 and renewed.enabled == base.enabled
+    # Keep queue and quota fixtures local to this transaction, even if run first.
+    with engine.connect() as conn:
+        if not conn.scalar(
+            sa.select(sa.exists().where(scan_quotas.c.provider == "lever"))
+        ):
+            conn.execute(
+                scan_quotas.insert().values(provider="lever", requests=0, credits=0)
+            )
+        conn.execute(
+            scan_queue.insert().values(
+                source_id=source, provider="lever", tier=0, due_at=now, enabled=True
+            )
+        )
+        assert discovery_coverage(conn).enabled == base.enabled + 1
+        verify(rival, now)
+        conflict = discovery_coverage(conn)
+        assert conflict.corroborated == base.corroborated + 2
+        assert conflict.disputed == base.disputed + 2
+        assert conflict.eligible == base.eligible and conflict.enabled == base.enabled
+        inspect_careers(engine, rival, pages, {}, now + timedelta(minutes=1))
+        assert discovery_coverage(conn).enabled == base.enabled + 1
+        conn.execute(sources.update().where(sources.c.id == source).values(policy=None))
+        revoked = discovery_coverage(conn)
+        assert revoked.registered == base.registered + 1
+        assert revoked.eligible == base.eligible and revoked.enabled == base.enabled
     engine.dispose()
