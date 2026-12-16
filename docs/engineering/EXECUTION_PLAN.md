@@ -27,6 +27,10 @@ Verified main 44381cff6858c7345773a761ee6d8577f0b8b146 includes #19, #20, #21, #
 | H1–H4 V1.5 | Approved extraction issues after V1 value established | Collection, discovery, AI, scheduler extraction as justified; contract and ownership gates |
 | V2 | Approved migration issues per domain | Independently deployable services, tested migration and distributed reliability, authorized cluster validation |
 
+## Post-V1 entry
+
+**After V1 only.** Keep V1.5 and V2 blocked until all V1 requirements, including [#40](https://github.com/mohamedalighouma/careerops-ai/issues/40), the authorized regional pilot and recovery checks, have reviewed evidence on main. Record the entry decision in [#59](https://github.com/mohamedalighouma/careerops-ai/issues/59). A closed issue alone cannot unblock migration. Follow the [architecture](ARCHITECTURE_V2.md) and [ordered tickets](../../BACKLOG.md#post-v1-delivery) from V1.5 extraction through V2.5 validation. Keep all V1 product work in V1.
+
 ## Near-term sequencing
 
 1. #27 merged and main CI 28 passed. Verify adoption because the independent review receipt followed the merge.

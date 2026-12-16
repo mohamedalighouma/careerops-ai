@@ -14,6 +14,7 @@ Verified baseline (2026-12-15): CO-001–004 and the first two CO-011 discovery 
 
 ## Start here
 - [Project presentation](docs/presentations/README.md): English 28-slide overview, technical architecture and dated delivery snapshot.
+- [V2 target architecture](docs/engineering/ARCHITECTURE_V2.md) and [post-V1 backlog](BACKLOG.md#post-v1-delivery). Implementation waits for verified V1 completion.
 - [Engineering handbook](docs/engineering/README.md): persistent Codex goal, V1 architecture, ATS design, Git/PR workflow, bug fixing, CI, V2 migration and recovery.
 - [AGENTS.md](AGENTS.md): mandatory agent operating instructions.
 - [VISION.md](VISION.md): product requirements and success metrics.
