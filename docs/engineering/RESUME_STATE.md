@@ -1,5 +1,7 @@
 # Resume checkpoint · 2026-12-16 01:10 UTC
 
+#31 · Based on #81 (16de9c3), gh13 and gh14. 299 unit, 15 reporting, 35 PostgreSQL, crash, mixed archive and restore passed. Next use verified_snapshots from 87dc261 with current owner evidence. Retain the #73 Lever partition filter and #80 alert abstention.
+
 #11 · Based on #80 (6823bed). gh12 follows gh04 on this branch. 298 unit, 15 reporting, 35 PostgreSQL, capacity and restore passed. Port gh13 and gh14 against this migration chain. Preserve #75 at cf4bb16.
 
 #7 · Based on #79 (8d8bf48). 298 unit, 15 reporting and 35 PostgreSQL checks passed. Next integrate verified poster evidence from 87dc261 with current receipt safeguards. Keep unverified alerts out of direct-only results. Preserve #75 at cf4bb16.

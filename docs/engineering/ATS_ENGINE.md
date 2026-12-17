@@ -1,5 +1,28 @@
 # ATS and company discovery — P0 design
 
+## Scheduled receipt verification
+
+gh13 stores the scheduled observation time. gh14 stores the expected
+listing digest on successful scheduled runs and resolves the original
+transaction commit time separately. The digest covers source and run UUIDs
+followed by SHA-256 of each UTF-8 external ID and the associated job UUID,
+ordered by the external ID bytes. This detects inconsistent database rows.
+It does not authenticate a publisher or protect against changes to both
+the reference digest and its inputs.
+
+Capture commits before counting. Hourly counts and Lever archive reads
+reject incomplete, mismatched or unverified receipts before deduplication.
+Moving a receipt to another time window invalidates both windows. The
+archive still filters to Lever before limiting rows. Receipt integrity
+alone grants no export rights and does not establish a legal employer.
+
+Drain workers and back up the fixture database before migrating. Existing
+receipts cannot be backfilled from mutable rows. Windows containing them
+may be unavailable for counting or replay. Retain the prior database for
+historical inspection and establish new evidence through fresh scheduled
+scans. Downgrading to gh12 removes the new evidence. Restore with the guard
+matching the schema revision and keep restored receipts quarantined.
+
 ## Employer registration on scheduled scans
 
 Drain workers before upgrading gh04 to gh12. New reservations capture the

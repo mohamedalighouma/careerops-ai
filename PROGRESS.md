@@ -1,5 +1,9 @@
 # Progress and agent handoff
 
+## 2026-12-17 · #31 Scheduled receipt integrity
+
+Ported observation and receipt checks onto #81 (16de9c3). Ruff check and format, pytest -q (299), reporting unittest (15), Docker PostgreSQL suites (35), worker crash (1), mixed-provider archive (1) and tests/fixture_restore.ps1 (2 and interrupted rollback) passed. Alembic check and round trips via gh12 and 0011 passed. Removed rows, changed IDs and shifted timestamps invalidate counting and archive reads. No live access or paid calls, compute cost unknown. Preserve backups before rollback to gh12 because downgrading discards evidence. Legacy windows may lack proof. Next connect #7 to current verified receipts.
+
 ## 2026-12-17 · #11 Bind reservations to employer evidence
 
 Ported d50ea65 onto #80 (6823bed). Ruff check and format, pytest -q (298), reporting unittest (15), Docker PostgreSQL suites (35), Alembic check and round trips via gh04 and 0011 passed. tests/fixture_restore.ps1 passed both checks and interrupted restore rollback. python -m tests.capacity with 500,000 synthetic companies and 10,000 due boards matched every registration for 150 concurrent leases in 642.795 ms. No provider calls or paid services, compute cost unknown. Drain workers and preserve a backup before downgrading gh12 because gh04 discards the new attribution fields. Next bind exact observation and receipt evidence for #7.
