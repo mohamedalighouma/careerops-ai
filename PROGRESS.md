@@ -1,5 +1,9 @@
 # Progress and agent handoff
 
+## 2026-12-17 · #11 Bind reservations to employer evidence
+
+Ported d50ea65 onto #80 (6823bed). Ruff check and format, pytest -q (298), reporting unittest (15), Docker PostgreSQL suites (35), Alembic check and round trips via gh04 and 0011 passed. tests/fixture_restore.ps1 passed both checks and interrupted restore rollback. python -m tests.capacity with 500,000 synthetic companies and 10,000 due boards matched every registration for 150 concurrent leases in 642.795 ms. No provider calls or paid services, compute cost unknown. Drain workers and preserve a backup before downgrading gh12 because gh04 discards the new attribution fields. Next bind exact observation and receipt evidence for #7.
+
 ## 2026-12-17 · #7 Employer claims and digest candidate review
 
 Reused 87dc261 rules on #79. No legal identity inferred from a title. Active digest candidates disappear on catalogue withdrawal, changed content, expiry of the observation window, mirror designation, closure or policy withdrawal. Synthetic evaluation in docs/EMPLOYERS.md recorded 11 correct declarations and 13 abstentions, 2/4 expected duplicate hints and 0/7 false suggestions. Ruff check and format, pytest -q (298), reporting unittest (15), Docker PostgreSQL suites (35), Alembic check, downgrade 0011, upgrade head, current --check-heads and check passed. Read only, no migration or live data. No paid calls, actual compute cost unknown. Revert to remove. Next bind verified poster evidence and integrate #9 search.

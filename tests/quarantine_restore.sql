@@ -4,7 +4,7 @@ SET LOCAL search_path = pg_catalog, public;
 DO $guard$
 BEGIN
     IF current_database() <> 'fixture_restore' OR
-       (SELECT version_num FROM public.alembic_version) IS DISTINCT FROM 'gh04' THEN
+       (SELECT version_num FROM public.alembic_version) IS DISTINCT FROM 'gh12' THEN
         RAISE EXCEPTION 'Unexpected recovery target or schema';
     END IF;
 END

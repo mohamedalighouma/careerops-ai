@@ -184,9 +184,11 @@ def reserve(
     if source_ids is not None:
         due = sa.and_(due, q.source_id.in_(source_ids))
     pending = sa.select(q.source_id).where(due).correlate(None).cte()
-    verified = registered_sources(
-        sa.select(pending.c.source_id), provider=provider
-    ).cte()
+    verified = (
+        registration_revisions(sa.select(pending.c.source_id), provider=provider)
+        .cte()
+        .prefix_with("MATERIALIZED")
+    )
     eligible = q.source_id.in_(sa.select(verified.c.source_id))
     # Bound and lock each priority separately in one statement so all tiers
     # share the same ownership snapshot.
@@ -209,13 +211,28 @@ def reserve(
         .correlate(tiers)
         .lateral()
     )
-    selection = (
-        sa.select(tiers.c.rank, batch.c.source_id)
+    # Resolve each tier once before attaching registration history. Joining
+    # directly against the lateral scan can re-run its locking query per board.
+    locked = (
+        sa.select(tiers.c.rank, batch.c.source_id, batch.c.due_at)
         .select_from(tiers.join(batch, sa.true()))
-        .order_by(tiers.c.rank, batch.c.due_at, batch.c.source_id)
+        .cte()
+        .prefix_with("MATERIALIZED")
+    )
+    selection = (
+        sa.select(
+            locked.c.rank,
+            locked.c.source_id,
+            verified.c.company_id,
+            verified.c.career_at,
+        )
+        .select_from(locked.join(verified, verified.c.source_id == locked.c.source_id))
+        .order_by(locked.c.rank, locked.c.due_at, locked.c.source_id)
     )
     rows: list[list[UUID]] = [[] for _ in range(4)]
-    for tier, item in conn.execute(selection):
+    identities: dict[UUID, tuple[UUID, datetime]] = {}
+    for tier, item, company, career in conn.execute(selection):
+        identities[item] = (company, career)
         rows[tier].append(item)
     counts, cursor = allocate(tuple(map(len, rows)), budget, state.cursor)
     leases = [
@@ -239,6 +256,8 @@ def reserve(
                 "provider": provider,
                 "source_id": item.source_id,
                 "reserved_at": now,
+                "company_id": identities[item.source_id][0],
+                "career_at": identities[item.source_id][1],
                 "reserved_requests": budget.attempts,
                 "reserved_credits": budget.attempts * budget.credits_per_request,
             }
@@ -264,6 +283,34 @@ def open_charge(lease: Lease) -> sa.ColumnElement:
         charges.fingerprint == hashlib.sha256(lease.token.bytes).digest(),
         charges.source_id == lease.source_id,
         charges.completed_at.is_(None),
+    )
+
+
+def registration_revisions(
+    targets: UUID | sa.Select, *, provider: str | None
+) -> sa.Select:
+    return registered_sources(targets, provider=provider).add_columns(
+        source_registrations.c.company_id, source_registrations.c.career_at
+    )
+
+
+def leased_registration(lease: Lease) -> sa.Select:
+    """A later registration of the same endpoint cannot inherit an open charge."""
+    current = registration_revisions(lease.source_id, provider=None).subquery()
+    charge = scan_reservations.c
+    return (
+        sa.select(current.c.source_id)
+        .join_from(
+            current,
+            scan_reservations,
+            sa.and_(
+                charge.source_id == current.c.source_id,
+                charge.company_id == current.c.company_id,
+                charge.career_at == current.c.career_at,
+            ),
+        )
+        .where(open_charge(lease))
+        .correlate(None)
     )
 
 
@@ -298,7 +345,7 @@ def complete(
             == sa.select(sources.c.kind)
             .where(sources.c.id == lease.source_id)
             .scalar_subquery(),
-            q.source_id.in_(registered_sources(lease.source_id, provider=None)),
+            q.source_id.in_(leased_registration(lease)),
             q.enabled,
             q.expires_at > sa.func.clock_timestamp(),
             next_due > sa.func.clock_timestamp(),

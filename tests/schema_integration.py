@@ -228,9 +228,13 @@ def test_concurrent_queue_budget(monkeypatch: pytest.MonkeyPatch) -> None:
 
     # Supply synthetic registrations only for the concurrent allocation drill.
     def synthetic_sources(_: UUID | sa.Select, *, provider: str | None) -> sa.Select:
-        return sa.select(sources.c.id.label("source_id")).where(sources.c.id.in_(ids))
+        return sa.select(
+            sources.c.id.label("source_id"),
+            sources.c.id.label("company_id"),
+            sa.literal(stamp).label("career_at"),
+        ).where(sources.c.id.in_(ids))
 
-    monkeypatch.setattr(reservations, "registered_sources", synthetic_sources)
+    monkeypatch.setattr(reservations, "registration_revisions", synthetic_sources)
     monkeypatch.setitem(reservations.PAGE_LIMITS, provider, 3)
     ready = Barrier(2)
 
@@ -289,7 +293,7 @@ def test_concurrent_queue_budget(monkeypatch: pytest.MonkeyPatch) -> None:
         assert not complete(conn, old, future)
         monkeypatch.undo()
         assert not complete(conn, replacement, future)
-        monkeypatch.setattr(reservations, "registered_sources", synthetic_sources)
+        monkeypatch.setattr(reservations, "registration_revisions", synthetic_sources)
         assert complete(conn, replacement, future)
         assert not complete(conn, replacement, future)
         # Later integration cases share this disposable database.
