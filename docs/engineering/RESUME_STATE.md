@@ -1,5 +1,9 @@
 # Resume checkpoint · 2026-12-16 01:10 UTC
 
+#5 · Based on #78 (085c85a). Initial, incremental and expired-history fixture sync tested with rollback and duplicate callers. 289 unit, 15 reporting and 35 PostgreSQL passed. Next review then #7 and #9. Preserve #75 at cf4bb16.
+
+#5 · Digest parser on #77, 10 focused checks. Next test atomic cursor advancement, replay and expired-history reconciliation. Keep #75 parser cf4bb16 separate.
+
 #31 · Offline yield on #76 (567f32f), 6 focused tests passed including adapter replay and disputed destinations. 4107827 extended with PostgreSQL snapshot lookup. 34 database tests passed. Next #75 employer page to adapter. Cohort selection remains synthetic. No source activation.
 
 #31 · Integrated on #73 (7c0e62d). See PROGRESS for 273 unit, 15 reporting and 36 PostgreSQL checks. Reconciled #74 (476350c) with no runtime changes. Next reuse employer evidence for the disabled Montpellier pilot.

@@ -1,5 +1,9 @@
 # Roadmap — V1 → V1.5 → V2
 
+#5 · Bounded synthetic label sync and replay tested against PostgreSQL. Connect trusted identities and Job Radar next. Live mailbox remains disabled.
+
+#5 · Offline per-message label check and multi-link parsing tested. Pending durable sync, canonical job attribution and Radar. No mailbox access.
+
 #31 · Offline attribution tested with SmartRecruiters, Adzuna and synthetic alert destinations. PostgreSQL fixture attribution tested. Verify employer and tenant via #75 before routing active Montpellier DevOps jobs through #7–9. No live pilot enabled.
 
 #31 · Five-provider fixture dispatch tested together. Prioritize a verified Montpellier employer through #7, #8 and #9 before provider expansion. Live activation requires separate approval.
