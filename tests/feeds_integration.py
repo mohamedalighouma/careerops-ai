@@ -359,7 +359,7 @@ def test_digest_checkpoint_and_recovery(monkeypatch: pytest.MonkeyPatch) -> None
 
     assert run(10, reconcile=initial) == ds.Result(2, 1, 2, 1, 0)
     assert state() == ("11", 2)
-    from backend.digest_review import alert_candidates
+    from backend.digest_review import alert_candidates, radar_alerts
 
     with engine.connect() as conn:
 
@@ -380,6 +380,28 @@ def test_digest_checkpoint_and_recovery(monkeypatch: pytest.MonkeyPatch) -> None
         assert first.vacancy.relationship.confidence == "declared"
         assert not first.vacancy.posters
         assert first.vacancy.location == "Montpellier"
+
+        def preview(km=0, query="devOPS", offset=13, **options):
+            return radar_alerts(
+                conn,
+                roles,
+                frozenset({"feed"}),
+                {"Montpellier": km, "Paris": 600},
+                query,
+                now=stamp + timedelta(seconds=offset),
+                **options,
+            )
+
+        assert not preview()
+        assert not preview(offset=9, direct_only=False)
+        assert not preview(max_age=timedelta(seconds=2), direct_only=False)
+        assert not preview(query="SRE", direct_only=False)
+        assert not preview(query="Docker", direct_only=False)
+        for km in (None, True, float("nan"), -1, 30.01):
+            assert not preview(km, direct_only=False)
+        (card,) = preview(30, direct_only=False)
+        assert card.candidate == first and card.montpellier_km == 30
+        assert card.candidate.vacancy.reason == "unverified_poster"
         assert not candidates(roles, stamp + timedelta(seconds=11))
         assert not candidates({})
         assert not candidates({urls[0]: ds.Eligible("Changed", "Montpellier")})
@@ -391,6 +413,7 @@ def test_digest_checkpoint_and_recovery(monkeypatch: pytest.MonkeyPatch) -> None
             .where(jobs.c.id == first.vacancy.job_id)
             .values(status="CLOSED")
         )
+        assert not preview(direct_only=False)
         assert [card.url for card in candidates(roles)] == [urls[1]]
         conn.execute(
             sources.update().where(sources.c.url == ds.SOURCE).values(policy="denied")

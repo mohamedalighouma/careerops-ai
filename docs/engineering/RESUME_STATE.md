@@ -1,5 +1,9 @@
 # Resume checkpoint · 2026-12-16 01:10 UTC
 
+#85 · Seven disputed employer cases verified on PostgreSQL. Check fresh review, CI and main before publishing the local demo.
+
+#9 · Verified #84 main 81f9d39 and push checks. Trial da50b87 uses the same base files. Check Radar review and CI before integration. Adapt a94aa3d with selection, stale evidence and unverified alerts next.
+
 #84 · Six bilingual placement regressions pass. Verify latest head and review before integrating #9.
 
 #84 · Parenthesis and list regressions pass locally. Verify latest head and review before integrating #9.
