@@ -1,5 +1,7 @@
 # Roadmap — V1 → V1.5 → V2
 
+#9 · Local React journey tested with synthetic Lever and Gmail results. Compensation, competition, map and forecast evidence remain open.
+
 #9 · Disputed employer declarations require review and cannot earn receipts.
 
 #9 · Regional Radar and unverified alert preview ready for review on verified #84. Next integrate the local browser demo.

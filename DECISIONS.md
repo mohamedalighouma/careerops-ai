@@ -74,3 +74,7 @@ Rollback by owner revocation or independently reviewed revert. Stop affected mer
 ## ADR-015 — Default-branch status reporting
 
 For #25, keep #26 as the only status target. Separate the unprivileged PR signal from the trusted metadata reader and writer. Hash only stable evidence. Preserve operator notes and report missing facts as unknown. Use manual dispatch and read-only job summaries for recovery. No main rewrites, development dispatch, approvals, merges or payments. See [status operations](docs/STATUS.md).
+
+## ADR-016 — Opt-in React fixture frontend
+
+Proposed for #9. Bundle React with esbuild in a separate container. Use a same-origin Node server for static files and a single fixed API route. Keep the fixture FastAPI factory on the Compose network and preserve the credential-free health service. The fixture API receives synthetic reviews and a profile from its bootstrap process. It never accepts profile uploads. Review receipts require a matching preview and a database transaction. This supports local browser testing without an external runtime, hosted assets or browser-side database credentials. Authentication, production tenancy and deployment remain out of scope. See [frontend instructions](frontend/README.md).
