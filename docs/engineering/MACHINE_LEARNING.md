@@ -1,5 +1,7 @@
 # Machine learning for job search and market analysis
 
+Validate listing, episode, employer, publication date and area across all known records for a vacancy before discarding late values. Conflicts prevent the vacancy contributing a usable counter.
+
 A vacancy known by the target checkpoint counts in the population even if its own counter arrived late. Use only its on-time observations for ranking. Omit rejected target counts and timestamps from the API.
 
 ## Observed competition and interest (#35)

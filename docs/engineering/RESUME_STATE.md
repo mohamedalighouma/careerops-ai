@@ -1,5 +1,7 @@
 # Resume checkpoint · 2026-12-16 01:10 UTC
 
+#88 · Ten cross-cohort regressions pass. Require fresh review and checks before publishing regional scopes.
+
 #88 · Corrected denominator and rejected evidence. Verify fresh review and CI before integrating regional scopes.
 
 #35 · Local competition baseline tested against verified #87. Verify review and checks before integration. Keep predictions disabled. Next reconcile #36 regional map fixtures.

@@ -102,6 +102,13 @@ def _valid(row: Snapshot) -> bool:
 
 def _counter(rows: list[Snapshot], age: timedelta, cutoff: datetime) -> Snapshot | None:
     # Exclude an ambiguous canonical family instead of choosing the lowest listing.
+    # Late values are unusable, but their known identity still matters.
+    # A different episode, employer, date or area cannot lend its count.
+    if (
+        len({(r.listing, r.episode, r.employer, r.published, r.area) for r in rows})
+        != 1
+    ):
+        return None
     rows = [r for r in rows if r.published and r.available <= r.published + age]
     if not rows:
         return None
@@ -119,19 +126,7 @@ def _counter(rows: list[Snapshot], age: timedelta, cutoff: datetime) -> Snapshot
     floor = 0
     previous = None
     for row in rows:
-        if not _valid(row) or (
-            row.listing,
-            row.episode,
-            row.employer,
-            row.published,
-            row.area,
-        ) != (
-            first.listing,
-            first.episode,
-            first.employer,
-            first.published,
-            first.area,
-        ):
+        if not _valid(row):
             return None
         if (
             previous

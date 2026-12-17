@@ -202,3 +202,39 @@ def test_late_history_still_counts_toward_population(metric, count):
     assert compare(
         target, rows + [replace(rows[0], available=NOW)], 24, NOW
     ) == compare(target, rows, 24, NOW)
+
+
+@pytest.mark.parametrize("metric", ["submissions", "clicks"])
+@pytest.mark.parametrize(
+    "field", ["area", "published", "episode", "employer", "listing"]
+)
+def test_late_metadata_cannot_move_counters_between_cohorts(metric, field):
+    scope = replace(SCOPE, metric=metric)
+    target = replace(TARGET, scope=scope)
+    rows = [replace(row, scope=scope) for row in ROWS]
+    late = [replace(row, available=row.measured + timedelta(minutes=1)) for row in rows]
+    if field == "published":
+        other = [
+            replace(
+                row,
+                published=row.published - 200 * DAY,
+                measured=row.measured - 200 * DAY,
+                available=row.available - 200 * DAY,
+            )
+            for row in rows
+        ]
+    else:
+        other = [
+            replace(
+                row,
+                **{
+                    field: "France"
+                    if field == "area"
+                    else "other-" + getattr(row, field)
+                },
+            )
+            for row in rows
+        ]
+    for result in compare(target, other + late, 24, NOW):
+        assert (result.population, result.usable) == (40, 0)
+        assert result.competition == result.interest == "unknown"

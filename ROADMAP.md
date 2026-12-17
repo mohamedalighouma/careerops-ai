@@ -1,5 +1,7 @@
 # Roadmap — V1 → V1.5 → V2
 
+#35 · Conflicting metadata across checkpoints prevents a usable rating.
+
 #35 · Late historical measurements now reduce coverage. Rejected target evidence is omitted from Radar.
 
 #35 · Synthetic competition and interest cards tested. Forecasting awaits permitted historical labels and validation. No individual applicant tracking.

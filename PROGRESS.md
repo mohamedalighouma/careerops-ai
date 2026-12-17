@@ -1,5 +1,7 @@
 # Progress and agent handoff
 
+PR #88 follow-up. Ten late metadata mismatches reproduced then fixed for submissions and clicks. Ruff, pytest -q (456), reporting (15), isolated PostgreSQL Radar and Chrome passed. No migration or paid calls. Compute cost unknown. Next fresh independent review and CI.
+
 PR #88 correction. Reproduced four denominator failures and one PostgreSQL response failure. Known late vacancies remain in the population without contributing late values. Invalid targets supply no counter payload. Ruff, pytest -q (446), reporting (15), isolated tests/radar_integration.py and tests/radar_demo.ps1 -Test passed. No migration or paid calls. Compute cost unknown. Next fresh independent review and CI.
 
 Verified #87 merge a0a816d and main CI 50140748010 plus reporter 50140747890. Adapted b3c5566 and 30881b6 for #35 with explicit listing, employer, publication and canonical job checks. Ruff, pytest -q (442), reporting (15), isolated Compose tests/radar_integration.py and pwsh -NoProfile -File tests/radar_demo.ps1 -Test passed. Chrome checked the 20th percentile, exposure of counts and usable coverage, interest separation, optional ordering and expiry. Separate tests.capacity passed with 500k companies, 1M historical jobs, 16.92 ms median reservation and zero provider calls. No inference, migration or paid calls. Compute cost unknown. Revert this increment to roll back. Next review and later-window evaluation when authorized data exists.
