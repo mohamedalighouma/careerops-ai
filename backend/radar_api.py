@@ -133,6 +133,9 @@ def create_fixture_app(
         if counter and counter.published and counter.published <= cutoff:
             hours = int((cutoff - counter.published).total_seconds() // 3600)
             if hours in (24, 72, 168):
+                result = crowding(counter, history, hours, cutoff)[-1]
+                if result.reason == "invalid or stale counter":
+                    continue
                 bands[counter] = {
                     "hours": hours,
                     "low": counter.low,
@@ -140,7 +143,7 @@ def create_fixture_app(
                     "expires": counter.published + timedelta(hours=hours + 1),
                     "measured": counter.measured,
                     "scope": asdict(counter.scope),
-                    "result": asdict(crowding(counter, history, hours, cutoff)[-1]),
+                    "result": asdict(result),
                 }
 
     def render(card: Card) -> dict:

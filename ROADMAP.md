@@ -1,5 +1,7 @@
 # Roadmap — V1 → V1.5 → V2
 
+#35 · Late historical measurements now reduce coverage. Rejected target evidence is omitted from Radar.
+
 #35 · Synthetic competition and interest cards tested. Forecasting awaits permitted historical labels and validation. No individual applicant tracking.
 
 #33 · Explicit euro terms, cohort evidence, annual minimum and private synthetic scenarios tested. Quantile model comparisons, calibration, outlier analysis and broader language coverage remain open.

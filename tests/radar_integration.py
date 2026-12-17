@@ -217,6 +217,13 @@ def test_regional_digest() -> None:
     )
     for sample in (
         counter,
+        replace(counter, available=stamp + timedelta(days=1)),
+        replace(
+            counter,
+            measured=stamp + timedelta(days=1),
+            available=stamp + timedelta(days=1),
+        ),
+        replace(counter, healthy=False),
         replace(counter, listing=BOARD + "/wrong"),
         replace(counter, employer=str(uuid4())),
         replace(counter, vacancy=str(uuid4())),

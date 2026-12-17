@@ -102,7 +102,10 @@ def _valid(row: Snapshot) -> bool:
 
 def _counter(rows: list[Snapshot], age: timedelta, cutoff: datetime) -> Snapshot | None:
     # Exclude an ambiguous canonical family instead of choosing the lowest listing.
-    rows = sorted(rows, key=lambda r: r.measured)
+    rows = [r for r in rows if r.published and r.available <= r.published + age]
+    if not rows:
+        return None
+    rows.sort(key=lambda r: r.measured)
     first = rows[0]
     last = rows[-1]
     if (
@@ -206,11 +209,9 @@ def compare(
             if t is not None
         ):
             return unknown
-        if (
-            row.available > cutoff
-            or row.published is None
-            or row.available > row.published + age
-        ):
+        # Membership is knowable at the target checkpoint. The value must
+        # separately have been available at this listing's age checkpoint.
+        if row.available > cutoff or row.published is None:
             continue
         owners[row.listing, row.episode].add(row.vacancy)
         groups[row.vacancy].append(row)

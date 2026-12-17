@@ -1,5 +1,7 @@
 # Machine learning for job search and market analysis
 
+A vacancy known by the target checkpoint counts in the population even if its own counter arrived late. Use only its on-time observations for ranking. Omit rejected target counts and timestamps from the API.
+
 ## Observed competition and interest (#35)
 
 Accept at most 10,000 synthetic history records per comparison. Match channel, counter definition and revision, role, seniority, contract, remote eligibility, seat count and repost status. Compare 24, 72 and 168 hours from publication using only observations measured within the preceding hour and available by the checkpoint. A rating expires one hour later. Keep submissions separate from views, starts and clicks. Exclude ambiguous vacancy histories. No applicant identities or personal probabilities.

@@ -182,3 +182,23 @@ def test_missing_and_employer_stresses_together():
     assert 100 * (8 + 2) / 42 < 25
     assert result.sensitivity[1] >= 25
     assert result.reason == "unstable cohort"
+
+
+@pytest.mark.parametrize("metric", ["submissions", "clicks"])
+@pytest.mark.parametrize("count", [None, 99])
+def test_late_history_still_counts_toward_population(metric, count):
+    scope = replace(SCOPE, metric=metric)
+    target = replace(TARGET, scope=scope)
+    rows = [replace(row, scope=scope) for row in ROWS]
+    late = [
+        replace(row, available=row.measured + timedelta(minutes=1))
+        for row in (sample(i, count, scope) for i in range(41, 51))
+    ]
+    (result,) = compare(target, rows + late, 24, NOW)
+    assert (result.population, result.usable, result.disclosure) == (50, 40, 0.8)
+    assert result.competition == result.interest == "unknown"
+    future = [replace(row, available=NOW + DAY) for row in late]
+    assert compare(target, rows + future, 24, NOW) == compare(target, rows, 24, NOW)
+    assert compare(
+        target, rows + [replace(rows[0], available=NOW)], 24, NOW
+    ) == compare(target, rows, 24, NOW)
