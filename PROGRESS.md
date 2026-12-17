@@ -1,5 +1,9 @@
 # Progress and agent handoff
 
+## 2026-12-17 · #83 Undated registry evidence
+
+Both employer tests reproduced the hold on 95d2b76 before the fix. Only a company with zero sites may take the standalone fixture path. Tests now reject scheduling and attribution for undated legacy sites until trusted reimport. Ruff check and format, pytest -q (299), reporting unittest (15), shared PostgreSQL suites (36), employer tests (2), migration round trips via gh14 and 0011 and restore (2 with interrupted rollback) passed. tests.capacity matched 150 leases in 487.302 ms. No new migration or provider calls. No additional spend, compute cost unknown. Require fresh review.
+
 ## 2026-12-17 · #7 Reversible scheduled employer attribution
 
 Ported registry and poster evidence from 87dc261 onto #82 (a407613). Ruff check and format, pytest -q (299), reporting unittest (15), Docker PostgreSQL suites (36), isolated employer suite (2), Alembic checks and round trips via gh14 and 0011, plus fixture_restore.ps1 (2 and interrupted rollback) passed. The same-day replacement registry run withdrew a synthetic Montpellier poster. tests.capacity verified 150 concurrent leases in 481.163 ms on 500k companies and 1M historical jobs. No live access or paid calls, compute cost unknown. Back up before gh14 rollback because it removes site provenance. Next integrate #8 retrieval and #9 Radar.

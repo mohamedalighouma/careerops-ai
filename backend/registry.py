@@ -28,11 +28,11 @@ def current_site() -> sa.ColumnElement:
 
 
 def registry_current() -> sa.ColumnElement:
-    """Standalone fixtures have no registry history. Imported sites need current proof."""
+    """Only companies with no sites can use the standalone fixture path."""
     e = establishments.c
-    tracked = (
+    has_sites = (
         sa.select(e.id)
-        .where(e.company_id == companies.c.id, e.sirene_snapshot.is_not(None))
+        .where(e.company_id == companies.c.id)
         .correlate(companies)
         .exists()
     )
@@ -50,4 +50,4 @@ def registry_current() -> sa.ColumnElement:
         .correlate(companies)
         .exists()
     )
-    return sa.or_(~tracked, current)
+    return sa.or_(~has_sites, current)

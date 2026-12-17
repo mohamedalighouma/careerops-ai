@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from uuid import UUID
 
 import httpx2 as http
 import sqlalchemy as sa
@@ -10,6 +11,7 @@ from test_careers import BOARD, PAGES, ROOT, SIREN
 
 from backend.careers import inspect_careers
 from backend.collection.accounting import capture_commits
+from backend.collection.reservations import reserve
 from backend.collection.worker import run_batch
 from backend.database import database_url
 from backend.discovery import discover
@@ -22,12 +24,30 @@ from backend.employers import (
 from backend.registration import register_fixture
 from backend.schema import (
     companies,
+    establishments,
     job_sources,
     jobs,
     scan_queue,
     scan_quotas,
     sources,
 )
+
+
+def _schedulable(conn: sa.Connection, source: UUID) -> bool:
+    with conn.begin_nested() as trial:
+        conn.execute(
+            scan_quotas.update()
+            .where(scan_quotas.c.provider == "lever")
+            .values(requests=6, credits=6)
+        )
+        conn.execute(
+            scan_queue.update()
+            .where(scan_queue.c.source_id == source)
+            .values(due_at=sa.func.now())
+        )
+        leases = reserve(conn, "lever", slots=1, source_ids=frozenset({source}))
+        trial.rollback()
+    return bool(leases)
 
 
 def test_reversible_poster() -> None:
@@ -61,7 +81,6 @@ def test_reversible_poster() -> None:
             tx.rollback()
         assert resolve(conn, job) == result
         from backend.schema import (
-            establishments,
             fixture_observations,
             ingestion_runs,
         )
@@ -116,16 +135,22 @@ def test_reversible_poster() -> None:
                 == "incomplete_evidence"
             )
             tx.rollback()
-        with conn.begin_nested() as tx:
-            conn.execute(
-                establishments.insert().values(
-                    company_id=result.posters[0].company_id,
-                    siret=SIREN + "00001",
-                    sirene_snapshot=datetime.now(UTC).date(),
+        source = result.posters[0].source_id
+        assert _schedulable(conn, source)
+        for snapshot in (None, datetime.now(UTC).date()):
+            with conn.begin_nested() as tx:
+                conn.execute(
+                    establishments.insert().values(
+                        company_id=result.posters[0].company_id,
+                        siret=SIREN + "00001",
+                        sirene_snapshot=snapshot,
+                        registry_run_id=None,
+                    )
                 )
-            )
-            assert resolve(conn, job).reason == "unverified_owner"
-            tx.rollback()
+                assert resolve(conn, job).reason == "unverified_owner"
+                assert not _schedulable(conn, source)
+                tx.rollback()
+        assert resolve(conn, job) == result
         stamp = datetime.now(UTC)
         rival = "005555564"
         other = conn.scalar(
@@ -378,6 +403,19 @@ def test_imported_employer_withdrawal(tmp_path: Path) -> None:
         result = resolve(conn, job)
         assert [p.siren for p in result.posters] == [imported]
         assert result.relationship.confidence == "declared"
+    # Reproduce the legacy migration state with only undated sites.
+    with engine.begin() as conn:
+        conn.execute(
+            establishments.update()
+            .where(establishments.c.company_id == result.posters[0].company_id)
+            .values(sirene_snapshot=None, registry_run_id=None, commune=None)
+        )
+        assert not _schedulable(conn, source)
+        assert not resolve(conn, job).posters
+    import_snapshot(engine, units, sites, stamp.date())
+    with engine.connect() as conn:
+        assert _schedulable(conn, source)
+        assert resolve(conn, job) == result
     # Same snapshot date, but the replacement run no longer includes this site.
     empty = stock(
         tmp_path / "empty.parquet",

@@ -56,9 +56,10 @@ No lookup writes a job owner, merges listings or sends messages.
 Migration gh17 follows gh14. It stores the commune and originating registry
 run for each new or refreshed site. Imported companies need a site from a
 successful current department snapshot matching the company observation
-date. Reimport trusted snapshots for legacy sites. Standalone synthetic
-fixtures without any SIRENE snapshot history retain their separate fixture
-evidence path. No live registry coverage is implied.
+date. Reimport trusted snapshots for legacy sites. Only standalone synthetic
+fixtures with no establishment rows retain their separate fixture evidence
+path. Undated legacy sites cannot authorize scheduling or attribution. A
+trusted reimport must first establish current site evidence. No live registry coverage is implied.
 
 Run tests/employers_integration.py on a fresh isolated database as in CI.
 The tests cover the full synthetic import-to-poster path, same-day withdrawal,
