@@ -1,0 +1,36 @@
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6f7;color:#172d39;font:16px/1.5 system-ui,sans-serif}
+main{width:min(960px,92%);margin:auto;padding-bottom:48px}
+header,.line,nav,fieldset,dl div{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{height:82px;border-bottom:1px solid #d5dfe2}
+.mark{font-size:25px;vertical-align:middle;color:#007260}
+.badge,.tags span{font-size:13px;border-radius:6px;padding:5px 9px;background:#e6edf2}
+section{padding:36px 0 24px}
+small,.company,strong,a{color:#006452;font-weight:650}
+small{letter-spacing:.13em}
+h1{font-size:clamp(34px,5vw,46px);margin:4px 0 22px;letter-spacing:-.04em}
+h2{font-size:22px;line-height:1.35;letter-spacing:-.015em;margin:12px 0}
+fieldset{padding:0;border:none;margin:0;align-items:end;min-width:0}
+label{font-size:14px;font-weight:600;display:grid;gap:6px}
+.grow{flex:1;min-width:min(100%,245px)}
+input,select,button{font:inherit;border:1px solid #becdd3;border-radius:8px;min-height:44px;background:white;color:inherit;padding:9px 14px}
+input{min-width:0;accent-color:#006452}
+.toggle{display:flex;align-items:center}
+button{cursor:pointer;background:#006452;color:white;border:0;font-size:15px;font-weight:600}
+button:disabled{opacity:.55;cursor:default}
+button:hover:enabled{filter:brightness(.91)}
+nav{justify-content:start;padding:12px 0}
+nav button{background:transparent;color:#365362}
+nav button[aria-pressed=true]{background:#183846;color:white}
+.record{margin-left:auto;background:white;border:1px solid #bacbd1}
+article{background:white;border:1px solid #d7e0e4;border-radius:14px;padding:clamp(16px,3vw,28px);margin:12px 0;overflow-wrap:anywhere}
+p,footer{color:#4b606c;font-size:15px;margin:10px 0}
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}
+.tags .matched{color:#065943;background:#dcf4ea}
+.check,[role=alert]{color:#884608}
+details{border-top:1px solid #e1e8eb;margin:18px 0;padding-top:14px}
+summary{cursor:pointer;font-weight:550}
+dl{max-width:500px}
+dl div{padding:4px 0;border-bottom:1px solid #e9edef}
+footer{padding-top:15px}
+@media(max-width:600px){header{height:auto;padding:16px 0}.record{margin:0}fieldset>*{width:100%}nav{gap:4px}nav button{padding:7px 10px}}

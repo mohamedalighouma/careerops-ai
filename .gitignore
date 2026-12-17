@@ -18,3 +18,6 @@ backups/
 *.webm
 *.mp4
 private/
+
+node_modules/
+frontend/dist/

@@ -20,6 +20,6 @@ Call `backend.radar.radar` inside a READ COMMITTED transaction with a UTC observ
 
 ## Verification and rollback
 
-Run `tests/radar_integration.py` on a freshly upgraded empty database separate from `tests/feeds_integration.py`. The latter exercises the synthetic Gmail path. The browser journey is pending.
+Run `tests/radar_integration.py` on a freshly upgraded empty database separate from `tests/feeds_integration.py`. The latter exercises the synthetic Gmail path. See the [local browser demo](../frontend/README.md) for a disposable end-to-end exercise.
 
 Stop fixture writers and preserve needed receipts before running `alembic downgrade 0016`. This drops the receipt table. Revert the corresponding code and restore guard together. Restoring a previous subscription without its receipts can make saved jobs appear new again.

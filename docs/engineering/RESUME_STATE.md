@@ -1,5 +1,7 @@
 # Resume checkpoint · 2026-12-16 01:10 UTC
 
+#9 · Browser demo tested on verified #85. Check independent review and CI before integration. Keep unverified alerts separate. Next reconcile #33 and #35 evidence from the local Radar prototype.
+
 #85 · Seven disputed employer cases verified on PostgreSQL. Check fresh review, CI and main before publishing the local demo.
 
 #9 · Verified #84 main 81f9d39 and push checks. Trial da50b87 uses the same base files. Check Radar review and CI before integration. Adapt a94aa3d with selection, stale evidence and unverified alerts next.

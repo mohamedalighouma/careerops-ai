@@ -1,0 +1,19 @@
+services:
+  radar-api:
+    build:
+      context: .
+      target: checks
+    environment:
+      POSTGRES_DB: careerops
+      POSTGRES_USER: careerops
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Disposable password required}
+      POSTGRES_HOST: postgres
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    command: ["python", "-m", "uvicorn", "radar_demo:demo", "--app-dir", "tests", "--factory", "--host", "0.0.0.0", "--port", "8137", "--no-access-log"]
+  radar-web:
+    build: ./frontend
+    depends_on: [radar-api]
+    ports:
+      - "127.0.0.1:4173:4173"

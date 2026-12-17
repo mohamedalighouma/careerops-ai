@@ -1,5 +1,7 @@
 # Progress and agent handoff
 
+Verified #85 merge e1e45d6, main CI 50137925147 and reporter 50137925276. Adapted a94aa3d and ece33d9 for localhost synthetic Radar. Ruff, pytest -q (360), reporting (15), and pwsh -NoProfile -File tests/radar_demo.ps1 -Test passed. Desktop and 375px Chrome covered evidence, direct filters, alert isolation, real 409 rollback, and selective receipts (1, 0, 1). The disposable stack was removed. No migration, live access or paid calls. Compute cost unknown. Stop the demo and revert this increment for rollback. Next independent review and market evidence.
+
 PR #85 correction. Reproduced disputed direct reviews entering primary on PostgreSQL. Seven conflicts now stay out of direct-only results and receipts. Broad searches show review reasons. Isolated tests/radar_integration.py, Ruff, pytest -q (360) and reporting (15) passed. No schema changes or paid calls. Compute cost unknown. Next fresh independent review and CI.
 
 Verified #84 merge 81f9d39 has no file changes from 2810d24. Main CI 50135673837 and reporter 50135674013 passed. Radar trial da50b87 uses this exact base tree. See docs/JOB_RADAR.md for selection, limits and rollback.
