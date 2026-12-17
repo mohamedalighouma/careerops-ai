@@ -36,3 +36,33 @@ poster list is empty by design. Keep these records out of verified-only
 results until current independent ownership evidence is available.
 No message data is exposed. Verify with test_digest_checkpoint_and_recovery
 in tests/feeds_integration.py against a disposable migrated database.
+
+## Reversible poster lookup
+
+Use resolve_batch for up to 100 job IDs or resolve_shortlist for up to
+three ranking lanes of 100. Only current synthetic Lever aliases qualify.
+Each alias needs one uncontested company, a current registration matching
+the reserved company and career revision, an unblocked export grant, a
+complete committed snapshot and matching posting content. Missing evidence
+or conflicting aliases produce an abstention. An explicit client disclosure
+can reference a separate active directory entry by matching SIREN and legal
+name. It cannot change the poster or establish a direct hiring relationship.
+
+For database-backed duplicate review use review_duplicates on the entire
+company cohort. Stop on incomplete evidence or budget exhaustion. A third
+matching job beyond the displayed page invalidates an apparent pair.
+No lookup writes a job owner, merges listings or sends messages.
+
+Migration gh17 follows gh14. It stores the commune and originating registry
+run for each new or refreshed site. Imported companies need a site from a
+successful current department snapshot matching the company observation
+date. Reimport trusted snapshots for legacy sites. Only standalone synthetic
+fixtures with no establishment rows retain their separate fixture evidence
+path. Undated legacy sites cannot authorize scheduling or attribution. A
+trusted reimport must first establish current site evidence. No live registry coverage is implied.
+
+Run tests/employers_integration.py on a fresh isolated database as in CI.
+The tests cover the full synthetic import-to-poster path, same-day withdrawal,
+late renewals, content changes, conflicting owners and ambiguous duplicates.
+Drain workers and retain a backup before downgrading to gh14. Downgrade
+removes site provenance and the composite index. Use the matching restore guard.

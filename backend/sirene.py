@@ -33,6 +33,7 @@ class Site(NamedTuple):
     siret: str
     city: str | None
     postal_code: str | None
+    commune: str
 
 
 def _stock(
@@ -76,7 +77,7 @@ def read_sites(
             SELECT u.siren, trim(denominationUniteLegale),
                    nullif(trim(activitePrincipaleUniteLegale), ''),
                    s.siret, libelleCommuneEtablissement, codePostalEtablissement,
-                   nomenclatureActivitePrincipaleUniteLegale
+                   codeCommuneEtablissement, nomenclatureActivitePrincipaleUniteLegale
             FROM sites s JOIN units u USING (siren)
             WHERE etatAdministratifUniteLegale = 'A'
               AND etatAdministratifEtablissement = 'A'
@@ -90,7 +91,7 @@ def read_sites(
         )
         while rows := result.fetchmany(batch_size):
             batch = []
-            for siren, name, naf, siret, city, postal, version in rows:
+            for siren, name, naf, siret, city, postal, commune, version in rows:
                 if version != "NAFRev2" or (
                     naf and not re.fullmatch(r"[0-9]{2}\.[0-9]{2}[A-Z]", naf)
                 ):
@@ -99,5 +100,5 @@ def read_sites(
                     siren + "[0-9]{5}", siret or ""
                 ):
                     raise ValueError("Invalid SIREN/SIRET relationship")
-                batch.append(Site(siren, name, naf, siret, city, postal))
+                batch.append(Site(siren, name, naf, siret, city, postal, commune))
             yield batch

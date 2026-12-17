@@ -1,10 +1,30 @@
-"""Explicit vacancy claims and reversible duplicate hints on verified inputs."""
+"""Read-only employer evidence for current synthetic Lever vacancies."""
 
 import re
 from collections import defaultdict
-from dataclasses import dataclass
-from datetime import datetime
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 from uuid import UUID
+
+import sqlalchemy as sa
+
+from backend.collection import Posting
+from backend.collection.accounting import valid_commit
+from backend.collection.receipts import verified_snapshots
+from backend.collection.reservations import registered_owners
+from backend.collection.service import posting_digest
+from backend.registry import registry_current
+from backend.schema import (
+    companies,
+    fixture_export_blocks,
+    fixture_observations,
+    ingestion_runs,
+    job_sources,
+    jobs,
+    scan_reservations,
+    source_registrations,
+    sources,
+)
 
 RULES = {
     "direct": {
@@ -132,6 +152,241 @@ class Resolution:
     first_seen_at: datetime | None = None
 
 
+def resolve(conn: sa.Connection, job_id: UUID) -> Resolution:
+    """Abstain on any unsupported current alias or conflicting legal identity."""
+    return resolve_batch(conn, (job_id,))[job_id]
+
+
+def resolve_batch(
+    conn: sa.Connection, job_ids: tuple[UUID, ...]
+) -> dict[UUID, Resolution]:
+    """Resolve posters in one statement, then optionally look up client claims."""
+    if len(job_ids) > 100:
+        raise ValueError("At most 100 jobs per page")
+    return resolve_shortlist(conn, job_ids)
+
+
+def resolve_shortlist(
+    conn: sa.Connection, job_ids: tuple[UUID, ...]
+) -> dict[UUID, Resolution]:
+    """Read poster evidence for all three ranked lanes in one statement."""
+    if len(job_ids) > 300:
+        raise ValueError("At most three lanes of 100 jobs")
+    if not job_ids:
+        return {}
+    rows = conn.execute(_poster_rows(job_ids))
+    grouped: dict[UUID, list[sa.Row]] = defaultdict(list)
+    for row in rows:
+        grouped[row.job_id].append(row)
+    page = {key: _resolve(key, grouped[key]) for key in job_ids}
+    claims = {
+        key: result.relationship.client
+        for key, result in page.items()
+        if result.relationship.client and result.relationship.client.siren
+    }
+    if claims:
+        directory = {
+            row.siren: row
+            for row in conn.execute(
+                sa.select(
+                    companies.c.siren, companies.c.legal_name, companies.c.id
+                ).where(
+                    companies.c.active.is_(True),
+                    registry_current(),
+                    companies.c.siren.in_([c.siren for c in claims.values()]),
+                )
+            )
+        }
+        for key, claim in claims.items():
+            result = page[key]
+            row = directory.get(claim.siren)
+            if (
+                row
+                and row.id != result.posters[0].company_id
+                and _key(row.legal_name) == _key(claim.name)
+            ):
+                page[key] = replace(
+                    result,
+                    relationship=replace(
+                        result.relationship, client=replace(claim, directory_id=row.id)
+                    ),
+                )
+    return page
+
+
+def _active_alias() -> sa.ColumnElement:
+    alias = job_sources.c
+    return sa.and_(
+        alias.closed_at.is_(None),
+        alias.missing_scans == 0,
+        alias.missing_since.is_(None),
+        jobs.c.status.in_(("DISCOVERED", "ACTIVE", "UPDATED", "REOPENED")),
+    )
+
+
+def _poster_rows(job_ids: tuple[UUID, ...] | sa.Select) -> sa.Select:
+    alias = job_sources.c
+    targets = (
+        sa.select(alias.source_id).where(alias.job_id.in_(job_ids)).correlate(None)
+    )
+    owners = (
+        registered_owners(targets)
+        .add_columns(sources.c.kind.label("provider"))
+        .subquery()
+    )
+    receipts = fixture_observations.c
+    runs = ingestion_runs.c
+
+    charge = scan_reservations.c
+    committed = (
+        sa.select(sa.literal(True))
+        .select_from(
+            fixture_observations.join(ingestion_runs).join(
+                scan_reservations, charge.run_id == runs.id
+            )
+        )
+        .where(
+            valid_commit(),
+            runs.id.in_(verified_snapshots(targets)),
+            charge.company_id == owners.c.company_id,
+            charge.career_at == owners.c.career_at,
+            charge.provider == owners.c.provider,
+            runs.status == "succeeded",
+            runs.scheduled_observed_at >= charge.reserved_at,
+            sa.func.isfinite(sources.c.fixture_export_until),
+            sources.c.fixture_export_until > sa.func.statement_timestamp(),
+            runs.source_id == alias.source_id,
+            runs.scheduled_observed_at == alias.observed_at,
+            runs.receipt_committed_at == receipts.committed_at,
+            receipts.external_id == alias.external_id,
+            receipts.job_id == alias.job_id,
+            receipts.committed_at >= alias.observed_at,
+            ~sa.exists().where(fixture_export_blocks.c.run_id == runs.id),
+        )
+        .correlate(job_sources, owners, sources)
+        .exists()
+    )
+    return (
+        sa.select(
+            committed.label("committed"),
+            alias.job_id,
+            jobs.c.title,
+            jobs.c.posted_at,
+            jobs.c.first_seen_at,
+            jobs.c.location,
+            jobs.c.contract,
+            jobs.c.company_id.label("existing"),
+            jobs.c.last_seen_at,
+            alias.source_id,
+            alias.observed_at,
+            alias.external_id,
+            alias.apply_url,
+            alias.source_created_at,
+            alias.source_updated_at,
+            alias.source_discovered_at,
+            alias.url,
+            alias.content_hash,
+            owners.c.company_id,
+            owners.c.career_at,
+            owners.c.board_url,
+            companies.c.siren,
+            companies.c.legal_name,
+            companies.c.active,
+        )
+        .select_from(
+            job_sources.join(jobs)
+            .join(sources)
+            .outerjoin(owners, owners.c.source_id == alias.source_id)
+            .outerjoin(companies, companies.c.id == owners.c.company_id)
+        )
+        .where(
+            alias.job_id.in_(job_ids),
+            _active_alias(),
+        )
+        .order_by(alias.source_id, alias.external_id)
+    )
+
+
+def _verified_posting(row: sa.Row) -> Posting | None:
+    """Reconstruct the Lever payload in the adapter's original UTC representation."""
+    if row.source_updated_at is not None or row.source_discovered_at is not None:
+        return None
+    item = Posting(
+        row.external_id,
+        row.title,
+        row.url,
+        row.apply_url,
+        row.source_created_at.astimezone(UTC) if row.source_created_at else None,
+        row.posted_at.astimezone(UTC) if row.posted_at else None,
+    )
+    if posting_digest(item) == row.content_hash:
+        return item
+    # Ingestion retains the previous job date when a new listing omits it.
+    # Only expose dates actually present in the current hashed payload.
+    if item.posted_at is not None:
+        undated = replace(item, posted_at=None)
+        if posting_digest(undated) == row.content_hash:
+            return undated
+    return None
+
+
+def _resolve(job_id: UUID, rows: list[sa.Row]) -> Resolution:
+    def abstain(reason: str) -> Resolution:
+        return Resolution(job_id, (), Assessment("unknown", "none", (), reason), reason)
+
+    if not rows:
+        return abstain("no_active_posting")
+    if any(
+        not row.committed
+        or not row.company_id
+        or not row.active
+        or not row.siren
+        or row.career_at > row.observed_at
+        for row in rows
+    ):
+        return abstain("unverified_owner")
+    if len({row.company_id for row in rows}) != 1 or rows[0].existing not in (
+        None,
+        rows[0].company_id,
+    ):
+        return abstain("conflicting_owner")
+    if max(row.observed_at for row in rows) != rows[0].last_seen_at:
+        return abstain("stale_posting")
+    dates = set()
+    for row in rows:
+        item = _verified_posting(row)
+        if item is None:
+            return abstain("unverified_content")
+        if row.observed_at == row.last_seen_at:
+            dates.add(item.posted_at)
+    posters = tuple(
+        Poster(
+            row.company_id,
+            row.siren,
+            row.legal_name,
+            row.source_id,
+            row.board_url,
+            row.career_at,
+            row.observed_at,
+            row.url,
+            row.content_hash,
+            "lever",
+        )
+        for row in rows
+    )
+    return Resolution(
+        job_id,
+        posters,
+        classify(rows[0].title),
+        "verified_poster",
+        rows[0].title,
+        rows[0].location,
+        rows[0].contract,
+        dates.pop() if len(dates) == 1 else None,
+        rows[0].first_seen_at,
+    )
+
+
 @dataclass(frozen=True)
 class DuplicateSuggestion:
     first: Resolution
@@ -214,3 +469,48 @@ def duplicate_suggestions(page: dict[UUID, Resolution]) -> list[DuplicateSuggest
             continue
         proposals.append(DuplicateSuggestion(a, b, ref))
     return proposals
+
+
+@dataclass(frozen=True)
+class DuplicateReview:
+    reason: str
+    suggestions: tuple[DuplicateSuggestion, ...] = ()
+
+
+def review_duplicates(
+    conn: sa.Connection, company_id: UUID, *, max_aliases: int = 5000
+) -> DuplicateReview:
+    """Check all active synthetic Lever aliases for this owner in one statement."""
+    if type(max_aliases) is not int or not 1 <= max_aliases <= 5000:
+        raise ValueError("Invalid duplicate review budget")
+    reg = source_registrations.c
+    scope = sa.select(reg.source_id).where(reg.company_id == company_id).correlate(None)
+    owners = registered_owners(scope).subquery()
+    alias = job_sources.c
+    candidates = (
+        sa.select(alias.job_id)
+        .distinct()
+        .select_from(
+            job_sources.join(jobs).join(owners, owners.c.source_id == alias.source_id)
+        )
+        .where(owners.c.company_id == company_id, _active_alias())
+        .limit(max_aliases + 1)
+        .cte("candidate_jobs")
+    )
+    rows = conn.execute(
+        _poster_rows(sa.select(candidates.c.job_id)).limit(max_aliases + 1)
+    ).all()
+    if len(rows) > max_aliases:
+        return DuplicateReview("budget_exceeded")
+    if not rows:
+        return DuplicateReview("no_eligible_postings")
+    grouped: dict[UUID, list[sa.Row]] = defaultdict(list)
+    for row in rows:
+        grouped[row.job_id].append(row)
+    resolved = {key: _resolve(key, group) for key, group in grouped.items()}
+    if any(
+        not item.posters or item.posters[0].company_id != company_id
+        for item in resolved.values()
+    ):
+        return DuplicateReview("incomplete_evidence")
+    return DuplicateReview("complete", tuple(duplicate_suggestions(resolved)))

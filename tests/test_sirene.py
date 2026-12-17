@@ -56,8 +56,8 @@ def test_reconcile(tmp_path: Path) -> None:
     batches = list(read_sites(*paths, batch_size=1))
     assert len(batches) == 2
     assert sorted(batch[0] for batch in batches) == [
-        Site(SIREN, "Synthetic", "62.01Z", SIREN + "00001", "Sample", "34000"),
-        Site(SIREN, "Synthetic", "62.01Z", SIREN + "00002", "Sample", None),
+        Site(SIREN, "Synthetic", "62.01Z", SIREN + "00001", "Sample", "34000", "34172"),
+        Site(SIREN, "Synthetic", "62.01Z", SIREN + "00002", "Sample", None, "34172"),
     ]
     assert next(iter(read_sites(*paths, department="75")))[0].siret == SIREN + "00006"
 

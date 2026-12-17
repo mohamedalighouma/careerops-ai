@@ -11,6 +11,7 @@ from backend.careers import current_boards
 from backend.collection.planning import ScanBudget, allocate
 from backend.discovery import verified_domains
 from backend.registration import RECHECK, board_api, board_urls
+from backend.registry import registry_current
 from backend.schema import (
     career_checks,
     companies,
@@ -43,6 +44,14 @@ class Lease(NamedTuple):
 
 
 def registered_sources(
+    source_id: UUID | sa.Select | None = None, *, provider: str | None = "lever"
+) -> sa.Select:
+    return registered_owners(source_id, provider=provider).with_only_columns(
+        source_registrations.c.source_id
+    )
+
+
+def registered_owners(
     source_id: UUID | sa.Select | None = None, *, provider: str | None = "lever"
 ) -> sa.Select:
     """Count all current claims before joining registrations, including rivals."""
@@ -86,7 +95,7 @@ def registered_sources(
     reg = source_registrations.c
     now = sa.func.statement_timestamp()
     return (
-        sa.select(reg.source_id)
+        sa.select(reg.source_id, reg.company_id, reg.career_at, board.c.board_url)
         .select_from(source_registrations)
         .join(
             board,
@@ -100,6 +109,7 @@ def registered_sources(
         .where(
             matches(reg.source_id),
             board.c.claims == 1,
+            registry_current(),
             board.c.owner_siren == companies.c.siren,
             board.c.provider == sources.c.kind,
             board.c.domain_at > now - RECHECK,
