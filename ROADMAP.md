@@ -1,5 +1,11 @@
 # Roadmap — V1 → V1.5 → V2
 
+#9 · Regional Radar and unverified alert preview ready for review on verified #84. Next integrate the local browser demo.
+
+#9 · Tested local Montpellier search and selective digest receipts. Next connect the two review views and test the browser journey.
+
+#9 · Synthetic alert review preview tested locally. Combine with verified listings after #84.
+
 #8 · Preserve alternative groups and experience constraints across local notes. Await fresh review.
 
 #8 · Parenthetical preferences and new headings inside lists preserve mandatory checks. Await fresh review.

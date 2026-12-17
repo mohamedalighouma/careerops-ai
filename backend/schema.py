@@ -355,3 +355,17 @@ sa.Index(
     scan_reservations.c.provider,
     scan_reservations.c.reserved_at,
 )
+
+
+digest_receipts = sa.Table(
+    "fixture_digest_receipts",
+    metadata,
+    sa.Column("subscription_id", sa.UUID(), primary_key=True),
+    sa.Column("job_id", sa.ForeignKey("jobs.id", ondelete="CASCADE"), primary_key=True),
+    sa.Column(
+        "recorded_at",
+        sa.DateTime(timezone=True),
+        nullable=False,
+        server_default=sa.text("now()"),
+    ),
+)

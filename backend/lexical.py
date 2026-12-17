@@ -1,6 +1,9 @@
 """PostgreSQL lexical retrieval for authorized synthetic ATS titles."""
 
+from collections.abc import Generator
+from contextlib import closing
 from dataclasses import dataclass
+from itertools import islice
 from uuid import UUID
 
 import sqlalchemy as sa
@@ -49,15 +52,16 @@ def candidates_for(query: str) -> sa.Select:
 
 def search(conn: sa.Connection, query: str, *, limit: int = 100) -> list[LexicalHit]:
     """Read bounded batches until enough eligible hits survive current evidence checks."""
-    if (
-        type(limit) is not int
-        or not 1 <= limit <= 100
-        or not 1 <= len(query.strip()) <= 256
-        or len(query) > 256
-        or "\x00" in query
-    ):
+    if type(limit) is not int or not 1 <= limit <= 100:
+        raise ValueError("Invalid fixture limit")
+    with closing(iter_hits(conn, query)) as hits:
+        return list(islice(hits, limit))
+
+
+def iter_hits(conn: sa.Connection, query: str) -> Generator[LexicalHit, None, None]:
+    """Consume in a closing context to release the server cursor on early return."""
+    if not 1 <= len(query.strip()) <= 256 or len(query) > 256 or "\x00" in query:
         raise ValueError("Invalid fixture query or limit")
-    hits = []
     statement = candidates_for(query).execution_options(yield_per=100)
     with conn.execute(statement) as candidates:
         for page in candidates.partitions(100):
@@ -71,7 +75,4 @@ def search(conn: sa.Connection, query: str, *, limit: int = 100) -> list[Lexical
                     or max(p.observed_at for p in job.posters) != row.last_seen_at
                 ):
                     continue
-                hits.append(LexicalHit(job, row.score))
-                if len(hits) == limit:
-                    return hits
-    return hits
+                yield LexicalHit(job, row.score)

@@ -1,5 +1,11 @@
 # Progress and agent handoff
 
+Verified #84 merge 81f9d39 has no file changes from 2810d24. Main CI 50135673837 and reporter 50135674013 passed. Radar trial da50b87 uses this exact base tree. See docs/JOB_RADAR.md for selection, limits and rollback.
+
+Local #9 trial with #84 candidate 2810d24. Adapted f51f72d and 419950e for reviewed Montpellier results and selective idempotent internal receipts. Corrected the crowded fixture to distinguish missing location from unknown employer. Ruff, pytest -q (360), reporting (15), Compose pytest (36 shared and 1 Radar), tests.capacity (500k companies), Alembic checks and round trips via 0016 and 0011, and both restore checks passed. No live access or paid calls. Compute cost unknown. Back up receipts before downgrading 0017 to 0016, which drops them. Revert the code and restore guard together. Reconcile with reviewed main before publication.
+
+Local #9 on #83. Synthetic Gmail review preview filters current eligible links by title, observation age and trusted city distance within 30 km. Direct-only hides all unverified cards. Ruff, pytest -q (299), reporting (15) and Compose tests/feeds_integration.py (3) passed. No migration, live access or paid calls. Compute cost unknown. Revert the isolated preview to roll back. Next connect to Radar after #84.
+
 PR #84 outer clause correction. Six bilingual tests failed before masking local notes and passed after. They compare both placements for mandatory wording, experience and alternatives, including offsets. Ruff, pytest -q (360) and reporting (15) passed. No database changes or paid calls. Compute cost unknown. Next fresh independent review and CI.
 
 PR #84 heading scope correction. Reproduced parenthesis and comma failures. Eight bilingual shortlist cases preserve mandatory checks across inline and multiline headings. Ruff, pytest -q (354) and reporting (15) passed. No database changes or paid calls. Compute cost unknown. Next fresh independent review and CI.

@@ -2,7 +2,8 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
+from math import isfinite
 
 import sqlalchemy as sa
 
@@ -90,3 +91,51 @@ def alert_candidates(
             AlertCandidate(vacancy, match["publisher"], row.url, row.observed_at)
         )
     return result
+
+
+@dataclass(frozen=True)
+class AlertCard:
+    candidate: AlertCandidate
+    montpellier_km: float
+
+
+def radar_alerts(
+    conn: sa.Connection,
+    catalogue: Mapping[str, Eligible],
+    publishers: frozenset[str],
+    city_distances: Mapping[str, float],
+    query: str,
+    *,
+    now: datetime,
+    direct_only: bool = True,
+    max_age: timedelta = timedelta(days=7),
+) -> tuple[AlertCard, ...]:
+    """Preview unverified alerts using trusted city distances and observation time."""
+    if (
+        type(direct_only) is not bool
+        or now.utcoffset() != timedelta(0)
+        or max_age <= timedelta(0)
+        or not query.strip()
+        or len(query) > 256
+        or "\x00" in query
+    ):
+        raise ValueError("Invalid Radar alert filters")
+    if direct_only:
+        return ()
+    terms = query.casefold().split()
+    cards = []
+    seen = set()
+    for item in alert_candidates(conn, catalogue, publishers, now - max_age, now):
+        job = item.vacancy
+        km = city_distances.get(job.location) if job.location else None
+        if (
+            type(km) not in (float, int)
+            or not isfinite(km)
+            or not 0 <= km <= 30
+            or job.job_id in seen
+            or not all(term in job.title.casefold() for term in terms)
+        ):
+            continue
+        cards.append(AlertCard(item, km))
+        seen.add(job.job_id)
+    return tuple(cards)
