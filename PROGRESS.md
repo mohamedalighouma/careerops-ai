@@ -1,5 +1,9 @@
 # Progress and agent handoff
 
+## 2026-12-17 · #7 Reversible scheduled employer attribution
+
+Ported registry and poster evidence from 87dc261 onto #82 (a407613). Ruff check and format, pytest -q (299), reporting unittest (15), Docker PostgreSQL suites (36), isolated employer suite (2), Alembic checks and round trips via gh14 and 0011, plus fixture_restore.ps1 (2 and interrupted rollback) passed. The same-day replacement registry run withdrew a synthetic Montpellier poster. tests.capacity verified 150 concurrent leases in 481.163 ms on 500k companies and 1M historical jobs. No live access or paid calls, compute cost unknown. Back up before gh14 rollback because it removes site provenance. Next integrate #8 retrieval and #9 Radar.
+
 ## 2026-12-17 · #31 Scheduled receipt integrity
 
 Ported observation and receipt checks onto #81 (16de9c3). Ruff check and format, pytest -q (299), reporting unittest (15), Docker PostgreSQL suites (35), worker crash (1), mixed-provider archive (1) and tests/fixture_restore.ps1 (2 and interrupted rollback) passed. Alembic check and round trips via gh12 and 0011 passed. Removed rows, changed IDs and shifted timestamps invalidate counting and archive reads. No live access or paid calls, compute cost unknown. Preserve backups before rollback to gh12 because downgrading discards evidence. Legacy windows may lack proof. Next connect #7 to current verified receipts.

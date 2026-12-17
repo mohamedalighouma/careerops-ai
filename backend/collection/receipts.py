@@ -9,6 +9,7 @@ from sqlalchemy.dialects.postgresql import aggregate_order_by
 from backend.schema import (
     fixture_observations,
     ingestion_runs,
+    sources,
 )
 
 
@@ -38,3 +39,31 @@ def expected_digest(*, grouped: bool = False) -> sa.ColumnElement:
         .op("||")(sa.func.uuid_send(runs.id))
         .op("||")(sa.func.coalesce(identities, empty))
     )
+
+
+def verified_snapshots(targets: sa.Select | None = None) -> sa.Select:
+    """Check all sibling receipts once per latest Lever run, before job filtering."""
+    r, runs = fixture_observations.c, ingestion_runs.c
+    query = (
+        sa.select(runs.id)
+        .select_from(
+            ingestion_runs.join(sources, sources.c.id == runs.source_id).outerjoin(
+                fixture_observations, r.run_id == runs.id
+            )
+        )
+        .where(
+            sources.c.kind == "lever",
+            runs.scheduled_observed_at == sources.c.last_success_at,
+        )
+        .group_by(runs.id)
+        .having(
+            sa.func.count(r.run_id) == runs.records_seen,
+            sa.func.count(r.run_id).filter(r.committed_at == runs.receipt_committed_at)
+            == runs.records_seen,
+            runs.receipt_digest == expected_digest(grouped=True),
+        )
+        .correlate(None)
+    )
+    if targets is not None:
+        query = query.where(runs.source_id.in_(targets))
+    return query

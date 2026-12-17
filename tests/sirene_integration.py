@@ -9,6 +9,7 @@ from test_sirene import SIREN, SITE, SITES, UNIT, UNITS, sample, stock
 
 from backend.database import database_url
 from backend.import_sirene import Counts, import_snapshot
+from backend.registry import registry_current
 from backend.schema import companies, establishments, ingestion_runs, sources
 
 
@@ -43,6 +44,21 @@ def test_import_and_rollback(tmp_path: Path) -> None:
         runs = conn.execute(sa.select(ingestion_runs)).all()
         assert len(runs) == 2
         assert all(run.source_id == source.id and run.records_seen == 2 for run in runs)
+        current_owner = sa.select(companies.c.id).where(
+            companies.c.siren == SIREN, registry_current()
+        )
+        assert conn.scalar(current_owner) == company.id
+        assert all(r.commune == "34172" and r.registry_run_id for r in rows)
+        for mutation in (
+            sources.update().values(policy="withdrawn"),
+            sources.update().values(cursor="2026-03-01"),
+            establishments.update().values(registry_run_id=None),
+            ingestion_runs.update().values(status="failed"),
+        ):
+            with conn.begin_nested() as trial:
+                conn.execute(mutation)
+                assert conn.scalar(current_owner) is None
+                trial.rollback()
     changed = stock(
         tmp_path / "changed.parquet", UNITS, [(*UNIT[:3], "Updated", *UNIT[4:])]
     )
@@ -75,5 +91,63 @@ def test_import_and_rollback(tmp_path: Path) -> None:
             rows[0].id,
             "Paris",
             "75001",
+        )
+    engine.dispose()
+
+
+def test_competing_department_imports(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from backend import import_sirene
+
+    engine = sa.create_engine(database_url())
+    siren = "001777777"
+    units = stock(tmp_path / "company.parquet", UNITS, [(siren, *UNIT[1:])])
+    sites = {
+        dep: stock(
+            tmp_path / f"{dep}.parquet",
+            SITES,
+            [(siren, siren + "00001", "A", "O", dep + "001", "Demo", None)],
+        )
+        for dep in ("31", "32")
+    }
+    gate = Barrier(2, timeout=15)
+    read = import_sirene.read_sites
+
+    def staged(*args):
+        yield from read(*args)
+        gate.wait()
+
+    monkeypatch.setattr(import_sirene, "read_sites", staged)
+
+    def attempt(dep: str) -> str:
+        try:
+            import_snapshot(engine, units, sites[dep], date(2026, 1, 1), dep)
+        except ValueError as exc:
+            assert str(exc) == "Conflicting department snapshot"
+            return "rejected"
+        return dep
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(attempt, sites))
+    assert results.count("rejected") == 1
+    winner = next(dep for dep in results if dep != "rejected")
+    with engine.connect() as conn:
+        row = conn.execute(
+            sa.select(establishments.c.commune, sources.c.url)
+            .select_from(establishments.join(ingestion_runs).join(sources))
+            .where(establishments.c.siret == siren + "00001")
+        ).one()
+        assert row.commune == winner + "001"
+        assert row.url.endswith("#department=" + winner)
+        assert not conn.scalar(
+            sa.select(sources.c.id).where(
+                sources.c.url.endswith(
+                    "#department=" + next(dep for dep in sites if dep != winner)
+                )
+            )
         )
     engine.dispose()

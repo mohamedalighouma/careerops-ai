@@ -53,6 +53,11 @@ establishments = sa.Table(
     sa.Column("city", sa.Text),
     sa.Column("postal_code", sa.Text),
     sa.Column("sirene_snapshot", sa.Date),
+    sa.Column("commune", sa.String(5)),
+    sa.Column("registry_run_id", sa.UUID(), sa.ForeignKey("ingestion_runs.id")),
+    sa.Index(
+        "ix_establishments_commune_run", "commune", "registry_run_id", "company_id"
+    ),
     sa.Column("latitude", sa.Float),
     sa.Column("longitude", sa.Float),
     sa.CheckConstraint("siret ~ '^[0-9]{14}$'", name="ck_establishment_siret"),

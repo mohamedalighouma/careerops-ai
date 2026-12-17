@@ -1,5 +1,7 @@
 # Roadmap — V1 → V1.5 → V2
 
+#7 · Current Lever poster evidence and cohort duplicate review tested. Keep declarations separate from verification. Next #8 retrieval and #9 Radar.
+
 #31 · Scheduled receipt verification tested for counting and Lever replay. Next require current registration and exact run evidence for #7 attribution.
 
 #11 · Registration revision binding and recovery tested. Next verify exact scheduled observation and receipt evidence before resolving #7 posters.

@@ -274,6 +274,8 @@ def dense_reservations(conn: sa.Connection) -> dict:
 
 
 SHARED_TABLES = (
+    "establishments",
+    "ingestion_runs",
     "companies",
     "career_checks",
     "domain_checks",
