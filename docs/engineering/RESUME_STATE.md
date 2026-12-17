@@ -1,5 +1,7 @@
 # Resume checkpoint · 2026-12-16 01:10 UTC
 
+#7 · Based on #79 (8d8bf48). 298 unit, 15 reporting and 35 PostgreSQL checks passed. Next integrate verified poster evidence from 87dc261 with current receipt safeguards. Keep unverified alerts out of direct-only results. Preserve #75 at cf4bb16.
+
 #5 · Based on #78 (085c85a). Initial, incremental and expired-history fixture sync tested with rollback and duplicate callers. 289 unit, 15 reporting and 35 PostgreSQL passed. Next review then #7 and #9. Preserve #75 at cf4bb16.
 
 #5 · Digest parser on #77, 10 focused checks. Next test atomic cursor advancement, replay and expired-history reconciliation. Keep #75 parser cf4bb16 separate.
