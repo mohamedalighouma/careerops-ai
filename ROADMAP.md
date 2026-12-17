@@ -1,5 +1,7 @@
 # Roadmap — V1 → V1.5 → V2
 
+#8 · Mixed markers and ranges now retain mandatory checks. Await fresh review.
+
 #8 · Unresolved durations retain mandatory verification in both languages. Await fresh #84 review.
 
 #8 · Bilingual fixture matching, reviewed CV claims and indexed PostgreSQL title search tested. Next connect #9 and evaluate on independently judged queries.

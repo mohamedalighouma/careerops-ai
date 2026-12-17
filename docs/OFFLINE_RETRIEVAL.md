@@ -1,5 +1,7 @@
 # Offline vacancy retrieval
 
+Separately marked comma clauses preserve individual requirements. Ambiguous mandatory wording and experience ranges require review.
+
 Fractional durations and durations with ambiguous skill scope require manual verification. Professional experience alone cannot satisfy them.
 
 Use match_profile for the bounded synthetic comparison. Supply trusted reviewer

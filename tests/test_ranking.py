@@ -159,3 +159,30 @@ def test_ambiguous_duration_preserves_mandatory_checks(text: str) -> None:
         decision = result.review[0].decision
         assert {"Docker", "Python"} <= set(decision.verify)
         assert decision.points == pytest.approx(53.33, abs=0.01)
+
+
+@pytest.mark.parametrize(
+    "clause",
+    [
+        "Docker mandatory, Python optional",
+        "Docker obligatoire, Python souhaité",
+        "Docker mandatory and Python optional",
+    ],
+)
+def test_mixed_markers_cannot_hide_mandatory_skill(clause: str) -> None:
+    job = replace(BASE, text=f"Required: Kubernetes; {clause}; Optional: Helm")
+    result = shortlist({"a": job}, PROFILE, ["a"])
+    assert not result.primary
+    assert "Docker" in result.review[0].decision.verify
+    if "," in clause:
+        assert "Python" not in result.review[0].decision.verify
+
+
+@pytest.mark.parametrize(
+    "duration", ["3-5 years", "3 – 5 ans", "3 to 5 years", "3 à 5 ans"]
+)
+def test_range_requires_verification(duration: str) -> None:
+    job = replace(BASE, text=f"Required: {duration} Kubernetes")
+    for years in (None, 1, 5):
+        result = evaluate(job, [replace(PROFILE[0], years=years)])
+        assert result.lane == "review" and "Kubernetes" in result.verify

@@ -1,6 +1,7 @@
 """Offline bilingual skill evidence. Offsets refer to the supplied plain text."""
 
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 REVISION = "skills-v1"
@@ -81,6 +82,7 @@ class Mention:
     equivalent: bool
     revision: str = REVISION
     unresolved_duration: bool = False
+    unresolved_level: bool = False
 
 
 def _level(text: str, default: str) -> str:
@@ -106,6 +108,18 @@ def map_mentions(text: str) -> list[str]:
     )
 
 
+def _clauses(text: str) -> Iterator[tuple[int, str]]:
+    for clause in re.finditer(r"(?:[^;\n.!?]|(?<=\d)\.(?=\d))+", text):
+        part = clause[0]
+        if _REQUIRED.search(part) and _OPTIONAL.search(part) and not _NEG.search(part):
+            pieces = list(re.finditer(r"(?:[^,]|(?<=\d),(?=\d))+", part))
+            if all(_REQUIRED.search(m[0]) or _OPTIONAL.search(m[0]) for m in pieces):
+                for piece in pieces:
+                    yield clause.start() + piece.start(), piece[0]
+                continue
+        yield clause.start(), part
+
+
 def _extract(
     text: str, pattern: re.Pattern[str], aliases: dict[str, str]
 ) -> list[Mention]:
@@ -115,8 +129,7 @@ def _extract(
     default = "unknown"
     output = []
     group = 0
-    for clause in re.finditer(r"(?:[^;\n.!?]|(?<=\d)\.(?=\d))+", text):
-        part = clause[0]
+    for offset, part in _clauses(text):
         if heading := _SECTION.fullmatch(part.partition(":")[0]):
             default = (
                 "skip"
@@ -133,10 +146,15 @@ def _extract(
         matches = list(pattern.finditer(part))
         if level == "negated" and len(matches) > 1:
             level = "unknown"
+        ambiguous = level == "unknown" and bool(_REQUIRED.search(_NEG.sub("", part)))
         years = _YEARS.findall(part)
         unresolved = bool(
             (years and (len(years) != 1 or len(matches) != 1))
-            or re.search(r"\d[.,]\d+\+?\s*(?:years?|ans?)\b", part, re.IGNORECASE)
+            or re.search(
+                r"\d\s*(?:[.,–—‑−-]|to|à)\s*\d+\+?\s*(?:years?|ans?)\b",
+                part,
+                re.IGNORECASE,
+            )
         )
         previous = 0
         for match in matches:
@@ -146,13 +164,14 @@ def _extract(
             output.append(
                 Mention(
                     aliases[match[0].casefold()],
-                    clause.start() + match.start(),
-                    clause.start() + match.end(),
+                    offset + match.start(),
+                    offset + match.end(),
                     level,
                     group,
                     int(years[0]) if years and not unresolved else None,
                     bool(_EQUIV.match(part, match.end())),
                     unresolved_duration=unresolved,
+                    unresolved_level=ambiguous,
                 )
             )
     return output
@@ -179,7 +198,7 @@ def coverage(mentions: list[Mention], claims: list[Claim]) -> list[Coverage]:
     """Only verified professional evidence earns full coverage."""
     groups: dict[int, list[Mention]] = {}
     for mention in mentions:
-        if mention.level in {"required", "optional"}:
+        if mention.unresolved_level or mention.level in {"required", "optional"}:
             groups.setdefault(mention.group, []).append(mention)
     results = []
     for group in groups.values():
@@ -232,8 +251,8 @@ def coverage(mentions: list[Mention], claims: list[Claim]) -> list[Coverage]:
         results.append(
             Coverage(
                 names,
-                group[0].level,
-                status,
+                "required" if group[0].unresolved_level else group[0].level,
+                "unknown" if group[0].unresolved_level else status,
                 tuple(sorted(hits or (partial | gap_refs))),
             )
         )
