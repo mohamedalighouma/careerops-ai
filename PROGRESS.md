@@ -1,5 +1,7 @@
 # Progress and agent handoff
 
+PR #84 heading scope correction. Reproduced parenthesis and comma failures. Eight bilingual shortlist cases preserve mandatory checks across inline and multiline headings. Ruff, pytest -q (354) and reporting (15) passed. No database changes or paid calls. Compute cost unknown. Next fresh independent review and CI.
+
 PR #84 second correction. Reproduced 7 failures across mixed markers and experience ranges. Ruff, pytest -q (346) and reporting (15) passed after correction. No database changes or paid calls. Compute cost unknown. Next fresh review and CI.
 
 PR #84 review correction. Reproduced five heading and decimal failures and two bilingual shortlist failures. Shared heading markers now preserve mandatory sections. Fractional or ambiguous duration stays unresolved and cannot earn full coverage. Ruff, pytest -q (339) and reporting (15) passed. Database code unchanged. Fresh CI and review required. No paid calls, compute cost unknown.

@@ -1,5 +1,7 @@
 # Roadmap — V1 → V1.5 → V2
 
+#8 · Parenthetical preferences and new headings inside lists preserve mandatory checks. Await fresh review.
+
 #8 · Mixed markers and ranges now retain mandatory checks. Await fresh review.
 
 #8 · Unresolved durations retain mandatory verification in both languages. Await fresh #84 review.

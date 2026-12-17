@@ -186,3 +186,42 @@ def test_range_requires_verification(duration: str) -> None:
     for years in (None, 1, 5):
         result = evaluate(job, [replace(PROFILE[0], years=years)])
         assert result.lane == "review" and "Kubernetes" in result.verify
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Required: Kubernetes (Docker optional)",
+        "Required:\nKubernetes (Docker optional)",
+        "Requis : Kubernetes (Docker facultatif)",
+        "Requis :\nKubernetes (Docker facultatif)",
+        "Required: Kubernetes (Docker not required)",
+    ],
+)
+def test_local_preference_preserves_section_requirement(text: str) -> None:
+    job = replace(
+        BASE, text=text, evidence=BASE.evidence + (Evidence("location", 1, "fixture"),)
+    )
+    decision = shortlist({"a": job}, [], ["a"]).review[0].decision
+    assert decision.lane == "review"
+    assert "Kubernetes" in decision.verify and "Docker" not in decision.verify
+    assert evaluate(job, PROFILE).lane == "primary"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Required: Kubernetes, Docker, Optional: Python",
+        "Requis : Kubernetes, Docker, Facultatif : Python",
+        "Requis : Kubernetes, Docker, Optionnel : Python",
+    ],
+)
+def test_heading_after_list_is_local(text: str) -> None:
+    job = replace(
+        BASE, text=text, evidence=BASE.evidence + (Evidence("location", 1, "fixture"),)
+    )
+    result = shortlist({"a": job}, [], ["a"])
+    assert not result.primary
+    decision = result.review[0].decision
+    assert decision.verify == ("Kubernetes", "Docker")
+    assert decision.points == 55

@@ -1,5 +1,7 @@
 # Resume checkpoint · 2026-12-16 01:10 UTC
 
+#84 · Parenthesis and list regressions pass locally. Verify latest head and review before integrating #9.
+
 #84 · Seven mixed-marker and range regressions now pass. Verify latest head before integrating #9.
 
 #84 · Addressed heading, decimal and ambiguous experience findings. Verify fresh review and CI before integration.

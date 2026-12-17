@@ -1,5 +1,7 @@
 # Offline vacancy retrieval
 
+A named preference in parentheses is local. A comma before an explicit new section heading ends the previous list. Ambiguous multi-skill preferences under mandatory headings require verification.
+
 Separately marked comma clauses preserve individual requirements. Ambiguous mandatory wording and experience ranges require review.
 
 Fractional durations and durations with ambiguous skill scope require manual verification. Professional experience alone cannot satisfy them.

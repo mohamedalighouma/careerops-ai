@@ -52,7 +52,7 @@ _NEG = re.compile(
     re.IGNORECASE,
 )
 _OPTIONAL = re.compile(
-    r"\b(?:nice[- ]to[- ]have|optional|preferred|bonus|un plus|souhaitée?s?|facultati(?:f|ve)s?)\b",
+    r"\b(?:nice[- ]to[- ]have|optional|optionnel(?:le)?s?|preferred|bonus|un plus|souhaitée?s?|facultati(?:f|ve)s?)\b",
     re.IGNORECASE,
 )
 _REQUIRED = re.compile(
@@ -108,16 +108,46 @@ def map_mentions(text: str) -> list[str]:
     )
 
 
-def _clauses(text: str) -> Iterator[tuple[int, str]]:
+def _clauses(text: str, pattern: re.Pattern[str]) -> Iterator[tuple[int, str]]:
     for clause in re.finditer(r"(?:[^;\n.!?]|(?<=\d)\.(?=\d))+", text):
         part = clause[0]
-        if _REQUIRED.search(part) and _OPTIONAL.search(part) and not _NEG.search(part):
-            pieces = list(re.finditer(r"(?:[^,]|(?<=\d),(?=\d))+", part))
-            if all(_REQUIRED.search(m[0]) or _OPTIONAL.search(m[0]) for m in pieces):
-                for piece in pieces:
-                    yield clause.start() + piece.start(), piece[0]
-                continue
-        yield clause.start(), part
+        # Keep a parenthetical modifier local when it names its own skill.
+        # Leave bare durations and modifiers attached to the preceding skill.
+        start = 0
+        for note in re.finditer(r"\(([^()]*)\)", part):
+            if pattern.search(note[1]) and (
+                _OPTIONAL.search(note[1])
+                or _NEG.search(note[1])
+                or _REQUIRED.search(note[1])
+            ):
+                yield from _segments(clause.start() + start, part[start : note.start()])
+                yield clause.start() + note.start(), note[0]
+                start = note.end()
+        yield from _segments(clause.start() + start, part[start:])
+
+
+def _segments(offset: int, part: str) -> Iterator[tuple[int, str]]:
+    start = 0
+    for heading in _NEXT_HEADING.finditer(part):
+        yield from _marked(offset + start, part[start : heading.start()])
+        start = heading.end()
+    yield from _marked(offset + start, part[start:])
+
+
+_NEXT_HEADING = re.compile(
+    r",(?=\s*(?:" + _REQUIRED.pattern + "|" + _OPTIONAL.pattern + r")\s*:)",
+    re.IGNORECASE,
+)
+
+
+def _marked(offset: int, part: str) -> Iterator[tuple[int, str]]:
+    if _REQUIRED.search(part) and _OPTIONAL.search(part) and not _NEG.search(part):
+        pieces = list(re.finditer(r"(?:[^,]|(?<=\d),(?=\d))+", part))
+        if all(_REQUIRED.search(m[0]) or _OPTIONAL.search(m[0]) for m in pieces):
+            for piece in pieces:
+                yield offset + piece.start(), piece[0]
+            return
+    yield offset, part
 
 
 def _extract(
@@ -129,7 +159,7 @@ def _extract(
     default = "unknown"
     output = []
     group = 0
-    for offset, part in _clauses(text):
+    for offset, part in _clauses(text, pattern):
         if heading := _SECTION.fullmatch(part.partition(":")[0]):
             default = (
                 "skip"
@@ -144,9 +174,13 @@ def _extract(
             continue
         level = _level(part, default)
         matches = list(pattern.finditer(part))
-        if level == "negated" and len(matches) > 1:
+        if len(matches) > 1 and (
+            level == "negated" or (default == "required" and level == "optional")
+        ):
             level = "unknown"
-        ambiguous = level == "unknown" and bool(_REQUIRED.search(_NEG.sub("", part)))
+        ambiguous = level == "unknown" and (
+            default == "required" or bool(_REQUIRED.search(_NEG.sub("", part)))
+        )
         years = _YEARS.findall(part)
         unresolved = bool(
             (years and (len(years) != 1 or len(matches) != 1))
