@@ -1,5 +1,7 @@
 # Roadmap — V1 → V1.5 → V2
 
+#7 · Explicit relationship claims, duplicate review hints and active #5 candidate reads tested. Verified registry resolution and #9 presentation remain open.
+
 #5 · Bounded synthetic label sync and replay tested against PostgreSQL. Connect trusted identities and Job Radar next. Live mailbox remains disabled.
 
 #5 · Offline per-message label check and multi-link parsing tested. Pending durable sync, canonical job attribution and Radar. No mailbox access.

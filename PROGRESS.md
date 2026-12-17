@@ -1,5 +1,9 @@
 # Progress and agent handoff
 
+## 2026-12-17 · #7 Employer claims and digest candidate review
+
+Reused 87dc261 rules on #79. No legal identity inferred from a title. Active digest candidates disappear on catalogue withdrawal, changed content, expiry of the observation window, mirror designation, closure or policy withdrawal. Synthetic evaluation in docs/EMPLOYERS.md recorded 11 correct declarations and 13 abstentions, 2/4 expected duplicate hints and 0/7 false suggestions. Ruff check and format, pytest -q (298), reporting unittest (15), Docker PostgreSQL suites (35), Alembic check, downgrade 0011, upgrade head, current --check-heads and check passed. Read only, no migration or live data. No paid calls, actual compute cost unknown. Revert to remove. Next bind verified poster evidence and integrate #9 search.
+
 ## 2026-12-17 · #5 Atomic fixture digest sync
 
 Integrated #78 (085c85a). Ruff check and format, pytest -q (289), unittest discover -s reporting (15), Docker PostgreSQL suites (35), Alembic check, downgrade 0011, upgrade head, current --check-heads and check passed. A synthetic digest yielded two France additions including one Montpellier role and one ATS repeat in two logical attempts. Replay added zero. Interrupted writes rolled back. Two expired-history callers added one Lyon job once. No mailbox, migration or paid service. Actual compute cost unknown. Disable fixture sync and revert to roll back. Next verify #7 eligibility through #9 Radar.

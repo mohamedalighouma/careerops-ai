@@ -314,7 +314,7 @@ def test_digest_checkpoint_and_recovery(monkeypatch: pytest.MonkeyPatch) -> None
             incremental=True,
         )
     roles = {
-        urls[0]: ds.Eligible("DevOps", "Montpellier"),
+        urls[0]: ds.Eligible("DevOps | Direct employer", "Montpellier"),
         urls[1]: ds.Eligible("SRE", "Paris"),
         urls[2]: ds.Eligible("DevOps", "Paris", board),
         urls[3]: ds.Eligible("DevOps", "Lyon"),
@@ -359,6 +359,43 @@ def test_digest_checkpoint_and_recovery(monkeypatch: pytest.MonkeyPatch) -> None
 
     assert run(10, reconcile=initial) == ds.Result(2, 1, 2, 1, 0)
     assert state() == ("11", 2)
+    from backend.digest_review import alert_candidates
+
+    with engine.connect() as conn:
+
+        def candidates(catalogue, since=stamp):
+            return alert_candidates(
+                conn,
+                catalogue,
+                frozenset({"feed"}),
+                since,
+                stamp + timedelta(seconds=13),
+            )
+
+        cards = candidates(roles)
+        assert len(cards) == 2
+        first = next(card for card in cards if card.url == urls[0])
+        assert first.publisher == "feed" and first.channel == "gmail"
+        assert first.vacancy.relationship.category == "direct"
+        assert first.vacancy.relationship.confidence == "declared"
+        assert not first.vacancy.posters
+        assert first.vacancy.location == "Montpellier"
+        assert not candidates(roles, stamp + timedelta(seconds=11))
+        assert not candidates({})
+        assert not candidates({urls[0]: ds.Eligible("Changed", "Montpellier")})
+        assert not candidates(
+            {urls[0]: ds.Eligible(roles[urls[0]].title, "Montpellier", board)}
+        )
+        conn.execute(
+            jobs.update()
+            .where(jobs.c.id == first.vacancy.job_id)
+            .values(status="CLOSED")
+        )
+        assert [card.url for card in candidates(roles)] == [urls[1]]
+        conn.execute(
+            sources.update().where(sources.c.url == ds.SOURCE).values(policy="denied")
+        )
+        assert not candidates(roles)
     assert run(11) == ds.Result()
 
     def history(cursor, label, limit):
