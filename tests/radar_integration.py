@@ -65,6 +65,25 @@ def test_regional_digest() -> None:
                     "postedAt": int(stamp.timestamp() * 1000),
                 }
             )
+    disputes = [
+        "ESN",
+        "Recruitment agency",
+        "Client: confidential",
+        "Direct employer | ESN",
+        "Direct employer",
+        "Cabinet de recrutement",
+        "Client: Example Industries",
+    ]
+    for index, label in enumerate(disputes):
+        key = f"dispute{index}"
+        rows.append(
+            {
+                "id": key,
+                "text": f"Disputed role | Required: Kubernetes | {label}",
+                "hostedUrl": BOARD + "/" + key,
+                "postedAt": int(stamp.timestamp() * 1000),
+            }
+        )
     pages = iter([rows[i : i + 50] for i in range(0, len(rows), 50)] + [[]])
     transport = http.MockTransport(lambda _: http.Response(200, json=next(pages)))
     assert run_batch(engine, {source: transport}, slots=1, enable_fixtures=True) == {
@@ -87,7 +106,7 @@ def test_regional_digest() -> None:
             else 30.01
             if k == "far" or k.startswith("outside")
             else 30,
-            None if k == "uncertain" else k != "agency",
+            None if k == "uncertain" else k not in {"agency", "dispute4"},
         )
         for k, r in links.items()
     }
@@ -106,6 +125,24 @@ def test_regional_digest() -> None:
                 direct_only=direct,
             )
 
+    disputed = digest(uuid4(), query="Disputed")
+    assert not (
+        disputed.primary or disputed.review or disputed.deferred or disputed.new
+    )
+    broad = digest(uuid4(), direct=False, query="Disputed")
+    assert not (broad.primary or broad.deferred or broad.new)
+    assert len(broad.review) == len(disputes)
+    for card in broad.review:
+        assert card.review and card.review.direct is None
+        assert "employer" in card.match.decision.verify
+        assert card.employer_conflict
+    with pytest.raises(StaleDigest):
+        digest(
+            uuid4(),
+            direct=False,
+            query="Disputed",
+            selected=frozenset({str(links["dispute0"].job_id)}),
+        )
     result = digest()
     (local,) = result.primary
     assert local.match.source_url == BOARD + "/local"

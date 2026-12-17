@@ -1,5 +1,7 @@
 # Roadmap — V1 → V1.5 → V2
 
+#9 · Disputed employer declarations require review and cannot earn receipts.
+
 #9 · Regional Radar and unverified alert preview ready for review on verified #84. Next integrate the local browser demo.
 
 #9 · Tested local Montpellier search and selective digest receipts. Next connect the two review views and test the browser journey.

@@ -1,5 +1,7 @@
 # Job Radar fixture workflow
 
+When a title declaration conflicts with the trusted review, direct-only search hides the result. Broader search shows the conflict reason in the review lane with employer status unknown. It cannot be recorded.
+
 Use an isolated PostgreSQL database at Alembic revision 0017. The Python functions take trusted synthetic inputs. They do not read a mailbox or send notifications.
 
 ## Employer listings

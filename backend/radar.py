@@ -1,7 +1,7 @@
 """Offline Montpellier review. No external delivery or profile persistence."""
 
 from contextlib import closing
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from math import isfinite
 from uuid import UUID
@@ -64,6 +64,7 @@ class Card:
     posted_at: datetime | None
     first_seen_at: datetime
     review: Review | None
+    employer_conflict: str | None
 
 
 @dataclass(frozen=True)
@@ -115,6 +116,11 @@ def radar(
                 or review.content_hash != poster.content_hash
             ):
                 review = None
+            conflict = job.relationship.conflict_reason(
+                review.direct if review else None
+            )
+            if conflict and review:
+                review = replace(review, direct=None)
             if direct_only and (not review or review.direct is not True):
                 continue
             evidence = []
@@ -146,7 +152,8 @@ def radar(
                 True,
                 tuple(evidence),
             )
-            decision = evaluate(vacancy, profile, frozenset(hard))
+            required = hard | {"employer"} if conflict else hard
+            decision = evaluate(vacancy, profile, frozenset(required))
             lane = decision.lane
             if lane == "excluded" or counts[lane] >= 100:
                 continue
@@ -154,7 +161,14 @@ def radar(
             matches.append(Match(decision, poster.posting_url, 1 / (60 + counts[lane])))
             vacancies[key] = vacancy
             resolutions[job.job_id] = job
-            records[key] = (job.title, poster, job.posted_at, job.first_seen_at, review)
+            records[key] = (
+                job.title,
+                poster,
+                job.posted_at,
+                job.first_seen_at,
+                review,
+                conflict,
+            )
             if counts["primary"] == 100:
                 break
     result = select_matches(vacancies, matches, [])
