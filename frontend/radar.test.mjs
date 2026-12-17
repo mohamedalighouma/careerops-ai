@@ -56,6 +56,34 @@ test("Montpellier review and internal receipts",async()=>{
     await choices.last().check();
     await record.click();
     await page.getByText(/New internal receipts · 1/).waitFor();
+    const area=page.getByLabel("Search area");
+    const search=page.getByRole("button",{name:"Search",exact:true});
+    await area.selectOption("remote");
+    await search.click();
+    await page.getByText("Shortlist (1)").waitFor();
+    await page.getByText(/Remote in France/).waitFor();
+    await page.getByText(/candidatures envoyées à 24 h/).click();
+    await page.getByText(/Télétravail France/).waitFor();
+    await page.getByText(/France · 90 jours · 40\/40/).waitFor();
+    await choices.first().check();
+    await record.click();
+    await page.getByText(/New internal receipts · 1/).waitFor();
+    await area.selectOption("france");
+    await search.click();
+    // All three fixture roles share one employer, capped at two on the shortlist.
+    await page.getByText("Shortlist (2)").waitFor();
+    await page.getByText("More matches (1)").click();
+    await page.getByText(/excluded from receipts/).waitFor();
+    assert.equal(await record.isDisabled(),true);
+    assert.equal(await choices.count(),0);
+    assert.equal(await page.locator("article").count(),1);
+    await page.getByText("Shortlist (2)").click();
+    await choices.first().check();
+    await record.click();
+    await page.getByText(/New internal receipts · 0/).waitFor();
+    await area.selectOption("montpellier");
+    await search.click();
+    await page.getByText("Shortlist (2)").waitFor();
     await page.getByText(/separate bonus up to 10%/).waitFor();
     await page.getByText("Stated pay evidence").first().click();
     await page.locator("blockquote:visible").first().waitFor();
@@ -130,6 +158,10 @@ test("Montpellier review and internal receipts",async()=>{
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     await page.getByText("Shortlist (2)").click();
 
+    await area.selectOption("remote");
+    await search.click();
+    await page.getByText("Shortlist (1)").waitFor();
+    assert.equal(await page.getByText(/Unverified alerts/).count(),0);
     assert.deepEqual(errors,[]);
   }finally{await browser.close();}
 });

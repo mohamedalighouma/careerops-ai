@@ -1,5 +1,7 @@
 # Roadmap — V1 → V1.5 → V2
 
+#9 and #35 · Regional eligibility and deferred matches ready for review on verified #88. Next reconcile #36.
+
 #35 · Conflicting metadata across checkpoints prevents a usable rating.
 
 #35 · Late historical measurements now reduce coverage. Rejected target evidence is omitted from Radar.

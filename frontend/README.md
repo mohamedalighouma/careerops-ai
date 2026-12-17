@@ -1,5 +1,9 @@
 # Job Radar fixture demo
 
+### Search area
+
+Montpellier +30 km remains the default. France includes reviewed French workplaces and roles eligible for remote work in France. France remote only requires explicit remote evidence. Missing review evidence cannot qualify a role for the shortlist. Remote counters use their own comparison group. Changing scope requires a fresh preview. Receipts deduplicate across views. More matches shows eligible roles deferred by the ten-role or two-per-employer limit within the bounded candidate pool. Only the shortlist is recorded.
+
 French competition cards distinguish observed submissions from platform interest. The optional priority toggle moves scores of at least 70 with low observed competition first without hiding other results or changing receipts. Synthetic ratings expire one hour after the checkpoint, checked every ten seconds in the browser.
 
 ### Synthetic comparisons

@@ -4,6 +4,7 @@ from contextlib import closing
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from math import isfinite
+from typing import Literal
 from uuid import UUID
 
 import sqlalchemy as sa
@@ -24,6 +25,8 @@ from backend.schema import (
 )
 from backend.skills import Claim
 
+Region = Literal["montpellier", "france", "remote"]
+
 
 class StaleDigest(Exception):
     """Selection changed during review."""
@@ -42,11 +45,13 @@ class Review:
     direct: bool | None
     market: Market | None = None
     counter: Snapshot | None = None
+    workplace: Literal["france", "remote", "outside"] | None = None
 
     def __post_init__(self) -> None:
         distance = self.montpellier_km
         if (
-            not self.reference.strip()
+            self.workplace not in (None, "france", "remote", "outside")
+            or not self.reference.strip()
             or not self.content_hash.strip()
             or (
                 distance is not None
@@ -90,6 +95,7 @@ def radar(
     now: datetime,
     max_age: timedelta = timedelta(days=7),
     direct_only: bool = True,
+    region: Region = "montpellier",
     minimum_eur: int | None = None,
     subscription: UUID | None = None,
     selected_jobs: frozenset[str] | None = None,
@@ -98,6 +104,7 @@ def radar(
     if (
         now.utcoffset() != timedelta(0)
         or max_age <= timedelta(0)
+        or region not in ("montpellier", "france", "remote")
         or type(direct_only) is not bool
     ):
         raise ValueError("Expected UTC and positive freshness interval")
@@ -144,12 +151,25 @@ def radar(
                     evidence.append(
                         Evidence("salary", float(meets), poster.posting_url)
                     )
-            if review and review.montpellier_km is not None:
-                evidence.append(
-                    Evidence(
-                        "location", float(review.montpellier_km <= 30), review.reference
+            if review:
+                if review.workplace == "outside":
+                    eligible = False
+                elif region == "montpellier":
+                    eligible = (
+                        None
+                        if review.montpellier_km is None
+                        else review.montpellier_km <= 30
                     )
-                )
+                elif review.workplace is None:
+                    eligible = None
+                else:
+                    eligible = review.workplace == "remote" or (
+                        region == "france" and review.workplace == "france"
+                    )
+                if eligible is not None:
+                    evidence.append(
+                        Evidence("location", float(eligible), review.reference)
+                    )
             if review and review.direct is not None:
                 evidence.append(
                     Evidence("employer", float(review.direct), review.reference)
