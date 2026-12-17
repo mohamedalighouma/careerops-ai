@@ -1,5 +1,20 @@
 # ATS and company discovery — P0 design
 
+## Employer registration on scheduled scans
+
+Drain workers before upgrading gh04 to gh12. New reservations capture the
+company UUID and career observation time from the same statement that locks
+the selected queue rows. Every transport attempt and completion must still
+match that registration. Renewal, a rival claim or revoked evidence can
+invalidate a lease. Wait for expiry and reserve again without refunding
+prepaid usage. Historical records keep their original identity. Legacy
+charges have neither field and cannot authorize work. Do not infer them
+from the latest registration.
+
+For rollback stop workers and retain a backup. Downgrading to gh04 removes
+the two provenance columns and cannot reconstruct them on re-upgrade.
+Use the matching quarantine restore script for each schema revision.
+
 ## Shared fixture workers
 
 Call dispatch_fleet with enable_fixtures=True, distinct source UUIDs and mock transports, at most 100 boards and one to five worker slots. Use one dispatcher. The limit applies within that invocation. Each wave runs at most one board per provider and rotates pending providers. High database latency stops all pending work. Local errors, cooldown or quota exhaustion stop only that provider. A rejected completion leaves its lease fenced. FleetInterrupted carries known outcomes. Reconcile unknown commits against reservations before retrying. CI runs tests/fleet_integration.py with FIXTURE_FLEET=1 on a separate fresh database.

@@ -21,9 +21,9 @@ from backend.collection.reservations import (
     attempt_limit,
     complete,
     defer_provider,
+    leased_registration,
     open_charge,
     provider_ready,
-    registered_sources,
 )
 from backend.collection.retry import DeferredScan, ProviderDelay
 from backend.collection.smartrecruiters import SmartRecruiters
@@ -90,7 +90,7 @@ def _lock_source(
     ):
         raise ReservationRejected("Current lease required")
     if lease is not None and not conn.scalar(
-        sa.select(registered_sources(source.id, provider=source.kind).exists())
+        sa.select(leased_registration(lease).exists())
     ):
         raise ReservationRejected("Current registration required")
     if (
@@ -147,9 +147,7 @@ def collect(
                     if schedule.expires_at <= conn.scalar(
                         sa.select(sa.func.clock_timestamp())
                     ) or not conn.scalar(
-                        sa.select(
-                            registered_sources(source.id, provider=source.kind).exists()
-                        )
+                        sa.select(leased_registration(lease).exists())
                     ):
                         raise IncompleteScan("registration_expired")
 

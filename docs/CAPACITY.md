@@ -1,5 +1,7 @@
 # Offline capacity benchmark
 
+2026-12-17 · gh12 registration check. python -m tests.capacity verified the company and career revision of every charge against source_registrations. On 500,000 synthetic companies and 10,000 due boards the concurrent reservations committed batches of 50 and 100 in 642.795 ms, distributed 60/45/30/15 by priority. This measures local reservation writes only.
+
 The gh04 drill isolates scan_reservations alongside the synthetic queue in both temporary and shared benchmark schemas. It matches each token fingerprint to six reserved requests and credits, checks rollback clears charges, and verifies all 150 concurrent leases. The 2026-12-16 disposable run committed the two batches in 1,265.534 ms with no provider calls. A separate count verified zero public.scan_reservations rows.
 
 [CO-010](https://github.com/mohamedalighouma/careerops-ai/issues/10) measures bounded scheduling decisions.

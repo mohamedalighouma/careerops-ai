@@ -198,10 +198,13 @@ def verify_charges(conn: sa.Connection, expected: int) -> None:
         SELECT count(*), count(q.source_id) FILTER (
             WHERE r.provider = 'lever' AND r.reserved_requests = 6
               AND r.reserved_credits = 6 AND r.completed_at IS NULL AND r.run_id IS NULL
+              AND reg.source_id IS NOT NULL
         )
         FROM scan_reservations r
         LEFT JOIN scan_queue q ON q.source_id = r.source_id AND q.provider = r.provider
             AND sha256(uuid_send(q.token)) = r.fingerprint
+        LEFT JOIN source_registrations reg ON reg.source_id = r.source_id
+            AND reg.company_id = r.company_id AND reg.career_at = r.career_at
     """).one()
     if total != expected or matched != expected:
         raise RuntimeError("Reservation accounting mismatch")

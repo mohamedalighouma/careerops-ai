@@ -46,6 +46,7 @@ from backend.schema import (
     jobs,
     scan_queue,
     scan_quotas,
+    scan_reservations,
     source_registrations,
     sources,
 )
@@ -378,6 +379,52 @@ def test_scheduled_collection(monkeypatch: pytest.MonkeyPatch) -> None:
             )
         )
         (lease,) = reserve(conn, "lever", slots=1)
+    from backend.collection.reservations import complete, leased_registration
+
+    charge = scan_reservations.c
+    with engine.connect() as conn:
+        assert conn.scalar(leased_registration(lease)) == source
+        conn.execute(
+            scan_reservations.update()
+            .where(charge.source_id == source)
+            .values(company_id=None, career_at=None)
+        )
+        assert not conn.scalar(leased_registration(lease))
+        assert not complete(conn, lease, due)
+
+    def refresh(conn: sa.Connection) -> None:
+        # Simulate the same board owner renewing before completion. The
+        # connection rolls back after each check to preserve the original lease.
+        previous = (
+            conn.execute(
+                sa.select(career_checks).where(career_checks.c.board_url == board)
+            )
+            .mappings()
+            .one()
+        )
+        refreshed = stamp + timedelta(minutes=1)
+        conn.execute(
+            career_checks.insert().values(
+                **(dict(previous) | {"observed_at": refreshed})
+            )
+        )
+        conn.execute(
+            source_registrations.insert().values(
+                source_id=source, company_id=previous["company_id"], career_at=refreshed
+            )
+        )
+
+    with engine.connect() as conn:
+        refresh(conn)
+        assert conn.scalar(registered_sources(source)) == source
+        assert conn.scalar(leased_registration(lease)) is None
+        assert not complete(conn, lease, due)
+        with pytest.raises(service.ReservationRejected, match="registration"):
+            service._lock_source(conn, adapter(), lease, stamp)
+        assert (
+            conn.scalar(sa.select(charge.career_at).where(charge.source_id == source))
+            == stamp
+        )
     with pytest.raises(ValueError, match="lease"):
         collect(engine, adapter(), stamp)
     oversized = adapter()
@@ -424,6 +471,25 @@ def test_scheduled_collection(monkeypatch: pytest.MonkeyPatch) -> None:
             )
             == "a"
         )
+
+    with engine.connect() as conn:
+        refresh(conn)
+        reg = source_registrations.c
+        assert conn.execute(
+            sa.select(reg.career_at, companies.c.siren)
+            .select_from(scan_reservations)
+            .join(ingestion_runs, ingestion_runs.c.id == charge.run_id)
+            .join(
+                source_registrations,
+                sa.and_(
+                    reg.source_id == charge.source_id,
+                    reg.company_id == charge.company_id,
+                    reg.career_at == charge.career_at,
+                ),
+            )
+            .join(companies, companies.c.id == reg.company_id)
+            .where(charge.source_id == source, ingestion_runs.c.status == "succeeded")
+        ).one() == (stamp, siren)
 
     # Fund the worker and simulate the next due interval.
     def make_due() -> None:

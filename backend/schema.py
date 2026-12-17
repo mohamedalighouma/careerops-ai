@@ -316,6 +316,11 @@ scan_reservations = sa.Table(
     sa.Column("source_id", sa.ForeignKey("sources.id", ondelete="SET NULL")),
     sa.Column("provider", sa.Text, nullable=False),
     sa.Column("reserved_at", sa.DateTime(timezone=True), nullable=False),
+    sa.Column("company_id", sa.UUID()),
+    sa.Column("career_at", sa.DateTime(timezone=True)),
+    sa.CheckConstraint(
+        "(company_id IS NULL) = (career_at IS NULL)", name="ck_reservation_registration"
+    ),
     sa.Column("reserved_requests", sa.Integer, nullable=False),
     sa.Column("reserved_credits", sa.Integer, nullable=False),
     sa.Column("completed_at", sa.DateTime(timezone=True)),
