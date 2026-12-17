@@ -216,3 +216,28 @@ missing and closed rows and checks board-wide conflicts before filtering.
 An older timestamp cannot select superseded results. The caller still owns
 employer verification, acceptable age and regional relevance. Reproduce in
 tests/collection_integration.py with test_fixture_source_atomicity.
+
+### Label-scoped Gmail fixture sync (#5)
+
+Run tests/test_digest.py and tests/feeds_integration.py in the disposable
+PostgreSQL suite. No mailbox client is installed by this change. Pass only
+synthetic messages, approved fixture publishers and a trusted active France
+catalogue to backend.collection.digest_store.sync with enable_fixtures=True.
+The channel is gmail. The external key combines publisher and vacancy ID.
+Message bodies, headers, query strings and thread IDs are never persisted.
+
+The initial label listing and expired-history reconciliation must return a
+complete window of at most 50 messages. Subsequent history calls start at
+the last committed history ID. Oversized or incomplete windows fail closed.
+Every body read requires CareerOps-Jobs on that message. Each success records
+one attempt per listing or history call and per scoped body read. These are
+logical fixture operations, not provider billing units. Failed transactions
+roll back their counts. One synthetic label uses one locked source row.
+A repeated notification does no work. A newer event containing old links
+does not refresh or reopen listings. Unknown mirrors are unresolved.
+
+The catalogue provides eligibility, city, title and any verified mirror URL.
+Use exact destinations for synthetic attribution. Simultaneous ingestion
+from different channels still needs canonical identity arbitration under #7.
+No live OAuth, polling, push registration, pagination or outbound actions.
+Disable the fixture entry point and revert the change to roll back.

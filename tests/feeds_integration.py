@@ -283,3 +283,113 @@ def test_shared_feed_quota() -> None:
     assert compete(winner) == "ignored"
     assert ingest(f"overlap-{1 - winner}", observation=claims[winner]) == "succeeded"
     engine.dispose()
+
+
+def test_digest_checkpoint_and_recovery(monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.collection import digest_store as ds
+    from backend.collection.digest import LABEL
+
+    engine = sa.create_engine(database_url())
+    stamp = datetime(2026, 1, 1, tzinfo=UTC)
+    urls = [f"https://feed.invalid/jobs/{i}" for i in range(4)]
+    html = "".join(f'<a href="{url}">ignored</a>' for url in urls[:3])
+    board = "https://ats.invalid/jobs/existing"
+    with engine.begin() as conn:
+        source = conn.scalar(
+            sources.insert()
+            .values(
+                kind="lever",
+                url="https://ats.invalid/digest-test",
+                policy="fixtures only",
+            )
+            .returning(sources.c.id)
+        )
+        ds._apply(
+            conn,
+            source,
+            [ds.Posting("existing", "DevOps", board, None, None, None)],
+            stamp,
+            2,
+            timedelta(days=2),
+            incremental=True,
+        )
+    roles = {
+        urls[0]: ds.Eligible("DevOps", "Montpellier"),
+        urls[1]: ds.Eligible("SRE", "Paris"),
+        urls[2]: ds.Eligible("DevOps", "Paris", board),
+        urls[3]: ds.Eligible("DevOps", "Lyon"),
+    }
+
+    def forbidden(*args):
+        pytest.fail("unexpected read")
+
+    def window(n, body=html):
+        return ds.Window(
+            n,
+            (
+                ds.Message(frozenset({"INBOX"}), forbidden),
+                ds.Message(frozenset({LABEL}), lambda: body),
+            ),
+        )
+
+    def initial(label, limit):
+        assert (label, limit) == (LABEL, 50)
+        return window(11)
+
+    def run(n, history=forbidden, reconcile=forbidden):
+        return ds.sync(
+            engine,
+            stamp + timedelta(seconds=n),
+            n,
+            history,
+            reconcile,
+            frozenset({"feed"}),
+            roles,
+            enable_fixtures=True,
+        )
+
+    def state():
+        with engine.connect() as conn:
+            return conn.execute(
+                sa.select(sources.c.cursor, sa.func.count(job_sources.c.job_id))
+                .select_from(sources.join(job_sources))
+                .where(sources.c.url == ds.SOURCE)
+                .group_by(sources.c.cursor)
+            ).one()
+
+    assert run(10, reconcile=initial) == ds.Result(2, 1, 2, 1, 0)
+    assert state() == ("11", 2)
+    assert run(11) == ds.Result()
+
+    def history(cursor, label, limit):
+        assert (cursor, label, limit) == (11, LABEL, 50)
+        return window(12)
+
+    assert run(12, history) == ds.Result(0, 0, 2, 3, 0)
+
+    def expired(cursor, label, limit):
+        assert (cursor, label, limit) == (12, LABEL, 50)
+        raise ds.ExpiredHistory
+
+    def recover(label, limit):
+        assert (label, limit) == (LABEL, 50)
+        return window(13, f'<a href="{urls[3]}">new</a>')
+
+    with pytest.raises(IncompleteScan):
+        run(13, expired, lambda *_: ds.Window(13, (), False))
+    with monkeypatch.context() as patch:
+        apply = ds._apply
+
+        def fail(*args, **kwargs):
+            apply(*args, **kwargs)
+            raise RuntimeError("interrupted")
+
+        patch.setattr(ds, "_apply", fail)
+        with pytest.raises(RuntimeError, match="interrupted"):
+            run(13, expired, recover)
+    assert state() == ("12", 2)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda _: run(13, expired, recover), range(2)))
+    assert set(results) == {ds.Result(), ds.Result(1, 0, 3)}
+    assert state() == ("13", 3)
+    engine.dispose()

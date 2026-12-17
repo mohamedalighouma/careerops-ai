@@ -1,5 +1,13 @@
 # Progress and agent handoff
 
+## 2026-12-17 · #5 Atomic fixture digest sync
+
+Integrated #78 (085c85a). Ruff check and format, pytest -q (289), unittest discover -s reporting (15), Docker PostgreSQL suites (35), Alembic check, downgrade 0011, upgrade head, current --check-heads and check passed. A synthetic digest yielded two France additions including one Montpellier role and one ATS repeat in two logical attempts. Replay added zero. Interrupted writes rolled back. Two expired-history callers added one Lyon job once. No mailbox, migration or paid service. Actual compute cost unknown. Disable fixture sync and revert to roll back. Next verify #7 eligibility through #9 Radar.
+
+## 2026-12-16 · #5 Label-scoped digest parsing
+
+pytest -q tests/test_digest.py (10), Ruff lint and format, pytest -q (283) and reporting unittest (15) passed on #76. #77 changed documentation only. Synthetic digest yielded two additional candidate URLs over one ATS URL and zero on replay. No live jobs measured. No mailbox, remote content, paid requests or migrations. Actual compute cost unknown. Remove parser and tests to roll back. Next verify durable sync and job eligibility.
+
 ## 2026-12-16 · #31 Offline incremental vacancy yield
 
 pytest -q tests/test_source_yield.py passed 6 checks. SmartRecruiters and Adzuna fixtures plus a simulated alert credited two distinct jobs in five ATS attempts including a retry. The feed added no jobs and one unresolved destination. One synthetic role via three channels counts once, replay adds zero, a second role adds one. Failed attempts count. No migration, live access or paid calls. Actual costs unknown. Remove the standalone reducer to roll back. PostgreSQL now resolves SmartRecruiters links at the exact successful snapshot before applying the eligible cohort. Reconciled #76. Ruff lint and format, pytest -q (279), reporting unittest (15), Docker PostgreSQL suites (34), Alembic gh04 to 0011 and back passed with zero reopened receipts. Next connect #75 employer evidence and #7 eligibility.
