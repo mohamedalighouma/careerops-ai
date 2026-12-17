@@ -113,17 +113,18 @@ def _clauses(text: str, pattern: re.Pattern[str]) -> Iterator[tuple[int, str]]:
         part = clause[0]
         # Keep a parenthetical modifier local when it names its own skill.
         # Leave bare durations and modifiers attached to the preceding skill.
-        start = 0
+        outer = list(part)
+        notes = []
         for note in re.finditer(r"\(([^()]*)\)", part):
             if pattern.search(note[1]) and (
                 _OPTIONAL.search(note[1])
                 or _NEG.search(note[1])
                 or _REQUIRED.search(note[1])
             ):
-                yield from _segments(clause.start() + start, part[start : note.start()])
-                yield clause.start() + note.start(), note[0]
-                start = note.end()
-        yield from _segments(clause.start() + start, part[start:])
+                notes.append((clause.start() + note.start(), note[0]))
+                outer[note.start() : note.end()] = " " * len(note[0])
+        yield from _segments(clause.start(), "".join(outer))
+        yield from notes
 
 
 def _segments(offset: int, part: str) -> Iterator[tuple[int, str]]:
@@ -208,7 +209,7 @@ def _extract(
                     unresolved_level=ambiguous,
                 )
             )
-    return output
+    return sorted(output, key=lambda mention: mention.start)
 
 
 @dataclass(frozen=True)

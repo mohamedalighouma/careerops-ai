@@ -1,5 +1,7 @@
 # Progress and agent handoff
 
+PR #84 outer clause correction. Six bilingual tests failed before masking local notes and passed after. They compare both placements for mandatory wording, experience and alternatives, including offsets. Ruff, pytest -q (360) and reporting (15) passed. No database changes or paid calls. Compute cost unknown. Next fresh independent review and CI.
+
 PR #84 heading scope correction. Reproduced parenthesis and comma failures. Eight bilingual shortlist cases preserve mandatory checks across inline and multiline headings. Ruff, pytest -q (354) and reporting (15) passed. No database changes or paid calls. Compute cost unknown. Next fresh independent review and CI.
 
 PR #84 second correction. Reproduced 7 failures across mixed markers and experience ranges. Ruff, pytest -q (346) and reporting (15) passed after correction. No database changes or paid calls. Compute cost unknown. Next fresh review and CI.

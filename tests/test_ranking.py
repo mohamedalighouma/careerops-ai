@@ -4,7 +4,7 @@ from math import log2
 import pytest
 
 from backend.ranking import Evidence, Vacancy, evaluate, fuse, measure, shortlist
-from backend.skills import Claim
+from backend.skills import Claim, extract
 
 PROFILE = [
     Claim(s, "professional", "fixture-cv", True)
@@ -225,3 +225,32 @@ def test_heading_after_list_is_local(text: str) -> None:
     decision = result.review[0].decision
     assert decision.verify == ("Kubernetes", "Docker")
     assert decision.points == 55
+
+
+@pytest.mark.parametrize(
+    "heading,note,tail,years,expected",
+    [
+        ("", "Docker optional", "is required", None, "review"),
+        ("", "Docker facultatif", "est obligatoire", None, "review"),
+        ("Required: ", "Docker optional", "with 3 years of experience", 1, "review"),
+        ("Requis : ", "Docker facultatif", "avec 3 ans d'expérience", 1, "review"),
+        ("Required: ", "Docker optional", "or Helm", 1, "primary"),
+        ("Requis : ", "Docker facultatif", "ou Helm", 1, "primary"),
+    ],
+)
+def test_local_note_keeps_outer_clause(heading, note, tail, years, expected) -> None:
+    profile = [] if years is None else [replace(PROFILE[0], years=years)]
+    for suffix in (f"{tail} ({note})", f"({note}) {tail}"):
+        text = f"{heading}Kubernetes {suffix}"
+        mentions = extract(text)
+        assert [m.start for m in mentions] == sorted(m.start for m in mentions)
+        assert all(text[m.start : m.end] == m.skill for m in mentions)
+        job = replace(
+            BASE,
+            text=text,
+            evidence=BASE.evidence + (Evidence("location", 1, "fixture"),),
+        )
+        result = shortlist({"a": job}, profile, ["a"])
+        decision = getattr(result, expected)[0].decision
+        assert decision.points == (95 if expected == "primary" else 55)
+        assert ("Kubernetes" in decision.verify) == (expected == "review")

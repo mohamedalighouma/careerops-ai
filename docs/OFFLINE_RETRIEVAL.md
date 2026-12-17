@@ -1,5 +1,7 @@
 # Offline vacancy retrieval
 
+Local notes are masked at their original width during outer clause analysis and parsed separately. Mention offsets refer to the unmodified text.
+
 A named preference in parentheses is local. A comma before an explicit new section heading ends the previous list. Ambiguous multi-skill preferences under mandatory headings require verification.
 
 Separately marked comma clauses preserve individual requirements. Ambiguous mandatory wording and experience ranges require review.
