@@ -9,16 +9,47 @@ from checkpoint_recovery import _seed
 from fastapi import FastAPI
 from test_careers import BOARD
 
+from backend.cohorts import Listing, Market
 from backend.collection import digest_store as ds
 from backend.collection.accounting import capture_commits
 from backend.collection.digest import LABEL
 from backend.collection.worker import run_batch
 from backend.database import database_url
 from backend.employers import resolve
+from backend.pay import extract_euros
 from backend.radar import Review
 from backend.radar_api import create_fixture_app
 from backend.schema import job_sources, scan_queue, scan_quotas, sources
 from backend.skills import Claim
+
+CDI = Market("DevOps", "senior", "IC", "CDI", False)
+SUPPLIER = Market("DevOps", "senior", "IC", "supplier", False)
+
+
+def sample(now: datetime) -> tuple[Listing, ...]:
+    rows = []
+    for i in range(25):
+        market = CDI if i < 22 else SUPPLIER
+        age = 120 if i % 2 else 45
+        observed = now - timedelta(days=age)
+        clause = (
+            f"{48 + i % 5}–{54 + i % 5} k€ brut annuel fixe"
+            if market == CDI
+            else "Supplier rate 500 € HT/day"
+        )
+        term = extract_euros(clause, "fixture-v1", f"fixture:{i}", observed)[0]
+        rows.append(
+            Listing(
+                str(i),
+                f"Demo {i % 5}",
+                market,
+                observed,
+                True,
+                10 if i < 16 else 50,
+                None if i == 21 else term,
+            )
+        )
+    return (*rows, rows[0])
 
 
 def demo() -> FastAPI:
@@ -30,9 +61,24 @@ def demo() -> FastAPI:
         conn.execute(scan_quotas.update().values(requests=6, credits=6))
     now = datetime.now(UTC)
     examples = [
-        ("DevOps Engineer · Montpellier | Required: Kubernetes, Linux", 4, True, 1),
-        ("DevOps Platform · Lattes | Required: K8s; Optional: Helm", 9, True, 3),
-        ("DevOps Consultant | Required: Linux", 6, False, 1),
+        (
+            "DevOps Engineer · Montpellier | Required: Kubernetes, Linux; CDI 50–55 k€ brut annuel fixe + jusqu’à 10% variable",
+            4,
+            True,
+            1,
+        ),
+        (
+            "DevOps Platform · Lattes | Required: K8s; Optional: Helm; Salary 60 k€ gross per year fixed",
+            9,
+            True,
+            3,
+        ),
+        (
+            "DevOps Consultant | Required: Linux; Supplier rate 500 € HT/day; Client budget 550 € HT/day",
+            6,
+            False,
+            1,
+        ),
         ("DevOps SRE | Required: Terraform", 12, True, 2),
         ("DevOps Cloud | Required: Linux", None, None, None),
         ("DevOps Systems | Required: Linux", 45, True, 1),
@@ -64,6 +110,7 @@ def demo() -> FastAPI:
                 row.content_hash,
                 "demo",
                 *examples[int(row.external_id)][1:3],
+                market={"0": CDI, "1": CDI, "2": SUPPLIER}.get(row.external_id),
             )
             for row in conn.execute(
                 sa.select(job_sources).where(job_sources.c.external_id != "a")
@@ -94,4 +141,6 @@ def demo() -> FastAPI:
         catalogue,
         enable_fixtures=True,
     )
-    return create_fixture_app(engine, profile, reviews, UUID(int=1), catalogue)
+    return create_fixture_app(
+        engine, profile, reviews, UUID(int=1), catalogue, sample(now)
+    )

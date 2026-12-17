@@ -9,6 +9,7 @@ import httpx2 as http
 import pytest
 import sqlalchemy as sa
 from checkpoint_recovery import _seed
+from fastapi.testclient import TestClient
 from test_careers import BOARD
 
 from backend.collection.accounting import capture_commits
@@ -16,6 +17,7 @@ from backend.collection.worker import run_batch
 from backend.database import database_url
 from backend.employers import resolve
 from backend.radar import Review, StaleDigest, radar
+from backend.radar_api import create_fixture_app
 from backend.schema import (
     digest_receipts,
     job_sources,
@@ -41,6 +43,8 @@ def test_regional_digest() -> None:
             "text": f"DevOps regional {key} | Required: Kubernetes",
             "hostedUrl": BOARD + "/" + key,
         }
+        if key == "local":
+            row["text"] += "; CDI 50–55 k€ brut annuel fixe"
         if key != "undated":
             row["postedAt"] = int(
                 (stamp - timedelta(days=8 if key == "old" else 1)).timestamp() * 1000
@@ -184,6 +188,48 @@ def test_regional_digest() -> None:
     with engine.connect() as conn:
         assert not conn.scalar(sa.select(sa.func.count()).select_from(digest_receipts))
     subscription = uuid4()
+    with TestClient(
+        create_fixture_app(engine, profile, reviews, subscription, {})
+    ) as client:
+        body = {"query": "DevOps regional", "days": 7, "direct": True}
+        assert client.post("/api/radar", json=body).status_code == 403
+        client.headers.update({"X-Fixture": "radar-v1"})
+        assert client.post("/api/radar", json=body | {"days": 0}).status_code == 422
+        response = client.post("/api/radar", json=body)
+        assert response.headers["cache-control"] == "no-store"
+        assert response.json()["primary"][0]["url"] == BOARD + "/local"
+        (term,) = response.json()["primary"][0]["terms"]
+        assert (term["source"], term["lower"], term["upper"], term["evidence"]) == (
+            BOARD + "/local",
+            5000000,
+            5500000,
+            "CDI 50–55 k€ brut annuel fixe",
+        )
+        overlap = client.post("/api/radar", json=body | {"minimum_eur": 52000}).json()
+        assert not overlap["primary"]
+        assert any(
+            "salary" in card["verify"] and card["url"] == BOARD + "/local"
+            for card in overlap["review"]
+        )
+        assert "fixture-cv" not in response.text
+        assert response.json()["recorded"] is None
+        assert (
+            client.post(
+                "/api/radar",
+                json=body
+                | {
+                    "record": True,
+                    "selected_jobs": [str(local_id)],
+                    "preview": "0" * 64,
+                },
+            ).status_code
+            == 409
+        )
+        with engine.connect() as conn:
+            assert (
+                conn.scalar(sa.select(sa.func.count()).select_from(digest_receipts))
+                == 0
+            )
     with ThreadPoolExecutor(max_workers=2) as pool:
         repeated = list(pool.map(digest, [subscription, subscription]))
     assert [key for d in repeated for key in d.new] == [links["local"].job_id]

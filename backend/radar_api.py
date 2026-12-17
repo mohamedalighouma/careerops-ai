@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
@@ -10,6 +11,7 @@ from fastapi import FastAPI, Header, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from backend.cohorts import Listing, compare, latest_unambiguous
 from backend.collection.digest_store import Eligible
 from backend.digest_review import radar_alerts
 from backend.radar import Card, Review, StaleDigest, radar
@@ -20,6 +22,7 @@ class Search(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=True)
     query: str = Field(min_length=1, max_length=256, pattern=r"^[^\x00]+$")
     days: int = Field(ge=1, le=90)
+    minimum_eur: int | None = Field(default=None, ge=1, le=99999999)
     direct: bool
     record: bool = False
     selected_jobs: list[str] | None = Field(default=None, min_length=1, max_length=10)
@@ -40,6 +43,24 @@ def _card(card: Card) -> dict:
         "distance": card.review.montpellier_km if card.review else None,
         "direct": card.review.direct if card.review else None,
         "conflict": card.employer_conflict,
+        "terms": [
+            {
+                "kind": t.kind,
+                "basis": t.basis,
+                "period": t.period,
+                "fixed": t.fixed,
+                "lower": t.lower_cents,
+                "upper": t.upper_cents,
+                "payments": t.payments,
+                "bonus": t.bonus_bps,
+                "ceiling": t.bonus_ceiling,
+                "evidence": card.title[slice(*t.span)],
+                "version": t.version,
+                "source": t.source,
+                "observed": t.observed,
+            }
+            for t in card.terms
+        ],
         "points": round(decision.points, 2),
         "known": decision.known_weight,
         "verify": decision.verify,
@@ -66,12 +87,48 @@ def create_fixture_app(
     reviews: dict[UUID, Review],
     subscription: UUID,
     catalogue: dict[str, Eligible],
+    comparisons: tuple[Listing, ...] = (),
 ) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(
         TrustedHostMiddleware,
         allowed_hosts=["127.0.0.1", "localhost", "testserver", "radar-api"],
     )
+
+    # Freeze this fixture snapshot so preview and receipt hash the same evidence.
+    cutoff = datetime.now(UTC)
+    reports = {}
+    for market in {review.market for review in reviews.values() if review.market}:
+        attempts = compare(list(comparisons), market, cutoff)
+        vacancies = set(attempts[-1].examples)
+        reports[market] = {
+            "market": asdict(market),
+            "attempts": [
+                {
+                    key: value
+                    for key, value in asdict(report).items()
+                    if key not in {"sources", "examples"}
+                }
+                for report in attempts
+            ],
+            "examples": [
+                {
+                    "id": row.vacancy,
+                    "employer": row.employer,
+                    "date": row.observed,
+                    "low": row.term.lower_cents,
+                    "high": row.term.upper_cents,
+                }
+                for row in latest_unambiguous(list(comparisons), cutoff)
+                if row.vacancy in vacancies and row.term
+            ],
+        }
+
+    def render(card: Card) -> dict:
+        item = _card(card)
+        if card.review and card.review.market in reports:
+            item["comparison"] = reports[card.review.market]
+        return item
 
     @app.post("/api/radar")
     def results(
@@ -97,6 +154,7 @@ def create_fixture_app(
                     now=now,
                     max_age=timedelta(days=search.days),
                     direct_only=search.direct,
+                    minimum_eur=search.minimum_eur,
                     subscription=subscription if search.record else None,
                     selected_jobs=frozenset(selection) if selection else None,
                 )
@@ -121,8 +179,8 @@ def create_fixture_app(
                         }
                         for a in alerts
                     ],
-                    "primary": list(map(_card, digest.primary)),
-                    "review": list(map(_card, digest.review)),
+                    "primary": list(map(render, digest.primary)),
+                    "review": list(map(render, digest.review)),
                     "recorded": len(digest.new) if search.record else None,
                 }
                 snapshot = json.dumps(
@@ -131,6 +189,7 @@ def create_fixture_app(
                         search.query,
                         search.days,
                         search.direct,
+                        search.minimum_eur,
                         payload["primary"],
                     ],
                     sort_keys=True,

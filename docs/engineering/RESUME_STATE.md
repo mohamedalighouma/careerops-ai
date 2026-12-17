@@ -1,5 +1,7 @@
 # Resume checkpoint · 2026-12-16 01:10 UTC
 
+#33 · Radar pay baseline tested on verified #86. Await review and checks. Keep #33 open for model evaluation and #35 for competition. No live market estimates.
+
 #9 · Browser demo tested on verified #85. Check independent review and CI before integration. Keep unverified alerts separate. Next reconcile #33 and #35 evidence from the local Radar prototype.
 
 #85 · Seven disputed employer cases verified on PostgreSQL. Check fresh review, CI and main before publishing the local demo.

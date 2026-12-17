@@ -4,6 +4,115 @@ import {createRoot} from "react-dom/client";
 const date = new Intl.DateTimeFormat("en-GB",{dateStyle:"medium",timeStyle:"short",timeZone:"Europe/Paris"});
 const when = value => value ? date.format(new Date(value)) : "Unknown";
 
+const eur=new Intl.NumberFormat("en-IE",{style:"currency",currency:"EUR",minimumFractionDigits:0});
+// Keep edits out of the API, receipts, browser storage and URL.
+// Bound inputs so even 366 days times the rate in cents times 10,000 is safe.
+function cents(value) {
+  if (!/^\d{1,7}(?:[.,]\d{1,2})?$/.test(value)) return NaN;
+  const [whole, fraction=""] = value.split(/[.,]/);
+  return Number(whole)*100 + Number(fraction.padEnd(2,"0"));
+}
+function days(value) {
+  return /^\d{1,3}$/.test(value) && Number(value)<=366 ? Number(value) : NaN;
+}
+const money=n=>eur.format(n/100);
+function Scenario({term}) {
+  const [values,set]=useState({});
+  const {kind,basis,period,fixed,lower,upper,bonus,ceiling}=term;
+  const salary=kind==="salary" && fixed && basis==="gross" && period==="year";
+  const client=kind==="client_budget";
+  if (!salary && !(basis==="ht" && period==="day" && (client || kind==="supplier_rate"))) return null;
+  const initial=String((upper??lower)/100);
+  const {ask=initial,fee="0",method="",available="220",leave="20",gap="0",
+    expenses="0",portage="0",target="100000"}=values;
+  const change=e=>set({...values,[e.target.name]:e.target.value});
+  const field=(name,label,value)=><label>{label}
+    <input autoComplete="off" inputMode="decimal" name={name} value={value} onChange={change}/>
+  </label>;
+  const amount=cents(ask);
+  const difference=amount-upper;
+  const rate=cents(fee);
+  const count=days(available)-days(leave)-days(gap);
+  const turnover=count*amount;
+  const charge=Math.round(turnover*cents(portage)/10000);
+  return <details className="scenario">
+    <summary>{client?"Estimate supplier rate":"Compare my request"}</summary>
+    <p>Private to this page. Illustrative inputs, before taxes and contributions.</p>
+    {field("ask",salary?"Requested fixed gross €/year":client?"Client budget HT €/day":"Requested supplier HT €/day",ask)}
+    {client ? <>
+      <label>Intermediary agreement<select name="method" value={method} onChange={change}>
+        <option value="">Choose basis</option>
+        <option value="margin">Margin on client budget</option>
+        <option value="markup">Markup on supplier rate</option>
+      </select></label>
+      {field("fee","Intermediary %",fee)}
+      <p>{amount>0 && method && rate<10000 ?
+        "Estimated supplier HT/day "+money(Math.round(method==="margin"?
+          amount*(10000-rate)/10000 : amount*10000/(10000+rate))) :
+        "Choose a basis, positive budget and fee below 100%."}</p>
+    </> : <>
+      <p>{!(amount>0)?"Enter a positive amount with up to two decimals.":
+        upper===null?"No disclosed maximum":difference===0?"At disclosed maximum":
+        money(Math.abs(difference))+(difference>0?" above":" below")+" disclosed maximum"}</p>
+      {salary && amount>0 && bonus!==null && <p>Conditional bonus at request · {ceiling?"up to ":""}
+        {money(Math.round(amount*bonus/10000))} · excluded from fixed pay</p>}
+      {!salary && <>
+        {field("available","Annual working days before leave",available)}
+        {field("leave","Holiday days",leave)}
+        {field("gap","Unpaid gap days",gap)}
+        {field("expenses","Annual expenses €",expenses)}
+        {field("portage","Portage % of turnover",portage)}
+        {field("target","Annual turnover target HT €",target)}
+        {amount>0 && count>0 && cents(portage)<10000 && cents(expenses)>=0 && cents(target)>0 ?
+          <p>{count} billable days · turnover HT {money(turnover)} · portage {money(charge)}
+          {" · after fee and expenses "}{money(turnover-charge-cents(expenses))}
+          {" · minimum supplier HT/day for target "}{money(Math.ceil(cents(target)/count))}</p> :
+          <p>Check amounts, positive target, remaining days (1–366) and fee below 100%.</p>}
+      </>}
+    </>}
+    <button type="button" onClick={()=>set({})}>Reset scenario</button>
+  </details>
+}
+
+function Pay({term}){
+  const label={salary:"Salary",supplier_rate:"Supplier rate",client_budget:"Client budget",day_rate:"Day rate · recipient unknown"}[term.kind];
+  const band=term.lower===null?"Up to "+money(term.upper):term.upper===null?"From "+money(term.lower):term.lower===term.upper?money(term.lower):money(term.lower)+" – "+money(term.upper);
+  return <div className="pay">
+    <strong>{label} · {band} / {term.period}</strong>
+    <div>{term.basis?.toUpperCase() ?? "Basis unknown"}{term.fixed?" · fixed":""}{term.payments?" · "+term.payments+" payments":""}
+    {term.bonus!==null && <span> · separate bonus {term.ceiling?"up to ":""}{term.bonus/100}%</span>}</div>
+    <details><summary>Stated pay evidence</summary>
+      <blockquote>{term.evidence}</blockquote>
+      <p>Original posting · observed {when(term.observed)} (Paris time) · {term.version}</p>
+    </details>
+    <Scenario term={term}/>
+  </div>
+}
+
+function Comparison({data}) {
+  const {market,attempts,examples}=data;
+  const unit=market.contract==="CDI"?"fixed gross €/year":"supplier HT €/day";
+  const estimate=attempts.at(-1).estimate;
+  const anchor=React.useId();
+  return <details>
+    <summary>Synthetic comparisons · {unit}</summary>
+    <p>{market.role} · {market.experience} · {market.responsibility} · {market.contract} · {market.remote?"remote":"on site"}</p>
+    {attempts.map((row,i)=><div key={i}>
+      <strong>{i?"Fallback · ":""}{row.area}</strong>
+      <p>{when(row.since)} – {when(row.as_of)} (Paris)</p>
+      <p>{row.disclosed}/{row.total} disclose pay · {row.open_bounds} open bounds · {row.usable} usable · {row.employers} employers</p>
+    </div>)}
+    {estimate ? <p>Median bounds {money(estimate.median_low)} – {money(estimate.median_high)} · {unit}
+      {" · employer-balanced midpoint "}{money(estimate.employer_median)}</p> :
+      <p>Insufficient evidence. Requires 20 usable vacancies across 5 employers.</p>}
+    {!!examples.length && <details>
+      <summary>Comparable fixtures ({examples.length} shown)</summary>
+      {examples.map((row,i)=><a key={i} href={"#"+anchor+i}>Example {i+1} </a>)}
+      {examples.map((row,i)=><p key={i} id={anchor+i}>Vacancy {row.id} · {row.employer} · {when(row.date)} · {money(row.low)} – {money(row.high)} · {unit}</p>)}
+    </details>}
+  </details>
+}
+
 function Card({item,selected,toggle}) {
   const valid=/^https:\/\/jobs\.lever\.co\/[a-zA-Z0-9_-]+\/[a-zA-Z0-9_-]+$/.test(item.url);
   return <article>
@@ -11,7 +120,9 @@ function Card({item,selected,toggle}) {
       <strong>{item.points} / 100 points</strong></div>
     <h2>{item.title}</h2>
     {toggle && <label className="toggle"><input type="checkbox" checked={selected} onChange={toggle} aria-label={"Select "+item.title}/> Include in internal digest</label>}
-    <p>{item.distance===null?"Distance unknown":item.distance+" km from Montpellier"} · {item.direct===null?"Employer type unknown":item.direct?"Direct employer":"Intermediated"} · Pay unknown</p>
+    <p>{item.distance===null?"Distance unknown":item.distance+" km from Montpellier"} · {item.direct===null?"Employer type unknown":item.direct?"Direct employer":"Intermediated"}</p>
+    {item.terms.length?item.terms.map((term,i)=><Pay key={JSON.stringify([i,term])} term={term}/>):<p>Pay unknown</p>}
+    {item.comparison && <Comparison data={item.comparison}/>}
     {item.conflict && <p className="check">Employer evidence disputed · {item.conflict.replaceAll("_"," ")}</p>}
     <div className="tags">{item.skills.map((skill,i)=><span key={i} className={skill.status}>{skill.names.join(" or ")} · {skill.level} · {skill.status}</span>)}</div>
     {!!item.verify.length && <p className="check">Verify {item.verify.join(", ").replaceAll("_"," ")}</p>}
@@ -27,6 +138,7 @@ function Card({item,selected,toggle}) {
 function App(){
   const [query,setQuery]=useState("DevOps");
   const [days,setDays]=useState(7);
+  const [minimum,setMinimum]=useState("");
   const [direct,setDirect]=useState(true);
   const [data,setData]=useState(null);
   const [lane,setLane]=useState("primary");
@@ -37,7 +149,7 @@ function App(){
     if(!record)setSelected([]);
     setBusy(true);setError(false);setData(null);
     try {
-      const res=await fetch("/api/radar",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query,days,direct,record,selected_jobs:record?selected:undefined,preview:record?data.preview:null})});
+      const res=await fetch("/api/radar",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query,days,direct,minimum_eur:minimum?Number(minimum):null,record,selected_jobs:record?selected:undefined,preview:record?data.preview:null})});
       if(res.status===409){setError("Shortlist changed. Search again to review the latest results.");return;}
       if(!res.ok)throw Error();
       const body=await res.json();
@@ -53,6 +165,7 @@ function App(){
       <fieldset disabled={busy}>
       <label className="grow">Search job titles<input required maxLength={256} value={query} onChange={e=>setQuery(e.target.value)}/></label>
       <label>Published within<select value={days} onChange={e=>setDays(Number(e.target.value))}>{[1,7,30,90].map(n=><option key={n} value={n}>{n} {n===1?"day":"days"}</option>)}</select></label>
+      <label>Fixed gross €/year<input type="number" min="1" max="99999999" step="1" placeholder="Minimum" value={minimum} onChange={e=>setMinimum(e.target.value)}/></label>
       <label className="toggle"><input type="checkbox" checked={direct} onChange={e=>setDirect(e.target.checked)}/> Direct only</label>
       <button disabled={!query.trim()}>Search</button>
       </fieldset>

@@ -1,5 +1,15 @@
 # Job Radar fixture demo
 
+### Synthetic comparisons
+
+Expand the comparison below stated pay. Reviewed fixture roles use a frozen sample separate from search results. The demo tries Montpellier within 30 km over 90 then 180 days before widening to Occitanie over 180 days. Only comparable closed bounds from at least 20 distinct vacancies across five employers produce medians. Up to five links navigate to in-page fixture records. Supplier and salary observations stay separate. These figures do not represent the live market.
+
+### Private comparison
+
+Open Compare my request under fixed annual gross or supplier daily HT. The initial request uses the upper endpoint when known, otherwise the lower endpoint. Change it to compare with the disclosed maximum. Conditional bonuses stay separate. Daily billing subtracts holidays and gaps from working days, then portage and yearly expenses from turnover. Target rates round up to cents. Client budgets require an explicit margin or markup basis and never modify supplier calculations. These are illustrative pre-tax figures. Use synthetic values only. Edits live in component memory and reset on unmount or Reset scenario. Closing the disclosure alone retains edits.
+
+Salary examples are synthetic. Set Fixed gross €/year to 56000 to retain the €60,000 annual offer. An overlapping range requires review. Expand Stated pay evidence to inspect the clause. Search Consultant with Direct only disabled to inspect separate supplier and client amounts. No tax conversion or take-home estimate.
+
 From the repository root with Docker Compose and PowerShell installed, run the following command.
 
 ```powershell
