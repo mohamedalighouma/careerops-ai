@@ -1,5 +1,7 @@
 # Roadmap — V1 → V1.5 → V2
 
+#33 · Explicit euro terms, cohort evidence, annual minimum and private synthetic scenarios tested. Quantile model comparisons, calibration, outlier analysis and broader language coverage remain open.
+
 #9 · Local React journey tested with synthetic Lever and Gmail results. Compensation, competition, map and forecast evidence remain open.
 
 #9 · Disputed employer declarations require review and cannot earn receipts.

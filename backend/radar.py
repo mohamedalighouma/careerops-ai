@@ -9,8 +9,10 @@ from uuid import UUID
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 
+from backend.cohorts import Market
 from backend.employers import Poster, resolve_shortlist
 from backend.lexical import iter_hits
+from backend.pay import EuroTerm, annual_floor, extract_euros
 from backend.ranking import Evidence, Match, Vacancy, evaluate, select_matches
 from backend.schema import (
     companies,
@@ -37,6 +39,7 @@ class Review:
     reference: str
     montpellier_km: float | None
     direct: bool | None
+    market: Market | None = None
 
     def __post_init__(self) -> None:
         distance = self.montpellier_km
@@ -65,6 +68,7 @@ class Card:
     first_seen_at: datetime
     review: Review | None
     employer_conflict: str | None
+    terms: tuple[EuroTerm, ...]
 
 
 @dataclass(frozen=True)
@@ -84,6 +88,7 @@ def radar(
     now: datetime,
     max_age: timedelta = timedelta(days=7),
     direct_only: bool = True,
+    minimum_eur: int | None = None,
     subscription: UUID | None = None,
     selected_jobs: frozenset[str] | None = None,
 ) -> Digest:
@@ -100,6 +105,8 @@ def radar(
     matches = []
     counts = {"primary": 0, "review": 0}
     hard = {"location", "freshness"}
+    if minimum_eur is not None:
+        hard.add("salary")
     if direct_only:
         hard.add("employer")
     with closing(iter_hits(conn, query)) as hits:
@@ -120,10 +127,21 @@ def radar(
                 review.direct if review else None
             )
             if conflict and review:
-                review = replace(review, direct=None)
+                review = replace(review, direct=None, market=None)
             if direct_only and (not review or review.direct is not True):
                 continue
+            terms = tuple(
+                extract_euros(
+                    job.title, "euro-v1", poster.posting_url, poster.observed_at
+                )
+            )
             evidence = []
+            if minimum_eur is not None:
+                meets = annual_floor(terms, minimum_eur)
+                if meets is not None:
+                    evidence.append(
+                        Evidence("salary", float(meets), poster.posting_url)
+                    )
             if review and review.montpellier_km is not None:
                 evidence.append(
                     Evidence(
@@ -168,6 +186,7 @@ def radar(
                 job.first_seen_at,
                 review,
                 conflict,
+                terms,
             )
             if counts["primary"] == 100:
                 break

@@ -1,5 +1,7 @@
 # Machine learning for job search and market analysis
 
+The #33 fixture baseline uses euro-v1 clause spans and a frozen comparison sample. See frontend/README.md for scope, minimum counts and scenario arithmetic. A fixed gross annual filter cannot assume payment count, net conversion or client-to-supplier equivalence. Cohort medians describe disclosed synthetic observations only. Inference remains disabled pending independent later-window evaluation.
+
 Proposed engineering design · 2026-12-15 · [Backlog](../../BACKLOG.md) · [Acquisition and capacity](JOB_ACQUISITION_ENGINE.md) · [AI provider boundary](ARCHITECTURE_V1.md#ai-provider-boundary)
 
 ## What the user should get
