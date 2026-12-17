@@ -10,6 +10,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
 
 from backend.cohorts import Market
+from backend.competition import Snapshot
 from backend.employers import Poster, resolve_shortlist
 from backend.lexical import iter_hits
 from backend.pay import EuroTerm, annual_floor, extract_euros
@@ -40,6 +41,7 @@ class Review:
     montpellier_km: float | None
     direct: bool | None
     market: Market | None = None
+    counter: Snapshot | None = None
 
     def __post_init__(self) -> None:
         distance = self.montpellier_km
@@ -127,7 +129,7 @@ def radar(
                 review.direct if review else None
             )
             if conflict and review:
-                review = replace(review, direct=None, market=None)
+                review = replace(review, direct=None, market=None, counter=None)
             if direct_only and (not review or review.direct is not True):
                 continue
             terms = tuple(

@@ -1,5 +1,11 @@
 # Resume checkpoint · 2026-12-16 01:10 UTC
 
+#88 · Ten cross-cohort regressions pass. Require fresh review and checks before publishing regional scopes.
+
+#88 · Corrected denominator and rejected evidence. Verify fresh review and CI before integrating regional scopes.
+
+#35 · Local competition baseline tested against verified #87. Verify review and checks before integration. Keep predictions disabled. Next reconcile #36 regional map fixtures.
+
 #33 · Radar pay baseline tested on verified #86. Await review and checks. Keep #33 open for model evaluation and #35 for competition. No live market estimates.
 
 #9 · Browser demo tested on verified #85. Check independent review and CI before integration. Keep unverified alerts separate. Next reconcile #33 and #35 evidence from the local Radar prototype.

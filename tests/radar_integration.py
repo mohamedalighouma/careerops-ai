@@ -14,6 +14,7 @@ from test_careers import BOARD
 
 from backend.collection.accounting import capture_commits
 from backend.collection.worker import run_batch
+from backend.competition import Scope, Snapshot
 from backend.database import database_url
 from backend.employers import resolve
 from backend.radar import Review, StaleDigest, radar
@@ -188,6 +189,58 @@ def test_regional_digest() -> None:
     with engine.connect() as conn:
         assert not conn.scalar(sa.select(sa.func.count()).select_from(digest_receipts))
     subscription = uuid4()
+    counter = Snapshot(
+        Scope(
+            "demo",
+            "submissions",
+            "completed",
+            "v1",
+            "direct",
+            "complete",
+            "DevOps",
+            "senior",
+            "CDI",
+            False,
+            1,
+        ),
+        BOARD + "/local",
+        str(local_id),
+        "original",
+        str(poster.company_id),
+        "Montpellier",
+        stamp - timedelta(days=1),
+        stamp,
+        stamp,
+        "fixture",
+        10,
+        10,
+    )
+    for sample in (
+        counter,
+        replace(counter, available=stamp + timedelta(days=1)),
+        replace(
+            counter,
+            measured=stamp + timedelta(days=1),
+            available=stamp + timedelta(days=1),
+        ),
+        replace(counter, healthy=False),
+        replace(counter, listing=BOARD + "/wrong"),
+        replace(counter, employer=str(uuid4())),
+        replace(counter, vacancy=str(uuid4())),
+    ):
+        bound = {**reviews, local_id: replace(original, counter=sample)}
+        with TestClient(
+            create_fixture_app(engine, profile, bound, subscription, {})
+        ) as api:
+            response = api.post(
+                "/api/radar",
+                json={"query": "DevOps regional", "days": 7, "direct": True},
+                headers={"X-Fixture": "radar-v1"},
+            )
+            entry = response.json()["primary"][0]
+            assert ("crowding" in entry) == (sample == counter)
+            if sample == counter:
+                assert entry["crowding"]["result"]["competition"] == "unknown"
     with TestClient(
         create_fixture_app(engine, profile, reviews, subscription, {})
     ) as client:

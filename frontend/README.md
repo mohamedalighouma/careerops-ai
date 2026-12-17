@@ -1,5 +1,7 @@
 # Job Radar fixture demo
 
+French competition cards distinguish observed submissions from platform interest. The optional priority toggle moves scores of at least 70 with low observed competition first without hiding other results or changing receipts. Synthetic ratings expire one hour after the checkpoint, checked every ten seconds in the browser.
+
 ### Synthetic comparisons
 
 Expand the comparison below stated pay. Reviewed fixture roles use a frozen sample separate from search results. The demo tries Montpellier within 30 km over 90 then 180 days before widening to Occitanie over 180 days. Only comparable closed bounds from at least 20 distinct vacancies across five employers produce medians. Up to five links navigate to in-page fixture records. Supplier and salary observations stay separate. These figures do not represent the live market.
