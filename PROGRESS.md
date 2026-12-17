@@ -1,5 +1,17 @@
 # Progress and agent handoff
 
+PR #84 outer clause correction. Six bilingual tests failed before masking local notes and passed after. They compare both placements for mandatory wording, experience and alternatives, including offsets. Ruff, pytest -q (360) and reporting (15) passed. No database changes or paid calls. Compute cost unknown. Next fresh independent review and CI.
+
+PR #84 heading scope correction. Reproduced parenthesis and comma failures. Eight bilingual shortlist cases preserve mandatory checks across inline and multiline headings. Ruff, pytest -q (354) and reporting (15) passed. No database changes or paid calls. Compute cost unknown. Next fresh independent review and CI.
+
+PR #84 second correction. Reproduced 7 failures across mixed markers and experience ranges. Ruff, pytest -q (346) and reporting (15) passed after correction. No database changes or paid calls. Compute cost unknown. Next fresh review and CI.
+
+PR #84 review correction. Reproduced five heading and decimal failures and two bilingual shortlist failures. Shared heading markers now preserve mandatory sections. Fractional or ambiguous duration stays unresolved and cannot earn full coverage. Ruff, pytest -q (339) and reporting (15) passed. Database code unchanged. Fresh CI and review required. No paid calls, compute cost unknown.
+
+## 2026-12-17 · #8 Offline matching and PostgreSQL search
+
+Adapted 8088fda on corrected #83. Bound synthetic CV evidence to revision and offsets. Compared literal, bilingual concept and fused retrieval. Ruff check and format, pytest -q (331), reporting unittest discovery (15), Compose pytest (36 core plus 1 lexical), tests.capacity (500k companies), Alembic check and round trips through gh17 and 0011, and tests/fixture_restore.ps1 passed. See docs/OFFLINE_RETRIEVAL.md for migration risk and rollback. No private CVs, model downloads or paid calls. Compute cost unknown. Next independent review and #9 integration.
+
 ## 2026-12-17 · #83 Undated registry evidence
 
 Both employer tests reproduced the hold on 95d2b76 before the fix. Only a company with zero sites may take the standalone fixture path. Tests now reject scheduling and attribution for undated legacy sites until trusted reimport. Ruff check and format, pytest -q (299), reporting unittest (15), shared PostgreSQL suites (36), employer tests (2), migration round trips via gh14 and 0011 and restore (2 with interrupted rollback) passed. tests.capacity matched 150 leases in 487.302 ms. No new migration or provider calls. No additional spend, compute cost unknown. Require fresh review.

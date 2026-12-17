@@ -1,5 +1,15 @@
 # Roadmap — V1 → V1.5 → V2
 
+#8 · Preserve alternative groups and experience constraints across local notes. Await fresh review.
+
+#8 · Parenthetical preferences and new headings inside lists preserve mandatory checks. Await fresh review.
+
+#8 · Mixed markers and ranges now retain mandatory checks. Await fresh review.
+
+#8 · Unresolved durations retain mandatory verification in both languages. Await fresh #84 review.
+
+#8 · Bilingual fixture matching, reviewed CV claims and indexed PostgreSQL title search tested. Next connect #9 and evaluate on independently judged queries.
+
 #7 · Legacy sites require trusted reimport before attribution or scheduling. The no-site fixture path remains separate.
 
 #7 · Current Lever poster evidence and cohort duplicate review tested. Keep declarations separate from verification. Next #8 retrieval and #9 Radar.

@@ -1,5 +1,15 @@
 # Resume checkpoint · 2026-12-16 01:10 UTC
 
+#84 · Six bilingual placement regressions pass. Verify latest head and review before integrating #9.
+
+#84 · Parenthesis and list regressions pass locally. Verify latest head and review before integrating #9.
+
+#84 · Seven mixed-marker and range regressions now pass. Verify latest head before integrating #9.
+
+#84 · Addressed heading, decimal and ambiguous experience findings. Verify fresh review and CI before integration.
+
+#8 · Integrated corrected #83 (main f5baba1, CI 50129288697 and reporter 50129288823 green). Matching and migration 0016 tested locally. Verify independent review and CI before integration, then connect Job Radar #9 with separate unverified digest results.
+
 #83 · Undated-site regression reproduced and corrected. 354 checks passed plus migration and capacity drills. Verify fresh review and main CI before integrating #8. Independent matching work in codex/co-008-matching.
 
 #7 · Based on #82 (a407613). gh17 follows gh14. 299 unit, 15 reporting, 36 shared PostgreSQL, 2 employer and 2 restore checks passed. Next reuse 8088fda for #8 with explicit #80 poster channels. Preserve digest abstention and #75 cf4bb16.
