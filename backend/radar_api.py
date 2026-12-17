@@ -155,6 +155,15 @@ def create_fixture_app(
         if (
             card.review
             and card.review.counter in bands
+            and card.review.workplace in ("france", "remote")
+            and card.review.counter.scope.remote is (card.review.workplace == "remote")
+            and (
+                card.review.counter.area != "Montpellier"
+                or (
+                    card.review.montpellier_km is not None
+                    and card.review.montpellier_km <= 30
+                )
+            )
             and card.review.counter.listing == card.poster.posting_url
             and card.review.counter.vacancy == card.match.decision.key
             and card.review.counter.employer == str(card.poster.company_id)

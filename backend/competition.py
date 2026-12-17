@@ -186,6 +186,8 @@ def compare(
         raise ValueError("Expected UTC checkpoint")
     age = timedelta(hours=hours)
     unknown = [Result(target.area, 0, 0, 0, 0, "invalid or stale counter")]
+    if target.scope.remote and target.area != "France":
+        return unknown
     if not target.published or target.published.utcoffset() != timedelta(0):
         return unknown
     cutoff = target.published + age

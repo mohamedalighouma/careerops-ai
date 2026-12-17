@@ -226,6 +226,37 @@ def test_regional_digest() -> None:
         10,
         10,
     )
+    remote_counter = replace(
+        counter, area="France", scope=replace(counter.scope, remote=True)
+    )
+    for workplace, sample, region, expected in (
+        ("remote", counter, "remote", False),
+        ("remote", counter, "france", False),
+        ("france", remote_counter, "france", False),
+        ("remote", replace(remote_counter, area="Montpellier"), "remote", False),
+        ("remote", remote_counter, "remote", True),
+        ("remote", remote_counter, "france", True),
+    ):
+        bound = {
+            **reviews,
+            local_id: replace(original, workplace=workplace, counter=sample),
+        }
+        with TestClient(
+            create_fixture_app(engine, profile, bound, subscription, {})
+        ) as api:
+            response = api.post(
+                "/api/radar",
+                json={
+                    "query": "regional local",
+                    "days": 7,
+                    "direct": True,
+                    "region": region,
+                },
+                headers={"X-Fixture": "radar-v1"},
+            )
+            (entry,) = response.json()["primary"]
+            assert entry["url"] == BOARD + "/local"
+            assert ("crowding" in entry) == expected
     for sample in (
         counter,
         replace(counter, available=stamp + timedelta(days=1)),

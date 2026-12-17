@@ -1,5 +1,7 @@
 # Resume checkpoint · 2026-12-16 01:10 UTC
 
+#89 · Remote and on-site mismatches reproduced and corrected. Verify fresh review and CI before reconciling map layers.
+
 #9 · Verified #88 post-merge CI and dashboard refresh. Check regional review and CI before integrating the local #36 trial.
 
 #88 · Ten cross-cohort regressions pass. Require fresh review and checks before publishing regional scopes.
