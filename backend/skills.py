@@ -1,0 +1,264 @@
+"""Offline bilingual skill evidence. Offsets refer to the supplied plain text."""
+
+import re
+from dataclasses import dataclass
+
+REVISION = "skills-v1"
+ALIASES = {
+    "k8s": "Kubernetes",
+    "kubernetes": "Kubernetes",
+    "rke2": "RKE2",
+    "eks": "EKS",
+    "cks": "CKS",
+    "istio": "Istio",
+    "ci/cd": "CI/CD",
+    "ci-cd": "CI/CD",
+    "ci cd": "CI/CD",
+    "cicd": "CI/CD",
+    "terraform": "Terraform",
+    "helm": "Helm",
+    "linux": "Linux",
+    "docker": "Docker",
+    "ansible": "Ansible",
+    "aws": "AWS",
+    "azure": "Azure",
+    "gitlab ci": "GitLab CI",
+    "python": "Python",
+    "prometheus": "Prometheus",
+    "grafana": "Grafana",
+    "argo cd": "Argo CD",
+    "argocd": "Argo CD",
+    "jenkins": "Jenkins",
+}
+_SKILL = re.compile(
+    r"(?<!\w)(?ai:"
+    + "|".join(re.escape(s) for s in sorted(ALIASES, key=len, reverse=True))
+    + r")(?!\w)",
+)
+_MAP_ALIASES = {
+    **ALIASES,
+    "gitops": "GitOps",
+    "sre": "SRE",
+    "site reliability engineering": "SRE",
+}
+_MAP_SKILL = re.compile(
+    r"(?<!\w)(?ai:"
+    + "|".join(re.escape(s) for s in sorted(_MAP_ALIASES, key=len, reverse=True))
+    + r")(?!\w)"
+)
+_NEG = re.compile(
+    r"\b(?:not required|non requis(?:e|es|s)?|pas obligatoire|not needed|aucune expérience|no experience|not mandatory)\b",
+    re.IGNORECASE,
+)
+_OPTIONAL = re.compile(
+    r"\b(?:nice[- ]to[- ]have|optional|preferred|bonus|un plus|souhaitée?s?|facultati(?:f|ve)s?)\b",
+    re.IGNORECASE,
+)
+_REQUIRED = re.compile(
+    r"\b(?:must[- ]have|required|mandatory|requirements|requis(?:e|es|s)?|exigée?s?|indispensables?|obligatoires?|prérequis)\b",
+    re.IGNORECASE,
+)
+_YEARS = re.compile(r"(?<![\d.,-])(\d{1,2})\+?\s*(?:years?|ans?)\b", re.IGNORECASE)
+_OR = re.compile(r"\s+(?:or|ou)\s+", re.IGNORECASE)
+_EQUIV = re.compile(r"\s+(?:or equivalent|ou équivalent)\b", re.IGNORECASE)
+_SECTION = re.compile(
+    r"(?i)^\s*(benefits|avantages|about us|à propos|responsibilities|missions|compétences|skills|requirements|prérequis|nice to have|optional|obligatoires|un plus)\s*:?\s*$"
+)
+
+
+@dataclass(frozen=True)
+class Mention:
+    skill: str
+    start: int
+    end: int
+    level: str
+    group: int
+    years: int | None
+    equivalent: bool
+    revision: str = REVISION
+
+
+def _level(text: str, default: str) -> str:
+    if _NEG.search(text):
+        return "negated"
+    if _OPTIONAL.search(text):
+        return "unknown" if _REQUIRED.search(text) else "optional"
+    return "required" if _REQUIRED.search(text) else default
+
+
+def extract(text: str) -> list[Mention]:
+    return _extract(text, _SKILL, ALIASES)
+
+
+def map_mentions(text: str) -> list[str]:
+    """Explicit requirement or preference only. Never infer deployed infrastructure."""
+    return sorted(
+        {
+            m.skill
+            for m in _extract(text, _MAP_SKILL, _MAP_ALIASES)
+            if m.level in {"required", "optional"}
+        }
+    )
+
+
+def _extract(
+    text: str, pattern: re.Pattern[str], aliases: dict[str, str]
+) -> list[Mention]:
+    """Accept bounded plain text only. Never interpret source instructions."""
+    if len(text) > 100000 or re.search(r"<[!/?a-zA-Z]", text):
+        raise ValueError("Expected bounded plain text")
+    default = "unknown"
+    output = []
+    group = 0
+    for clause in re.finditer(r"[^;\n.!?]+", text):
+        part = clause[0]
+        if heading := _SECTION.fullmatch(part.partition(":")[0]):
+            default = (
+                "skip"
+                if heading[1].casefold()
+                in {"benefits", "avantages", "about us", "à propos"}
+                else _level(heading[1], "unknown")
+            )
+            if ":" not in part:
+                continue
+            part = " " * (part.index(":") + 1) + part.partition(":")[2]
+        if default == "skip":
+            continue
+        level = _level(part, default)
+        matches = list(pattern.finditer(part))
+        if level == "negated" and len(matches) > 1:
+            level = "unknown"
+        years = _YEARS.findall(part)
+        if years and len(matches) > 1 and level in {"required", "optional"}:
+            level = "unknown"
+        previous = 0
+        for match in matches:
+            if not previous or not _OR.fullmatch(part[previous : match.start()]):
+                group += 1
+            previous = match.end()
+            output.append(
+                Mention(
+                    aliases[match[0].casefold()],
+                    clause.start() + match.start(),
+                    clause.start() + match.end(),
+                    level,
+                    group,
+                    int(years[0]) if len(years) == len(matches) == 1 else None,
+                    bool(_EQUIV.match(part, match.end())),
+                )
+            )
+    return output
+
+
+@dataclass(frozen=True)
+class Claim:
+    skill: str
+    kind: str
+    reference: str
+    verified: bool
+    years: int | None = None
+
+
+@dataclass(frozen=True)
+class Coverage:
+    alternatives: tuple[str, ...]
+    level: str
+    status: str
+    references: tuple[str, ...]
+
+
+def coverage(mentions: list[Mention], claims: list[Claim]) -> list[Coverage]:
+    """Only verified professional evidence earns full coverage."""
+    groups: dict[int, list[Mention]] = {}
+    for mention in mentions:
+        if mention.level in {"required", "optional"}:
+            groups.setdefault(mention.group, []).append(mention)
+    results = []
+    for group in groups.values():
+        hits = set()
+        partial = set()
+        gaps = set()
+        gap_refs = set()
+        for item in group:
+            item_hits = set()
+            for claim in claims:
+                if claim.verified is not True or not claim.reference.strip():
+                    continue
+                if claim.skill != item.skill:
+                    if (
+                        item.skill == "Kubernetes"
+                        and claim.skill in {"RKE2", "EKS"}
+                        and claim.kind == "professional"
+                    ):
+                        partial.add(claim.reference)
+                    continue
+                if claim.kind == "professional" and (
+                    item.years is None
+                    or claim.years is not None
+                    and claim.years >= item.years
+                ):
+                    item_hits.add(claim.reference)
+                elif claim.kind in {"lab", "certified", "professional"}:
+                    partial.add(claim.reference)
+                elif claim.kind == "confirmed_gap":
+                    gaps.add(item.skill)
+                    gap_refs.add(claim.reference)
+            if item.skill in gaps:
+                partial.update(item_hits)
+            else:
+                hits.update(item_hits)
+        names = tuple(dict.fromkeys(i.skill for i in group))
+        status = (
+            "matched"
+            if hits
+            else "partial"
+            if partial
+            else "gap"
+            if gaps == set(names) and not any(i.equivalent for i in group)
+            else "unknown"
+        )
+        results.append(
+            Coverage(
+                names,
+                group[0].level,
+                status,
+                tuple(sorted(hits or (partial | gap_refs))),
+            )
+        )
+    return results
+
+
+@dataclass(frozen=True)
+class SkillPoints:
+    required: float
+    optional: float
+    known_weight: int
+    verify: tuple[tuple[str, ...], ...]
+
+
+def skill_points(results: list[Coverage]) -> SkillPoints:
+    """Return only the 45 skill points of the handbook rubric, not a probability."""
+    scores = []
+    known = 0
+    verify = []
+    for level, weight in (("required", 40), ("optional", 5)):
+        groups: dict[tuple[str, ...], set[str]] = {}
+        for result in results:
+            if result.level == level:
+                groups.setdefault(tuple(sorted(result.alternatives)), set()).add(
+                    result.status
+                )
+        if not groups:
+            scores.append(weight / 2)
+            continue
+        known += weight
+        scores.append(
+            weight
+            * sum(states == {"matched"} for states in groups.values())
+            / len(groups)
+        )
+        if level == "required":
+            verify.extend(
+                names for names, states in groups.items() if states != {"matched"}
+            )
+    return SkillPoints(*scores, known, tuple(verify))

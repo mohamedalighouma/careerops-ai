@@ -75,6 +75,13 @@ jobs:
           docker compose exec -T postgres createdb -U careerops fixture_owners
           docker compose run --rm --no-deps -e POSTGRES_DB=fixture_owners migrate alembic upgrade head
           docker compose run --rm --no-deps -e POSTGRES_PASSWORD -e POSTGRES_HOST=postgres -e POSTGRES_DB=fixture_owners -e POSTGRES_USER=careerops checks python -m pytest -q -p no:cacheprovider tests/employers_integration.py
+
+      - name: Verify lexical retrieval on an isolated database
+        run: |
+          docker compose exec -T postgres createdb -U careerops fixture_lexical
+          docker compose run --rm --no-deps -e POSTGRES_DB=fixture_lexical migrate alembic upgrade head
+          docker compose run --rm --no-deps -e POSTGRES_PASSWORD -e POSTGRES_HOST=postgres -e POSTGRES_DB=fixture_lexical -e POSTGRES_USER=careerops checks python -m pytest -q -p no:cacheprovider tests/lexical_integration.py
+
       - name: Verify Lever checkpoints with Greenhouse receipts
         run: |
           docker compose exec -T postgres createdb -U careerops fixture_mixed

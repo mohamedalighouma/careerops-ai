@@ -1,5 +1,7 @@
 # Roadmap — V1 → V1.5 → V2
 
+#8 · Bilingual fixture matching, reviewed CV claims and indexed PostgreSQL title search tested. Next connect #9 and evaluate on independently judged queries.
+
 #7 · Legacy sites require trusted reimport before attribution or scheduling. The no-site fixture path remains separate.
 
 #7 · Current Lever poster evidence and cohort duplicate review tested. Keep declarations separate from verification. Next #8 retrieval and #9 Radar.

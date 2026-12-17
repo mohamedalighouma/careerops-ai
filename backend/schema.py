@@ -1,6 +1,7 @@
 """PostgreSQL tables shared by persistence and Alembic autogeneration."""
 
 import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql
 
 metadata = sa.MetaData()
 
@@ -90,6 +91,12 @@ jobs = sa.Table(
     ),
     sa.CheckConstraint("match_score BETWEEN 0 AND 100", name="ck_match_score"),
 )
+
+title_vector = postgresql.to_tsvector(
+    sa.text("'simple'::regconfig"),
+    sa.func.normalize_title_v1(jobs.c.title),
+)
+sa.Index("ix_jobs_title_lexical", title_vector, postgresql_using="gin")
 
 job_sources = sa.Table(
     "job_sources",

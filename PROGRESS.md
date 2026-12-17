@@ -1,5 +1,9 @@
 # Progress and agent handoff
 
+## 2026-12-17 · #8 Offline matching and PostgreSQL search
+
+Adapted 8088fda on corrected #83. Bound synthetic CV evidence to revision and offsets. Compared literal, bilingual concept and fused retrieval. Ruff check and format, pytest -q (331), reporting unittest discovery (15), Compose pytest (36 core plus 1 lexical), tests.capacity (500k companies), Alembic check and round trips through gh17 and 0011, and tests/fixture_restore.ps1 passed. See docs/OFFLINE_RETRIEVAL.md for migration risk and rollback. No private CVs, model downloads or paid calls. Compute cost unknown. Next independent review and #9 integration.
+
 ## 2026-12-17 · #83 Undated registry evidence
 
 Both employer tests reproduced the hold on 95d2b76 before the fix. Only a company with zero sites may take the standalone fixture path. Tests now reject scheduling and attribution for undated legacy sites until trusted reimport. Ruff check and format, pytest -q (299), reporting unittest (15), shared PostgreSQL suites (36), employer tests (2), migration round trips via gh14 and 0011 and restore (2 with interrupted rollback) passed. tests.capacity matched 150 leases in 487.302 ms. No new migration or provider calls. No additional spend, compute cost unknown. Require fresh review.
