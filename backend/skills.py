@@ -62,7 +62,11 @@ _YEARS = re.compile(r"(?<![\d.,-])(\d{1,2})\+?\s*(?:years?|ans?)\b", re.IGNORECA
 _OR = re.compile(r"\s+(?:or|ou)\s+", re.IGNORECASE)
 _EQUIV = re.compile(r"\s+(?:or equivalent|ou équivalent)\b", re.IGNORECASE)
 _SECTION = re.compile(
-    r"(?i)^\s*(benefits|avantages|about us|à propos|responsibilities|missions|compétences|skills|requirements|prérequis|nice to have|optional|obligatoires|un plus)\s*:?\s*$"
+    r"(?i)^\s*(benefits|avantages|about us|à propos|responsibilities|missions|compétences|skills|"
+    + _REQUIRED.pattern
+    + "|"
+    + _OPTIONAL.pattern
+    + r")\s*:?\s*$"
 )
 
 
@@ -76,6 +80,7 @@ class Mention:
     years: int | None
     equivalent: bool
     revision: str = REVISION
+    unresolved_duration: bool = False
 
 
 def _level(text: str, default: str) -> str:
@@ -110,7 +115,7 @@ def _extract(
     default = "unknown"
     output = []
     group = 0
-    for clause in re.finditer(r"[^;\n.!?]+", text):
+    for clause in re.finditer(r"(?:[^;\n.!?]|(?<=\d)\.(?=\d))+", text):
         part = clause[0]
         if heading := _SECTION.fullmatch(part.partition(":")[0]):
             default = (
@@ -129,8 +134,10 @@ def _extract(
         if level == "negated" and len(matches) > 1:
             level = "unknown"
         years = _YEARS.findall(part)
-        if years and len(matches) > 1 and level in {"required", "optional"}:
-            level = "unknown"
+        unresolved = bool(
+            (years and (len(years) != 1 or len(matches) != 1))
+            or re.search(r"\d[.,]\d+\+?\s*(?:years?|ans?)\b", part, re.IGNORECASE)
+        )
         previous = 0
         for match in matches:
             if not previous or not _OR.fullmatch(part[previous : match.start()]):
@@ -143,8 +150,9 @@ def _extract(
                     clause.start() + match.end(),
                     level,
                     group,
-                    int(years[0]) if len(years) == len(matches) == 1 else None,
+                    int(years[0]) if years and not unresolved else None,
                     bool(_EQUIV.match(part, match.end())),
+                    unresolved_duration=unresolved,
                 )
             )
     return output
@@ -192,10 +200,14 @@ def coverage(mentions: list[Mention], claims: list[Claim]) -> list[Coverage]:
                     ):
                         partial.add(claim.reference)
                     continue
-                if claim.kind == "professional" and (
-                    item.years is None
-                    or claim.years is not None
-                    and claim.years >= item.years
+                if (
+                    claim.kind == "professional"
+                    and not item.unresolved_duration
+                    and (
+                        item.years is None
+                        or claim.years is not None
+                        and claim.years >= item.years
+                    )
                 ):
                     item_hits.add(claim.reference)
                 elif claim.kind in {"lab", "certified", "professional"}:

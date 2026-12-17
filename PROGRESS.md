@@ -1,5 +1,7 @@
 # Progress and agent handoff
 
+PR #84 review correction. Reproduced five heading and decimal failures and two bilingual shortlist failures. Shared heading markers now preserve mandatory sections. Fractional or ambiguous duration stays unresolved and cannot earn full coverage. Ruff, pytest -q (339) and reporting (15) passed. Database code unchanged. Fresh CI and review required. No paid calls, compute cost unknown.
+
 ## 2026-12-17 · #8 Offline matching and PostgreSQL search
 
 Adapted 8088fda on corrected #83. Bound synthetic CV evidence to revision and offsets. Compared literal, bilingual concept and fused retrieval. Ruff check and format, pytest -q (331), reporting unittest discovery (15), Compose pytest (36 core plus 1 lexical), tests.capacity (500k companies), Alembic check and round trips through gh17 and 0011, and tests/fixture_restore.ps1 passed. See docs/OFFLINE_RETRIEVAL.md for migration risk and rollback. No private CVs, model downloads or paid calls. Compute cost unknown. Next independent review and #9 integration.

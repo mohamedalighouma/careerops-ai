@@ -1,5 +1,7 @@
 # Offline vacancy retrieval
 
+Fractional durations and durations with ambiguous skill scope require manual verification. Professional experience alone cannot satisfy them.
+
 Use match_profile for the bounded synthetic comparison. Supply trusted reviewer
 decisions with SHA-256 of the UTF-8 CV revision, exact character offsets,
 skill, evidence kind and approval. The reviewer owns experience type and

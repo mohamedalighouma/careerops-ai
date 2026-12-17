@@ -101,7 +101,8 @@ def test_conflicting_verified_claims_require_review() -> None:
     assert skill_points([result]).required == 0
     assert not extract("AWSé")
     assert all(
-        m.level == "unknown" for m in extract("3 years Docker and Python required")
+        m.level == "required" and m.unresolved_duration
+        for m in extract("3 years Docker and Python required")
     )
 
 
@@ -113,3 +114,20 @@ def test_map_mentions_do_not_extend_ranking_or_infer_stack():
     assert [m.skill for m in extract(text)] == ["Kubernetes", "RKE2", "CI/CD"]
     assert map_mentions("GitOps not required; SRE; Benefits: Kubernetes") == []
     assert map_mentions("Required: RKE2") == ["RKE2"]
+
+
+@pytest.mark.parametrize("heading", ["Required", "Must have", "Requis", "Must-have"])
+def test_required_section_until_next_heading(heading: str) -> None:
+    text = f"{heading}:\nKubernetes\nDocker\nPreferred:\nHelm"
+    assert [m.level for m in extract(text)] == ["required", "required", "optional"]
+
+
+@pytest.mark.parametrize("duration", ["1.5 years", "1,5 ans"])
+def test_fractional_duration_is_not_an_integer(duration: str) -> None:
+    text = f"Requirements:\n{duration} Kubernetes. Docker preferred."
+    first, second = extract(text)
+    assert (
+        first.level == "required" and first.years is None and first.unresolved_duration
+    )
+    assert text[first.start : first.end] == "Kubernetes"
+    assert second.level == "optional"

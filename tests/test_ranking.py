@@ -138,3 +138,24 @@ def test_bad_markup_cannot_abort_other_results() -> None:
     result = shortlist({"a": BASE, "b": unsafe}, PROFILE, ["b", "a"])
     assert [r.decision.key for r in result.primary] == ["a"]
     assert result.excluded[0].conflicts == ("unsupported source text",)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Required: Kubernetes; 3 years Docker and Python required",
+        "Requis : Kubernetes ; 3 ans de Docker et Python obligatoires",
+    ],
+)
+def test_ambiguous_duration_preserves_mandatory_checks(text: str) -> None:
+    job = replace(BASE, text=text, evidence=BASE.evidence[:1])
+    for claims in (
+        PROFILE[:1],
+        PROFILE
+        + [Claim(s, "professional", "fixture", True, 4) for s in ("Docker", "Python")],
+    ):
+        result = shortlist({"a": job}, claims, ["a"])
+        assert not result.primary
+        decision = result.review[0].decision
+        assert {"Docker", "Python"} <= set(decision.verify)
+        assert decision.points == pytest.approx(53.33, abs=0.01)

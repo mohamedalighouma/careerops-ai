@@ -1,5 +1,7 @@
 # Resume checkpoint · 2026-12-16 01:10 UTC
 
+#84 · Addressed heading, decimal and ambiguous experience findings. Verify fresh review and CI before integration.
+
 #8 · Integrated corrected #83 (main f5baba1, CI 50129288697 and reporter 50129288823 green). Matching and migration 0016 tested locally. Verify independent review and CI before integration, then connect Job Radar #9 with separate unverified digest results.
 
 #83 · Undated-site regression reproduced and corrected. 354 checks passed plus migration and capacity drills. Verify fresh review and main CI before integrating #8. Independent matching work in codex/co-008-matching.
