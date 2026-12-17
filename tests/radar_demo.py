@@ -1,5 +1,6 @@
 """Disposable synthetic demo only. Never load a populated database."""
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
@@ -14,6 +15,7 @@ from backend.collection import digest_store as ds
 from backend.collection.accounting import capture_commits
 from backend.collection.digest import LABEL
 from backend.collection.worker import run_batch
+from backend.competition import Scope, Snapshot
 from backend.database import database_url
 from backend.employers import resolve
 from backend.pay import extract_euros
@@ -60,6 +62,42 @@ def demo() -> FastAPI:
         conn.execute(scan_queue.update().values(due_at=sa.func.now()))
         conn.execute(scan_quotas.update().values(requests=6, credits=6))
     now = datetime.now(UTC)
+    now = now.replace(microsecond=now.microsecond // 1000 * 1000)
+
+    def counter(index: int, hours: int, metric: str) -> Snapshot:
+        measured = now - timedelta(days=index)
+        value = 10 if index == 0 or 7 <= index <= 10 else 5 if index <= 6 else 20
+        return Snapshot(
+            Scope(
+                "Démo",
+                metric,
+                "cumulative",
+                "v1",
+                "direct",
+                "complete",
+                "DevOps",
+                "senior",
+                "CDI",
+                False,
+                1,
+            ),
+            str(index),
+            str(index),
+            "original",
+            str(index % 5),
+            "Montpellier",
+            measured - timedelta(hours=hours),
+            measured,
+            measured,
+            "fixture",
+            value,
+            value,
+        )
+
+    metrics = {"0": (24, "submissions"), "1": (72, "clicks")}
+    history = tuple(
+        counter(i, *args) for args in metrics.values() for i in range(1, 41)
+    )
     examples = [
         (
             "DevOps Engineer · Montpellier | Required: Kubernetes, Linux; CDI 50–55 k€ brut annuel fixe + jusqu’à 10% variable",
@@ -110,6 +148,14 @@ def demo() -> FastAPI:
                 row.content_hash,
                 "demo",
                 *examples[int(row.external_id)][1:3],
+                counter=replace(
+                    counter(0, *metrics[row.external_id]),
+                    listing=row.url,
+                    vacancy=str(row.job_id),
+                    employer=str(owner.company_id),
+                )
+                if row.external_id in metrics
+                else None,
                 market={"0": CDI, "1": CDI, "2": SUPPLIER}.get(row.external_id),
             )
             for row in conn.execute(
@@ -128,19 +174,19 @@ def demo() -> FastAPI:
             1, (ds.Message(frozenset({LABEL}), lambda: f'<a href="{url}">fixture</a>'),)
         )
 
-    def history(cursor: int, label: str, limit: int) -> ds.Window:
+    def digest_history(cursor: int, label: str, limit: int) -> ds.Window:
         raise RuntimeError("Demo requires an empty database")
 
     ds.sync(
         engine,
         now,
         1,
-        history,
+        digest_history,
         initial,
         frozenset({"feed"}),
         catalogue,
         enable_fixtures=True,
     )
     return create_fixture_app(
-        engine, profile, reviews, UUID(int=1), catalogue, sample(now)
+        engine, profile, reviews, UUID(int=1), catalogue, sample(now), history
     )

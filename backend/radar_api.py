@@ -13,6 +13,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from backend.cohorts import Listing, compare, latest_unambiguous
 from backend.collection.digest_store import Eligible
+from backend.competition import Snapshot
+from backend.competition import compare as crowding
 from backend.digest_review import radar_alerts
 from backend.radar import Card, Review, StaleDigest, radar
 from backend.skills import Claim
@@ -88,6 +90,7 @@ def create_fixture_app(
     subscription: UUID,
     catalogue: dict[str, Eligible],
     comparisons: tuple[Listing, ...] = (),
+    history: tuple[Snapshot, ...] = (),
 ) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(
@@ -124,10 +127,37 @@ def create_fixture_app(
             ],
         }
 
+    bands = {}
+    for review in reviews.values():
+        counter = review.counter
+        if counter and counter.published and counter.published <= cutoff:
+            hours = int((cutoff - counter.published).total_seconds() // 3600)
+            if hours in (24, 72, 168):
+                bands[counter] = {
+                    "hours": hours,
+                    "low": counter.low,
+                    "high": counter.high,
+                    "expires": counter.published + timedelta(hours=hours + 1),
+                    "measured": counter.measured,
+                    "scope": asdict(counter.scope),
+                    "result": asdict(crowding(counter, history, hours, cutoff)[-1]),
+                }
+
     def render(card: Card) -> dict:
         item = _card(card)
         if card.review and card.review.market in reports:
             item["comparison"] = reports[card.review.market]
+        if (
+            card.review
+            and card.review.counter in bands
+            and card.review.counter.listing == card.poster.posting_url
+            and card.review.counter.vacancy == card.match.decision.key
+            and card.review.counter.employer == str(card.poster.company_id)
+            and card.posted_at == card.review.counter.published
+        ):
+            band = bands[card.review.counter]
+            if datetime.now(UTC) < band["expires"]:
+                item["crowding"] = band
         return item
 
     @app.post("/api/radar")

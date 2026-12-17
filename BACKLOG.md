@@ -1,5 +1,7 @@
 # Prioritized backlog
 
+#35 · Review the offline aggregate checkpoint baseline. Retain France-wide navigation, persistent authorized ingestion, employer-held-out temporal evaluation and drift gates as outstanding work.
+
 **V1 requires working Big Data and machine learning.** Follow the [V1 release checklist](https://github.com/mohamedalighouma/careerops-ai/issues/40). V1.5 and V2 may change infrastructure after V1 delivers the features. Preserve separate live access, model validation, spending and deployment gates.
 
 GitHub Issues are the execution queue; keep this document aligned with them. The [execution plan](docs/engineering/EXECUTION_PLAN.md) proposes early discovery and V1 → V2 sequencing; reconcile priority/dependencies through reviewed issue changes before expanding scope. P0 = immediate, P1 = next, P2 = later.

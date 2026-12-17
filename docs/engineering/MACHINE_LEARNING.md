@@ -1,5 +1,11 @@
 # Machine learning for job search and market analysis
 
+## Observed competition and interest (#35)
+
+Accept at most 10,000 synthetic history records per comparison. Match channel, counter definition and revision, role, seniority, contract, remote eligibility, seat count and repost status. Compare 24, 72 and 168 hours from publication using only observations measured within the preceding hour and available by the checkpoint. A rating expires one hour later. Keep submissions separate from views, starts and clicks. Exclude ambiguous vacancy histories. No applicant identities or personal probabilities.
+
+Try the previous 90 then 180 days in the target area. Montpellier can widen to Occitanie. Keep France separate. Require 30 usable vacancies across five employers. Compute 100 times the count below plus half the ties, divided by usable vacancies. Ranks below 25 are low, above 75 high, otherwise moderate. If bounds, missing counters or removing one employer could change the band, abstain. Usable coverage counts comparable observations, not just disclosed numbers. Thresholds are provisional. No forecast until permitted later-period labels, grouped reposts, held-out employers and false-low, calibration and drift evaluation are available.
+
 The #33 fixture baseline uses euro-v1 clause spans and a frozen comparison sample. See frontend/README.md for scope, minimum counts and scenario arithmetic. A fixed gross annual filter cannot assume payment count, net conversion or client-to-supplier equivalence. Cohort medians describe disclosed synthetic observations only. Inference remains disabled pending independent later-window evaluation.
 
 Proposed engineering design · 2026-12-15 · [Backlog](../../BACKLOG.md) · [Acquisition and capacity](JOB_ACQUISITION_ENGINE.md) · [AI provider boundary](ARCHITECTURE_V1.md#ai-provider-boundary)

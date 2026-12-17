@@ -113,6 +113,26 @@ function Comparison({data}) {
   </details>
 }
 
+function Crowding({data}) {
+  if(!data) return <p>Concurrence observée · indéterminée (aucune mesure comparable)</p>;
+  const {result:r,scope,hours,measured}=data;
+  const labels={unknown:"indéterminée",low:"faible",moderate:"modérée",high:"forte"};
+  const metric={submissions:"candidatures envoyées",unique_completed:"candidats uniques",clicks:"clics",starts:"débuts",views:"vues",uncertain:"compteur incertain"};
+  return <div lang="fr">
+    <strong>Concurrence observée · {labels[r.competition]}</strong>
+    <p>Intérêt sur la plateforme · {labels[r.interest]}</p>
+    <details><summary>{scope.platform} · {metric[scope.metric]} à {hours} h · {when(measured)} (Paris)</summary>
+      <p>Compteur · {r.reason==="invalid or stale counter" || data.low==null?"indisponible":data.high==null?data.low+"+":data.low===data.high?data.low:data.low+" – "+data.high}</p>
+      <p>{scope.family} · {scope.seniority} · {scope.contract} · {scope.seats} poste(s) · {scope.version}</p>
+      <p>{r.area} · {r.days} jours · {r.usable}/{r.population} exploitables · {r.employers} employeurs</p>
+      {r.population>0 && <p>Couverture exploitable · {Math.round(100*r.usable/r.population)} %</p>}
+      <p>Qualité des données · {r.reason==="matched"?"seuil atteint":r.reason==="unstable cohort"?"comparaison instable":"insuffisante"}
+        {r.percentiles && " · rang centile "+r.percentiles.map(x=>Number(x.toFixed(1))).join(" – ")}</p>
+      {r.sensitivity && <p>Sensibilité aux données manquantes et au retrait d’un employeur · {r.sensitivity.map(x=>Number(x.toFixed(1))).join(" – ")} centiles</p>}
+    </details>
+  </div>
+}
+
 function Card({item,selected,toggle}) {
   const valid=/^https:\/\/jobs\.lever\.co\/[a-zA-Z0-9_-]+\/[a-zA-Z0-9_-]+$/.test(item.url);
   return <article>
@@ -124,18 +144,19 @@ function Card({item,selected,toggle}) {
     {item.terms.length?item.terms.map((term,i)=><Pay key={JSON.stringify([i,term])} term={term}/>):<p>Pay unknown</p>}
     {item.comparison && <Comparison data={item.comparison}/>}
     {item.conflict && <p className="check">Employer evidence disputed · {item.conflict.replaceAll("_"," ")}</p>}
+    <Crowding data={item.crowding}/>
     <div className="tags">{item.skills.map((skill,i)=><span key={i} className={skill.status}>{skill.names.join(" or ")} · {skill.level} · {skill.status}</span>)}</div>
     {!!item.verify.length && <p className="check">Verify {item.verify.join(", ").replaceAll("_"," ")}</p>}
     <details><summary>Score and evidence · {item.known}/100 known weight</summary>
       <dl>{item.breakdown.map(b=><div key={b.field}><dt>{b.field.replaceAll("_"," ")}</dt><dd>{b.points}/{b.weight}{!b.known && " · unknown"}</dd></div>)}</dl>
       <p>Published {when(item.published)} · First seen {when(item.firstSeen)} · Observed {when(item.checked)} (Paris time)</p>
-      <p>Competition, exact location and hiring forecast unknown.</p>
+      <p>Exact location and hiring forecast unknown.</p>
     </details>
     {valid && <a href={item.url} target="_blank" rel="noopener noreferrer">Original posting ↗</a>}
   </article>
 }
 
-function App(){
+function App(){ const [prioritize,setPrioritize]=useState(false);
   const [query,setQuery]=useState("DevOps");
   const [days,setDays]=useState(7);
   const [minimum,setMinimum]=useState("");
@@ -158,6 +179,11 @@ function App(){
     finally {setBusy(false);}
   }
   useEffect(()=>{load()},[]);
+  const [now,setNow]=useState(Date.now);
+  useEffect(()=>{
+    const timer=setInterval(()=>setNow(Date.now()),10000);
+    return ()=>clearInterval(timer);
+  },[]);
   return <>
     <header><b><span className="mark">◎</span> CareerOps AI</b><span className="badge">Synthetic fixtures · No delivery</span></header>
     <section><small>MONTPELLIER &nbsp; / &nbsp; 30 KM</small><h1>Job Radar</h1>
@@ -176,7 +202,11 @@ function App(){
       <nav aria-label="Results">{(direct?["primary","review"]:["primary","review","alerts"]).map(k=><button key={k} aria-pressed={lane===k} onClick={()=>setLane(k)}>{k==="primary"?"Shortlist":k==="review"?"Needs review":"Unverified alerts"} ({data[k].length})</button>)}
       <button className="record" disabled={lane!=="primary"||!selected.length} onClick={()=>load(true)}>Record selected</button></nav>
       {data.recorded!==null && <p role="status">New internal receipts · {data.recorded}. Nothing sent.</p>}
-      {data[lane].map(item=>lane==="alerts"?<article key={item.id}>
+      <label className="toggle"><input type="checkbox" checked={prioritize} onChange={e=>setPrioritize(e.target.checked)}/>Prioriser les scores ≥ 70 avec faible concurrence</label>
+      {data[lane].map(item=>item.crowding && Date.parse(item.crowding.expires)<=now ? {...item,crowding:null} : item).sort((a,b)=>{
+        const preferred=item=>Number(item.points>=70 && item.crowding?.result.competition==="low");
+        return prioritize?preferred(b)-preferred(a):0;
+      }).map(item=>lane==="alerts"?<article key={item.id}>
         <span className="company">Gmail fixture · Publisher {item.publisher}</span>
         <h2>{item.title}</h2><p>Montpellier · Employer unverified · Publication date unknown</p>
         <p>Observed {when(item.observed)} (Paris time). Alerts use the observation window and cannot be recorded.</p>
