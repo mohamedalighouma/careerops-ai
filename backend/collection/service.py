@@ -4,7 +4,7 @@ import hashlib
 import json
 from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import insert
@@ -14,6 +14,7 @@ from backend.collection.ashby import Ashby
 from backend.collection.greenhouse import Greenhouse
 from backend.collection.lever import Lever
 from backend.collection.planning import Cadence, next_scan
+from backend.collection.receipts import receipt_digest
 from backend.collection.recruitee import Recruitee
 from backend.collection.reservations import (
     RETRIES,
@@ -264,12 +265,16 @@ def collect(
                 prior,
                 retry_seconds,
             )
-        run_id = conn.scalar(
-            ingestion_runs.insert()
-            .returning(ingestion_runs.c.id)
-            .values(
+        run_id = uuid4()
+        conn.execute(
+            ingestion_runs.insert().values(
                 source_id=source.id,
                 started_at=started,
+                id=run_id,
+                receipt_digest=receipt_digest(source.id, run_id, applied)
+                if lease and status == "succeeded"
+                else None,
+                scheduled_observed_at=observed if lease else None,
                 finished_at=sa.func.clock_timestamp(),
                 status=status,
                 error_code=error,

@@ -1,5 +1,7 @@
 # Roadmap — V1 → V1.5 → V2
 
+#31 · Scheduled receipt verification tested for counting and Lever replay. Next require current registration and exact run evidence for #7 attribution.
+
 #11 · Registration revision binding and recovery tested. Next verify exact scheduled observation and receipt evidence before resolving #7 posters.
 
 #7 · Explicit relationship claims, duplicate review hints and active #5 candidate reads tested. Verified registry resolution and #9 presentation remain open.

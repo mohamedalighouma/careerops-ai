@@ -11,10 +11,10 @@ from tempfile import TemporaryDirectory
 import duckdb
 import sqlalchemy as sa
 
+from backend.collection.accounting import receipt_rows
 from backend.collection.reservations import registered_sources
 from backend.schema import (
     fixture_export_blocks,
-    fixture_observations,
     ingestion_runs,
     sources,
 )
@@ -25,30 +25,13 @@ _Receipt = tuple[str, str, str, str, int, int]
 
 def _snapshot(engine: sa.Engine | sa.Connection, day: date) -> list[_Receipt]:
     start = datetime.combine(day, datetime.min.time(), UTC)
-    r = fixture_observations.c
-    runs = ingestion_runs.c
     partition = (
-        sa.select(
-            runs.source_id,
-            r.run_id,
-            r.job_id,
-            r.external_id,
-            r.committed_at,
-            runs.started_at,
-        )
-        .select_from(fixture_observations.join(ingestion_runs).join(sources))
+        receipt_rows(start, start + timedelta(days=1))
+        # Filter before limiting so unrelated providers cannot block Lever replay.
+        .join(sources, sources.c.id == ingestion_runs.c.source_id)
+        .where(sources.c.kind == "lever")
         .where(
-            # Only Lever has an archive contract. Scope before the row limit,
-            # keeping denied Lever rows for the authorization check below.
-            sources.c.kind == "lever",
-            runs.status == "succeeded",
-            ~sa.exists().where(fixture_export_blocks.c.run_id == runs.id),
-            sa.or_(
-                r.committed_at.is_(None),
-                sa.and_(
-                    r.committed_at >= start, r.committed_at < start + timedelta(days=1)
-                ),
-            ),
+            ~sa.exists().where(fixture_export_blocks.c.run_id == ingestion_runs.c.id)
         )
         .limit(_LIMIT + 1)
         .cte("partition_rows")
@@ -85,8 +68,14 @@ def _snapshot(engine: sa.Engine | sa.Connection, day: date) -> list[_Receipt]:
     for row in rows:
         if not row.allowed:
             raise PermissionError("Fixture registration unavailable")
+        if not row.complete:
+            raise ValueError("Inconsistent fixture receipt count")
         if row.committed_at is None:
             raise ValueError("Unresolved commit timestamp")
+        if row.provider != "lever" or not row.valid_commit:
+            raise ValueError("Invalid fixture commit evidence")
+        if not row.identity_matches:
+            raise ValueError("Unverified fixture receipt identity")
         key = hashlib.sha256(row.external_id.encode()).hexdigest()
         result.append(
             (

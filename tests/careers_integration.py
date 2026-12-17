@@ -578,6 +578,49 @@ def test_scheduled_collection(monkeypatch: pytest.MonkeyPatch) -> None:
             hour = row.committed_at.replace(minute=0, second=0, microsecond=0)
             assert hourly_count(conn, hour) == 1
             assert hourly_count(conn, hour - timedelta(hours=2)) == 0
+        from backend.collection.archive import _snapshot
+
+        target = receipts[0]
+        commit = target.committed_at.astimezone(UTC)
+        bucket = commit.replace(minute=0, second=0, microsecond=0)
+        receipt = fixture_observations.c
+        for change, message in (
+            (
+                fixture_observations.delete().where(receipt.run_id == target.run_id),
+                "receipt count",
+            ),
+            (
+                fixture_observations.update()
+                .where(receipt.run_id == target.run_id)
+                .values(external_id="swapped"),
+                "receipt identity",
+            ),
+            (
+                fixture_observations.update()
+                .where(receipt.run_id == target.run_id)
+                .values(committed_at=commit - timedelta(days=1)),
+                "commit evidence",
+            ),
+            (
+                ingestion_runs.update()
+                .where(ingestion_runs.c.id == target.run_id)
+                .values(receipt_digest=None),
+                "receipt identity",
+            ),
+        ):
+            trial = conn.begin_nested()
+            conn.execute(change)
+            for window in (
+                [bucket, bucket - timedelta(days=1)]
+                if message == "commit evidence"
+                else [bucket]
+            ):
+                with pytest.raises(RuntimeError, match=message):
+                    hourly_count(conn, window)
+                with pytest.raises(ValueError, match=message):
+                    _snapshot(conn, window.date())
+            trial.rollback()
+        assert hourly_count(conn, bucket) == 1
     days = [row.committed_at.astimezone(UTC).date() for row in receipts]
     day = days[0]
     with pytest.raises(PermissionError), fixture_batch(engine, day):
