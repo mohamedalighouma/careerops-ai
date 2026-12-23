@@ -60,6 +60,7 @@ class CegidBrowser:
         self.posted = False
         self.response_status = 0
         self.upload_requests: set[str] = set()
+        self.upload_error: str | None = None
 
     def valid_payload(self, request) -> bool:
         if (
@@ -109,7 +110,8 @@ class CegidBrowser:
             if parts.path == "/server/plupload/upload":
                 try:
                     upload = not self.upload_requests and self.claim_upload()
-                except Blocked:
+                except Blocked as error:
+                    self.upload_error = error.code
                     upload = False
             else:
                 upload = "/server/plupload/upload" in self.upload_requests
@@ -179,6 +181,8 @@ class CegidBrowser:
         try:
             await self._prepare()
         except PlaywrightError as error:
+            if self.upload_error:
+                raise Blocked(self.upload_error) from error
             raise Blocked("PRE_SUBMIT_WORKFLOW_FAILURE") from error
 
     async def _prepare(self) -> None:

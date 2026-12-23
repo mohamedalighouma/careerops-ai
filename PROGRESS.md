@@ -1,5 +1,13 @@
 # Progress and agent handoff
 
+#90 · Added an audited resolution for distinct requisitions held as possible
+duplicates. Matching claims remain intact and each pair requires explicit
+operator confirmation before retry. The worker checks duplicates before opening
+the browser. Python 3.12 passed 57 standalone tests and Ruff passed on all
+20 standalone Python files. Retested the queue after preserving reconciled
+negative claims across later pre-submission failures. No live applications were
+made in this increment. Next verify current CI and independent review.
+
 #90 · Addressed independent review of Cegid upload and final-form controls.
 The worker now persists an upload claim before transmission, checks live
 ownership for each upload request and preserves uncertain uploads for operator

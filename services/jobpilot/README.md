@@ -69,17 +69,24 @@ CSV uses a `job_url` header. JSON accepts a list of URL strings or objects conta
 
 The database keeps state transitions and confirmed receipt markers. Diagnostics contain structural counts and fixed categories only. A durable claim precedes the final click. Cegid also records an upload claim before transmitting the CV and checks worker ownership and control before each upload request. An interrupted upload becomes `UPLOAD_UNCONFIRMED`. An uncertain final submission becomes `SUBMITTED_UNCONFIRMED`. Neither can be automatically retried. Verify whether an application was submitted with the employer before using `reconcile <id> --confirmed yes|no --reference <opaque-reference>`. An explicitly reconciled negative result can be retried with `retry <id> --auto-submit`. Earlier claims and their stages remain in the audit history. Stop fences future posts and cannot retract a request already sent.
 
+For `POSSIBLE_DUPLICATE`, use `duplicate-candidates <id>` to inspect matching
+claims. After verifying that two requisitions are distinct, use
+`resolve-duplicate <id> --against <other-id> --reference <opaque-reference> --confirm-distinct`.
+Resolve each matching claim separately, then explicitly retry. The original
+claim remains intact and the resolution applies only to that fingerprint.
+
 ## Local API
 
 `run` serves the API on `127.0.0.1:8765`. `python app.py serve` starts only the API. `GET /health` is public on loopback. Other routes require `Authorization: Bearer <local-token>`. Do not expose the port or share the token.
 
 - `GET /v1/platforms`, `/v1/employers`, `/v1/coverage`
-- `GET /v1/applications`, `/v1/applications/{id}`, `/v1/applications/{id}/events`, `/v1/applications/{id}/diagnostics`
+- `GET /v1/applications`, `/v1/applications/{id}`, `/v1/applications/{id}/events`, `/v1/applications/{id}/diagnostics`, `/v1/applications/{id}/duplicates`
 - `GET /v1/statistics`, `/v1/exceptions`
 - `POST /v1/detect` with `job_url`
 - `POST /v1/applications` with `job_url`, optional `auto_submit`, `source` and `candidate_profile` set to `default`
 - `POST /v1/applications/bulk` with `jobs` containing `job_url` objects and the same optional settings, up to 1,000 entries
 - `POST /v1/applications/{id}/retry` or `/reconcile` with the corresponding CLI settings
+- `POST /v1/applications/{id}/resolve-duplicate` with `against`, `reference` and `distinct: true`
 - `POST /v1/worker/start`, `/pause` or `/stop` with an empty JSON object
 
 An optional `Idempotency-Key` header protects repeated requests. Bulk requests are atomic. The dependency-free `client.py` exposes `JobPilotClient` for a future CareerOps integration and reads the private token from a local file.

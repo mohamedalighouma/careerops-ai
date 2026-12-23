@@ -1,5 +1,9 @@
 # Resume checkpoint · 2026-12-23
 
+#90 · Added a pair-specific, audited resolution for distinct requisitions held
+as possible duplicates. The original claim stays intact. The queue checks this
+before opening a browser. Verify current CI and independent review on PR #91.
+
 #90 · Fresh review corrections fence Cegid uploads with durable claims and
 live worker ownership. Final forms require an explicit matching job identifier
 and a restricted payload. The 56 standalone tests passed locally. No new live

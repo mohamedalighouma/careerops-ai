@@ -65,6 +65,7 @@ async def run_worker(home: Path, visible: bool = False, once: bool = False) -> i
                                 verify_posting, row["employer"], row["ref"]
                             )
                             engine.record_posting(db, app_id, owner, posting)
+                            engine.check_duplicate(db, app_id, owner)
                             profile = Profile.load(home / "profile.json")
                             profile.check(posting, bool(row["auto_submit"]))
                             document = profile.document(posting)

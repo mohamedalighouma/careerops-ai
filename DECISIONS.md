@@ -100,3 +100,7 @@ form must carry the expected job identifier and only recognized hidden fields.
 An interrupted upload requires reconciliation before an explicit retry. Existing
 claim rows migrate to the submission stage. Preserve the latest claim ledger
 and stage history when rolling back.
+
+Similar requisitions can be released only after an operator confirms the
+specific pair is distinct. Record the fingerprint and evidence reference
+without changing the original claim. An explicit retry is still required.

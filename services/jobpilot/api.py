@@ -199,6 +199,8 @@ def make_server(home: Path, port: int = 8765) -> ThreadingHTTPServer:
                             data = engine.events(db, parts[3])
                         elif len(parts) == 5 and parts[4] == "diagnostics":
                             data = engine.diagnostic(db, parts[3])
+                        elif len(parts) == 5 and parts[4] == "duplicates":
+                            data = engine.duplicate_candidates(db, parts[3])
                         elif len(parts) == 4:
                             data = engine.application(db, parts[3])
                         else:
@@ -283,6 +285,15 @@ def make_server(home: Path, port: int = 8765) -> ThreadingHTTPServer:
                             require_keys(data, {"confirmed", "reference"})
                             engine.reconcile(
                                 db, parts[3], data.get("confirmed"), data.get("reference")
+                            )
+                        elif parts[4] == "resolve-duplicate":
+                            require_keys(data, {"against", "reference", "distinct"})
+                            engine.resolve_duplicate(
+                                db,
+                                parts[3],
+                                data.get("against"),
+                                data.get("reference"),
+                                data.get("distinct"),
                             )
                         else:
                             raise Blocked("NOT_FOUND")

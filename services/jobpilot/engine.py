@@ -56,6 +56,11 @@ def connect(home: Path = HOME) -> sqlite3.Connection:
         seq INTEGER PRIMARY KEY AUTOINCREMENT, employer TEXT NOT NULL, ref TEXT NOT NULL,
         application_id TEXT NOT NULL, owner TEXT NOT NULL, created TEXT NOT NULL,
         reconciliation TEXT NOT NULL, stage TEXT NOT NULL DEFAULT 'SUBMIT');
+      CREATE TABLE IF NOT EXISTS duplicate_resolutions(
+        application_id TEXT NOT NULL REFERENCES application_queue(id),
+        conflicting_id TEXT NOT NULL REFERENCES application_queue(id), fingerprint TEXT NOT NULL,
+        reference TEXT NOT NULL, created TEXT NOT NULL,
+        PRIMARY KEY(application_id,conflicting_id,fingerprint));
       CREATE TABLE IF NOT EXISTS worker_control(
         id INTEGER PRIMARY KEY CHECK(id=1), mode TEXT NOT NULL,
         owner TEXT, lease_until REAL NOT NULL DEFAULT 0);
@@ -334,11 +339,80 @@ def check_similar_claim(db: sqlite3.Connection, row: sqlite3.Row) -> None:
         row["fingerprint"]
         and db.execute(
             """SELECT 1 FROM submission_claims c JOIN application_queue q ON q.id=c.application_id
-           WHERE q.employer=? AND q.fingerprint=? AND q.id<>? LIMIT 1""",
-            (row["employer"], row["fingerprint"], row["id"]),
+           WHERE q.employer=? AND q.fingerprint=? AND q.id<>?
+           AND NOT EXISTS (SELECT 1 FROM duplicate_resolutions r WHERE r.application_id=?
+               AND r.conflicting_id=q.id AND r.fingerprint=q.fingerprint) LIMIT 1""",
+            (row["employer"], row["fingerprint"], row["id"], row["id"]),
         ).fetchone()
     ):
         raise Blocked("POSSIBLE_DUPLICATE")
+
+
+def check_duplicate(db: sqlite3.Connection, app_id: str, owner: str) -> None:
+    with transaction(db):
+        row = db.execute(
+            "SELECT * FROM application_queue WHERE id=? AND owner=? AND state='CHECKING'",
+            (app_id, owner),
+        ).fetchone()
+        if not row or not active(db, owner):
+            raise Blocked("WORKER_STOPPED")
+        check_similar_claim(db, row)
+
+
+def duplicate_candidates(db: sqlite3.Connection, app_id: str) -> list[dict]:
+    row = application(db, app_id)
+    if not row["fingerprint"]:
+        return []
+    return [
+        dict(candidate)
+        for candidate in db.execute(
+            """SELECT q.id,q.ref,q.title,q.location, EXISTS(
+             SELECT 1 FROM duplicate_resolutions r WHERE r.application_id=?
+               AND r.conflicting_id=q.id AND r.fingerprint=q.fingerprint) AS resolved
+           FROM application_queue q JOIN submission_claims c ON c.application_id=q.id
+           WHERE q.employer=? AND q.fingerprint=? AND q.id<>? ORDER BY q.id""",
+            (app_id, row["employer"], row["fingerprint"], app_id),
+        )
+    ]
+
+
+def resolve_duplicate(
+    db: sqlite3.Connection, app_id: str, conflicting_id: str, reference: str, distinct: bool
+) -> None:
+    if (
+        distinct is not True
+        or not isinstance(conflicting_id, str)
+        or not isinstance(reference, str)
+        or not re_full_reference(reference)
+    ):
+        raise Blocked("INVALID_REQUEST")
+    with transaction(db):
+        row = db.execute("SELECT * FROM application_queue WHERE id=?", (app_id,)).fetchone()
+        other = db.execute(
+            """SELECT q.* FROM application_queue q JOIN submission_claims c ON c.application_id=q.id
+               WHERE q.id=?""",
+            (conflicting_id,),
+        ).fetchone()
+        if not row or not other:
+            raise Blocked("NOT_FOUND")
+        if (
+            row["state"] != "POSSIBLE_DUPLICATE"
+            or row["owner"] is not None
+            or app_id == conflicting_id
+            or not row["fingerprint"]
+            or row["employer"] != other["employer"]
+            or row["fingerprint"] != other["fingerprint"]
+            or db.execute(
+                "SELECT 1 FROM submission_claims WHERE application_id=?", (app_id,)
+            ).fetchone()
+        ):
+            raise Blocked("INVALID_STATE")
+        changed = db.execute(
+            "INSERT OR IGNORE INTO duplicate_resolutions VALUES(?,?,?,?,?)",
+            (app_id, conflicting_id, row["fingerprint"], reference, utc_now()),
+        ).rowcount
+        if changed:
+            event(db, app_id, "DUPLICATE_RESOLVED", "OPERATOR_CONFIRMED_DISTINCT")
 
 
 def claim_upload(db: sqlite3.Connection, app_id: str, owner: str, cv_hash: str) -> bool:
@@ -517,13 +591,15 @@ def retry(db: sqlite3.Connection, app_id: str, auto_submit: bool) -> None:
         prior = db.execute(
             "SELECT status FROM claims WHERE employer=? AND ref=?", (row["employer"], row["ref"])
         ).fetchone()
-        if prior:
-            if row["state"] != "RECONCILED_NOT_SUBMITTED" or prior[0] != "not_submitted":
-                raise Blocked("RECONCILIATION_REQUIRED")
-            claim = db.execute(
-                "SELECT * FROM submission_claims WHERE application_id=?", (app_id,)
-            ).fetchone()
-            if not claim:
+        claim = db.execute(
+            "SELECT * FROM submission_claims WHERE application_id=?", (app_id,)
+        ).fetchone()
+        if prior and prior[0] != "not_submitted":
+            raise Blocked("RECONCILIATION_REQUIRED")
+        if row["state"] == "RECONCILED_NOT_SUBMITTED" and not claim:
+            raise Blocked("RECONCILIATION_REQUIRED")
+        if claim:
+            if not prior or row["state"] != "RECONCILED_NOT_SUBMITTED":
                 raise Blocked("RECONCILIATION_REQUIRED")
             db.execute(
                 "INSERT INTO submission_claim_history(employer,ref,application_id,owner,created,reconciliation,stage) "

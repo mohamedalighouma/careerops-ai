@@ -184,6 +184,13 @@ def main() -> int:
     reconcile.add_argument("id")
     reconcile.add_argument("--confirmed", choices=("yes", "no"), required=True)
     reconcile.add_argument("--reference", required=True)
+    duplicate = sub.add_parser("resolve-duplicate")
+    duplicate.add_argument("id")
+    duplicate.add_argument("--against", required=True)
+    duplicate.add_argument("--reference", required=True)
+    duplicate.add_argument("--confirm-distinct", action="store_true", required=True)
+    candidates = sub.add_parser("duplicate-candidates")
+    candidates.add_argument("id")
     diagnose = sub.add_parser("diagnose")
     diagnose.add_argument("id")
     args = parser.parse_args()
@@ -262,6 +269,14 @@ def main() -> int:
                 return 0
             elif args.command == "reconcile":
                 engine.reconcile(db, args.id, args.confirmed == "yes", args.reference)
+                return 0
+            elif args.command == "resolve-duplicate":
+                engine.resolve_duplicate(
+                    db, args.id, args.against, args.reference, args.confirm_distinct
+                )
+                return 0
+            elif args.command == "duplicate-candidates":
+                print(json.dumps(engine.duplicate_candidates(db, args.id), indent=2))
                 return 0
             elif args.command == "diagnose":
                 print(json.dumps(engine.diagnostic(db, args.id), indent=2))

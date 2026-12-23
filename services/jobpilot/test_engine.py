@@ -168,6 +168,9 @@ class QueueTests(unittest.TestCase):
             self.db.execute("SELECT COUNT(*) FROM submission_claim_history").fetchone()[0], 1
         )
         engine.take(self.db, "first")
+        engine.finish(self.db, self.id, "first", "UNSUPPORTED_FORM")
+        engine.retry(self.db, self.id, True)
+        engine.take(self.db, "first")
         self.ready()
         self.assertTrue(engine.claim(self.db, self.id, "first", "b" * 64))
 
@@ -199,6 +202,35 @@ class QueueTests(unittest.TestCase):
         with self.assertRaises(Blocked) as error:
             engine.claim(self.db, second, "first", "b" * 64)
         self.assertEqual(error.exception.code, "POSSIBLE_DUPLICATE")
+
+    def test_distinct_requisition_resolution_is_scoped_and_audited(self):
+        self.ready()
+        self.assertTrue(engine.claim(self.db, self.id, "first", "a" * 64))
+        engine.finish(self.db, self.id, "first", "SUBMITTED_CONFIRMED")
+        second = engine.enqueue(self.db, f"https://jobs.lever.co/scaleway/{REF2}", True)
+        self.assertEqual(engine.take(self.db, "first")["id"], second)
+        other = Posting("FR0052", REF2, JOB.title, JOB.location, JOB.description, "FR", "Permanent")
+        engine.record_posting(self.db, second, "first", other)
+        with self.assertRaises(Blocked) as error:
+            engine.check_duplicate(self.db, second, "first")
+        self.assertEqual(error.exception.code, "POSSIBLE_DUPLICATE")
+        engine.finish(self.db, second, "first", "POSSIBLE_DUPLICATE")
+        self.assertEqual(engine.duplicate_candidates(self.db, second)[0]["id"], self.id)
+        self.assertEqual(engine.duplicate_candidates(self.db, second)[0]["resolved"], 0)
+        with self.assertRaises(Blocked):
+            engine.resolve_duplicate(self.db, second, self.id, "checked", False)
+        engine.resolve_duplicate(self.db, second, self.id, "checked", True)
+        self.assertEqual(engine.duplicate_candidates(self.db, second)[0]["resolved"], 1)
+        self.assertEqual(
+            self.db.execute("SELECT COUNT(*) FROM duplicate_resolutions").fetchone()[0], 1
+        )
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM submission_claims").fetchone()[0], 1)
+        engine.retry(self.db, second, True)
+        self.assertEqual(engine.take(self.db, "first")["id"], second)
+        engine.check_duplicate(self.db, second, "first")
+        engine.transition(self.db, second, "first", "READY_TO_SUBMIT")
+        self.assertTrue(engine.claim(self.db, second, "first", "b" * 64))
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM submission_claims").fetchone()[0], 2)
 
     def test_legacy_claim_is_imported_before_browser_and_reconcilable(self):
         self.db.execute(
@@ -402,6 +434,9 @@ class ApiTests(unittest.TestCase):
                     client = JobPilotClient(home / "api.token", server.server_port)
                     self.assertEqual(client.status(first["application_id"])["state"], "QUEUED")
                     self.assertEqual(client.events(first["application_id"])[0]["state"], "QUEUED")
+                    self.assertEqual(
+                        request("/v1/applications/" + first["application_id"] + "/duplicates"), []
+                    )
                     self.assertEqual(
                         client.enqueue(URL, auto_submit=True)["application_id"],
                         first["application_id"],
