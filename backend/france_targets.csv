@@ -1,0 +1,101 @@
+target_id,name,segment,wave
+FR0001,CA-GIP,internal,1
+FR0002,BPCE Solutions Informatiques,internal,1
+FR0003,BNP Paribas,internal,1
+FR0004,Société Générale,internal,2
+FR0005,Euro-Information,internal,2
+FR0006,Airbus,internal,2
+FR0007,Thales,internal,2
+FR0008,AXA Group Operations,internal,2
+FR0009,Orange,internal,2
+FR0010,SNCF,internal,1
+FR0011,Crédit Agricole Technologies et Services,internal,2
+FR0012,BPCE Infogérance et Technologies,internal,2
+FR0013,La Banque Postale,internal,2
+FR0014,EDF,internal,2
+FR0015,Enedis,internal,2
+FR0016,Safran,internal,2
+FR0017,Schneider Electric,internal,2
+FR0018,TotalEnergies,internal,2
+FR0019,Air France,internal,2
+FR0020,La Poste Groupe,internal,2
+FR0021,MAIF,internal,2
+FR0022,MACIF,internal,2
+FR0023,Covéa,internal,2
+FR0024,Groupama,internal,2
+FR0025,Allianz France,internal,2
+FR0026,CNP Assurances,internal,2
+FR0027,Crédit Mutuel Arkéa,internal,2
+FR0028,BoursoBank,internal,2
+FR0029,Carrefour,internal,2
+FR0030,Decathlon Digital,internal,2
+FR0031,ADEO,internal,2
+FR0032,Auchan Retail,internal,2
+FR0033,Michelin,internal,2
+FR0034,Renault Group,internal,2
+FR0035,Stellantis,internal,2
+FR0036,Valeo,internal,2
+FR0037,Bouygues Telecom,internal,2
+FR0038,Iliad,internal,2
+FR0039,SFR,internal,2
+FR0040,RATP,internal,2
+FR0041,VINCI,internal,2
+FR0042,Saint-Gobain,internal,2
+FR0043,Veolia,internal,2
+FR0044,ENGIE,internal,2
+FR0045,Sanofi,internal,2
+FR0046,L'Oréal,internal,2
+FR0047,LVMH,internal,2
+FR0048,Danone,internal,2
+FR0049,Accor,internal,2
+FR0050,CMA CGM,internal,2
+FR0051,OVHcloud,product,2
+FR0052,Scaleway,product,2
+FR0053,Dassault Systèmes,product,1
+FR0054,Datadog,product,2
+FR0055,Amadeus,product,2
+FR0056,Doctolib,product,1
+FR0057,Criteo,product,2
+FR0058,Contentsquare,product,2
+FR0059,Qonto,product,2
+FR0060,Mirakl,product,2
+FR0061,Septeo,product,1
+FR0062,Cegid,product,2
+FR0063,Worldline,product,2
+FR0064,SAP France,product,2
+FR0065,Microsoft France,product,2
+FR0066,AWS France,product,2
+FR0067,Google France,product,2
+FR0068,Oracle France,product,2
+FR0069,Red Hat France,product,2
+FR0070,Elastic,product,2
+FR0071,Snowflake,product,2
+FR0072,MongoDB,product,2
+FR0073,GitLab,product,2
+FR0074,Cloudflare,product,2
+FR0075,Docker,product,2
+FR0076,Back Market,product,2
+FR0077,BlaBlaCar,product,2
+FR0078,Alan,product,2
+FR0079,PayFit,product,2
+FR0080,Swile,product,2
+FR0081,Brevo,product,2
+FR0082,Yousign,product,2
+FR0083,Akeneo,product,2
+FR0084,Dataiku,product,2
+FR0085,Hugging Face,product,2
+FR0086,Mistral AI,product,2
+FR0087,Exotec,product,2
+FR0088,Ubisoft,product,2
+FR0089,Deezer,product,2
+FR0090,Believe,product,2
+FR0091,Teads,product,2
+FR0092,ManoMano,product,2
+FR0093,Silae,product,2
+FR0094,MyUnisoft,product,1
+FR0095,Yooz,product,2
+FR0096,Centreon,product,2
+FR0097,Stormshield,product,2
+FR0098,Wallix,product,2
+FR0099,Ivalua,product,2
+FR0100,Kyriba,product,2
