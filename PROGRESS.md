@@ -1,21 +1,23 @@
 # Progress and agent handoff
 
-#90 · Standalone JobPilot now has a persistent SQLite worker, a guarded Lever
-Playwright workflow, a loopback API and Windows scripts. Chromium fixture tests
-cover final submission and receipt recovery. Read-only Scaleway and Swile
-inspection returned CAPTCHA_REQUIRED with zero posts. Septeo, Ivalua, Alan,
-Qonto and Mistral were inspected without submission. Their adapters remain
-unimplemented.
+#90 · Added a guarded Cegid DigitalRecruiters workflow for two reviewed
+postings. Read-only checks verified the public job identities and consent
+steps. Local Chromium fixtures cover upload, redirects, validation, final
+submission, receipt handling and worker restart. Private application data
+remains outside the repository.
 
-The inventory contains 100 individual configurations. Two Lever forms and the
-Ivalua form were observed alongside three Ashby forms with reCAPTCHA configured.
-Septeo's application route presented a CAPTCHA. The remaining 93 targets are
-unverified. No genuine application was submitted.
-Windows installation, isolated background start and stop, and API health passed.
-Ruff check, Ruff format check and 37 standalone unittest tests passed on
-Python 3.12. The SQLite schema changes are additive. No paid API was called.
-Compute cost is unknown. See
-[JobPilot](services/jobpilot/README.md) for commands, coverage and limitations.
+Review corrections clear or block preselected optional consent, transact
+feed ingestion on the worker connection, import uncertain legacy claims
+before browser access and include reconciled confirmations in totals.
+Rollback preserves the latest claim ledger. Regression tests cover each case.
+
+The 100-target inventory retains observed and unverified levels. Lever forms
+at Scaleway and Swile present CAPTCHA. Greenhouse, SmartRecruiters and Ashby
+remain research only. Other platform adapters remain unimplemented.
+Ruff check and format check passed on 21 Python files. Python 3.12 passed
+50 standalone unittest tests, including Chromium fixtures. No migration or
+paid API is required. Revert this increment to remove the Cegid workflow.
+See [JobPilot](services/jobpilot/README.md) for limitations and recovery.
 Next obtain independent review and current CI for the implementation PR.
 
 #90 · Moved pilot into services/jobpilot. Independent Python CLI, local SQLite claims and loopback API. Extracted package ran 11 unittest checks with site packages disabled. Two live feeds yielded 63 records and six title/location matches. No live submissions or paid APIs. Next validate additional tenants and isolated synthetic browser forms.

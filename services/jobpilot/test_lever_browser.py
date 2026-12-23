@@ -51,6 +51,10 @@ class FixtureHandler(BaseHTTPRequestHandler):
             "login": '<input type="password">',
             "stale": "<h2>Application submitted!</h2>",
         }.get(mode, "")
+        if mode == "prechecked":
+            text = text.replace(
+                'name="cards[marketing][field0]"', 'name="cards[marketing][field0]" checked'
+            )
         attachment = (
             (
                 '<div><div class="application-label"><div class="text">Cover letter</div></div>'
@@ -60,6 +64,10 @@ class FixtureHandler(BaseHTTPRequestHandler):
             if mode in {"attachment", "missing_attachment"}
             else ""
         )
+        if mode == "preselected_survey":
+            attachment = '<input type="radio" name="surveysResponses[fixture]" checked>'
+        if mode == "hidden_consent":
+            attachment = '<input type="hidden" name="marketingConsent" value="1">'
         self.reply(
             200,
             text.replace("{{TITLE}}", title)
@@ -275,6 +283,27 @@ class LeverBrowserTests(unittest.IsolatedAsyncioTestCase):
                     engine.enqueue(db, "https://jobs.lever.co/scaleway/" + REF, True), app_id
                 )
             self.assertEqual(len(self.server.posts), 1)
+
+    async def test_optional_consent_is_cleared_and_selected_surveys_block(self):
+        await self.open("prechecked")
+        await self.adapter.prepare()
+        marketing = self.page.locator('[name="cards[marketing][field0]"]')
+        self.assertFalse(await marketing.is_checked())
+        await self.adapter.submit(self.claim)
+        self.assertNotIn(b"cards[marketing]", self.server.posts[0])
+        await self.open("preselected_survey")
+        with self.assertRaises(Blocked) as caught:
+            await self.adapter.prepare()
+        self.assertEqual(caught.exception.code, "UNSUPPORTED_QUESTION")
+        self.assertEqual(len(self.server.posts), 1)
+        await self.open("hidden_consent")
+        with self.assertRaises(Blocked):
+            await self.adapter.prepare()
+        await self.open()
+        await self.adapter.prepare()
+        await self.page.locator('[name="cards[marketing][field0]"]').check()
+        with self.assertRaises(Blocked):
+            await self.adapter.validate()
 
     async def test_redirect_is_blocked(self):
         self.server.mode = "redirect"

@@ -90,5 +90,6 @@ An uncertain result requires reconciliation. An explicitly reconciled
 negative result can be retried by an operator while retaining the prior claim
 in the audit history. CAPTCHA and unsupported authentication stop that
 application. Do not bypass these controls. Roll back by stopping the worker
-and restoring the private database backup made before upgrading. No production
+and preserving the latest private claim ledger. Reconcile attempts made after a
+backup before restarting from restored data. No production
 deployment, scheduler installation or genuine application is implied.

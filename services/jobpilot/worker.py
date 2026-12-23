@@ -9,7 +9,8 @@ from functools import partial
 from pathlib import Path
 
 import engine
-from lever import Blocked, Profile, verify_posting
+from cegid_browser import CegidBrowser
+from lever import CEGID_EMPLOYER, Blocked, Profile, verify_posting
 from lever_browser import LeverBrowser
 from settings import Settings
 
@@ -55,6 +56,7 @@ async def run_worker(home: Path, visible: bool = False, once: bool = False) -> i
                         context = None
                         adapter = None
                         try:
+                            engine.check_prior_claim(db, app_id, owner)
                             if not engine.pace(
                                 db, app_id, owner, settings.min_seconds_between_applications
                             ):
@@ -73,7 +75,10 @@ async def run_worker(home: Path, visible: bool = False, once: bool = False) -> i
                                 service_workers="block", accept_downloads=False
                             )
                             page = await context.new_page()
-                            adapter = LeverBrowser(
+                            browser_adapter = (
+                                CegidBrowser if posting.employer == CEGID_EMPLOYER else LeverBrowser
+                            )
+                            adapter = browser_adapter(
                                 page,
                                 posting,
                                 profile,
@@ -82,7 +87,11 @@ async def run_worker(home: Path, visible: bool = False, once: bool = False) -> i
                             )
                             await context.route("**/*", adapter.guard)
                             response = await page.goto(
-                                posting.url, wait_until="domcontentloaded", timeout=30000
+                                posting.url,
+                                wait_until="networkidle"
+                                if posting.employer == CEGID_EMPLOYER
+                                else "domcontentloaded",
+                                timeout=45000,
                             )
                             if response and response.status == 429:
                                 raise Blocked("RATE_LIMITED")

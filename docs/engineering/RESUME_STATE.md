@@ -1,13 +1,12 @@
 # Resume checkpoint · 2026-12-23
 
-#90 · JobPilot standalone worker and Lever fixture workflow implemented on
-feat/90-france-applications. Live Scaleway and Swile preflight found hCaptcha
-with zero posts. The 100-employer inventory and coverage report distinguish
-observed forms from unverified targets. Greenhouse, SmartRecruiters and Ashby
-remain research only. Windows install, background health and stop passed in isolated
-storage. No genuine submissions or scheduler installation. Await independent
-review and current CI before integration. See
-[JobPilot](../../services/jobpilot/README.md) for recovery and next work.
+#90 · JobPilot has a guarded Lever workflow and a Cegid DigitalRecruiters
+workflow for two reviewed postings. Public read-only checks and local
+Chromium fixtures verify navigation and submission handling. The private
+local ledger holds application results. The 100-employer inventory retains
+unverified levels. Await independent review and current CI on
+feat/90-france-applications. See
+[JobPilot](../../services/jobpilot/README.md) for recovery and limitations.
 
 # Earlier checkpoint · 2026-12-16 01:10 UTC
 

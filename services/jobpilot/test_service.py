@@ -34,6 +34,17 @@ class Standalone(TestCase):
         ingest(self.db, "FR0052", [])
         self.assertEqual(report(self.db, "/jobs"), [])
 
+    def test_ingestion_rolls_back_on_worker_autocommit_connection(self):
+        import engine
+
+        with closing(engine.connect(self.folder)) as db:
+            ingest(db, "FR0052", [self.row])
+            before = [tuple(row) for row in report(db, "/jobs")]
+            with self.assertRaises(KeyError):
+                ingest(db, "FR0052", [dict(self.row, id="another"), {}])
+            self.assertEqual([tuple(row) for row in report(db, "/jobs")], before)
+            self.assertFalse(db.in_transaction)
+
     def test_claim_survives_restart(self):
         job = Application(UUID(int=1), UUID(int=2), "abc")
         self.assertTrue(Ledger(self.db, "FR0052").claim(job))

@@ -224,7 +224,7 @@ def main() -> int:
             print(json.dumps(api.detect(args.url), indent=2))
             return 0
         if args.command == "test-adapters":
-            suite = unittest.defaultTestLoader.discover(str(ROOT), pattern="test_lever_browser.py")
+            suite = unittest.defaultTestLoader.discover(str(ROOT), pattern="test_*_browser.py")
             return int(not unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful())
         if args.command == "serve":
             with api.make_server(home, args.port) as server:

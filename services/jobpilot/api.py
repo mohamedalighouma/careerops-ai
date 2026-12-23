@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 
 import engine
 import registry
-from lever import EMPLOYERS, Blocked, parse_url
+from lever import CEGID_EMPLOYER, EMPLOYERS, Blocked, parse_url
 
 MAX_BODY = 1_000_000
 
@@ -72,7 +72,22 @@ def platform_info() -> list[dict]:
             "status": "synthetic_workflow",
             "live_submission_verified": False,
             "limitations": ["CAPTCHA and unknown required questions are skipped"],
-        }
+        },
+        {
+            "name": "DigitalRecruiters",
+            "domains": ["jobs.cegid.com"],
+            "tenants": ["Cegid"],
+            "authentication": "unsupported",
+            "documents": ["pdf"],
+            "steps": ["consent", "cv_upload", "finalize"],
+            "confirmation": "new confirmation after accepted same-job POST",
+            "status": "synthetic_workflow",
+            "live_submission_verified": False,
+            "limitations": [
+                "reviewed Cegid postings only",
+                "CAPTCHA and unknown fields are skipped",
+            ],
+        },
     ]
 
 
@@ -83,9 +98,9 @@ def employer_info() -> list[dict]:
 def detect(url: str) -> dict:
     employer, ref = parse_url(url)
     return {
-        "platform": "lever",
+        "platform": "digitalrecruiters" if employer == CEGID_EMPLOYER else "lever",
         "employer": employer,
-        "tenant": EMPLOYERS[employer].tenant,
+        "tenant": "Cegid" if employer == CEGID_EMPLOYER else EMPLOYERS[employer].tenant,
         "ref": ref,
         "status": "registered",
     }
@@ -96,7 +111,10 @@ def stats(db) -> dict:
         row["state"]: row["n"]
         for row in db.execute("SELECT state,COUNT(*) n FROM application_queue GROUP BY state")
     }
-    return {"states": counts, "confirmed": counts.get("SUBMITTED_CONFIRMED", 0)}
+    return {
+        "states": counts,
+        "confirmed": counts.get("SUBMITTED_CONFIRMED", 0) + counts.get("RECONCILED_CONFIRMED", 0),
+    }
 
 
 def require_keys(data: dict, allowed: set[str]) -> None:

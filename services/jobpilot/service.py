@@ -10,6 +10,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.request import build_opener
 
+from engine import transaction
 from france_batch import Application, Outcome, targets
 from lever import EMPLOYERS, NoRedirect
 
@@ -41,7 +42,7 @@ def ingest(db, employer, records):
     if employer not in BOARDS or not isinstance(records, list):
         raise ValueError("Invalid source")
     board = BOARDS[employer]
-    with db:
+    with transaction(db):
         db.execute("UPDATE jobs SET active=0 WHERE employer=?", (employer,))
         for row in records:
             title, ref = row["text"], row["id"]

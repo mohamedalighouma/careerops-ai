@@ -95,6 +95,7 @@ class LeverBrowser:
         self.sealed = False
         self.posted = False
         self.response_status = 0
+        self.skipped: set[str] = set()
 
     @property
     def thanks(self) -> str:
@@ -215,15 +216,33 @@ class LeverBrowser:
         self.sealed = True
         await self.check_page()
         form = self.page.locator("#application-form")
+        if await self.hidden_consent(form):
+            raise Blocked("UNSUPPORTED_QUESTION")
         fields = await form.evaluate(FIELD_INSPECTION)
         groups: dict[str, list[dict]] = {}
         for field in fields:
+            if not field["visible"] and field["checked"]:
+                raise Blocked("UNSUPPORTED_QUESTION")
             if field["visible"] or field["type"] == "file":
                 groups.setdefault(field["name"], []).append(field)
         if not {"name", "email", "resume"} <= groups.keys():
             raise Blocked("UNSUPPORTED_FORM")
         actions: list[tuple[str, str, str | int]] = []
         uploads: list[tuple[str, bytes]] = []
+
+        def skip_optional(name: str, group: list[dict]) -> None:
+            # A preselected control would otherwise be included in the native POST.
+            self.skipped.add(name)
+            for index, field in enumerate(group):
+                if field["type"] == "checkbox":
+                    if field["checked"]:
+                        actions.append((name, "uncheck", index))
+                elif field["type"] == "radio":
+                    if field["checked"]:
+                        raise Blocked("UNSUPPORTED_QUESTION")
+                elif field["populated"]:
+                    raise Blocked("UNSUPPORTED_QUESTION")
+
         for name, group in groups.items():
             first = group[0]
             required = any(f["required"] for f in group)
@@ -243,14 +262,15 @@ class LeverBrowser:
                 continue
             if name in {"name", "email"}:
                 raise Blocked("MISSING_INFORMATION")
-            # Leave optional diversity surveys and unrecognized fields untouched.
             if name.startswith("surveysResponses["):
                 if required:
                     raise Blocked("UNSUPPORTED_QUESTION")
+                skip_optional(name, group)
                 continue
             prompt = first["prompt"] or (first["label"] if kind == "checkbox" else "")
             value = self.answer(prompt, required)
             if value is None:
+                skip_optional(name, group)
                 continue
             if kind == "radio":
                 matches = [
@@ -288,6 +308,10 @@ class LeverBrowser:
                 await locator.nth(int(value)).check()
                 if not await locator.nth(int(value)).is_checked():
                     raise Blocked("FIELD_VALIDATION_FAILED")
+            elif action == "uncheck":
+                await locator.nth(int(value)).uncheck()
+                if await locator.nth(int(value)).is_checked():
+                    raise Blocked("FIELD_VALIDATION_FAILED")
             elif action == "select":
                 await locator.select_option(label=str(value))
                 if await locator.locator("option:checked").inner_text() != value:
@@ -312,9 +336,23 @@ class LeverBrowser:
                 raise Blocked("DOCUMENT_UPLOAD_FAILED")
         await self.validate()
 
+    async def hidden_consent(self, form) -> bool:
+        return await form.evaluate(
+            """f => Array.from(f.querySelectorAll('input[type=hidden]')).some(e =>
+              /marketing|newsletter|talent.?pool|survey|consent|privacy/i.test(e.name)
+              && !['', '0', 'false', 'no'].includes(e.value.trim().toLowerCase()))"""
+        )
+
     async def validate(self) -> None:
         await self.check_page()
         form = self.page.locator("#application-form")
+        if await self.hidden_consent(form):
+            raise Blocked("UNSUPPORTED_QUESTION")
+        for field in await form.evaluate(FIELD_INSPECTION):
+            if field["name"] in self.skipped and (
+                field["checked"] if field["type"] in {"checkbox", "radio"} else field["populated"]
+            ):
+                raise Blocked("UNSUPPORTED_QUESTION")
         valid = await form.evaluate(
             """f => f.checkValidity() && !f.querySelector('[aria-invalid="true"]')
             && !f.querySelector('button[formaction],button[formmethod]')"""

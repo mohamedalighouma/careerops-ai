@@ -133,14 +133,35 @@ class QueueTests(unittest.TestCase):
             engine.claim(self.db, second, "first", "b" * 64)
         self.assertEqual(error.exception.code, "POSSIBLE_DUPLICATE")
 
-    def test_legacy_claim_is_preserved(self):
+    def test_legacy_claim_is_imported_before_browser_and_reconcilable(self):
         self.db.execute(
             "INSERT INTO claims(employer,ref,status) VALUES(?,?,'unconfirmed')", ("FR0052", REF)
         )
-        self.ready()
         with self.assertRaises(Blocked) as error:
-            engine.claim(self.db, self.id, "first", "a" * 64)
+            engine.check_prior_claim(self.db, self.id, "first")
         self.assertEqual(error.exception.code, "RECONCILIATION_REQUIRED")
+        engine.finish(self.db, self.id, "first", "RECONCILIATION_REQUIRED")
+        self.assertEqual(engine.application(self.db, self.id)["state"], "SUBMITTED_UNCONFIRMED")
+        engine.reconcile(self.db, self.id, False, "checked-legacy")
+        engine.retry(self.db, self.id, True)
+        self.assertEqual(
+            self.db.execute("SELECT COUNT(*) FROM submission_claim_history").fetchone()[0], 1
+        )
+
+    def test_old_legacy_block_can_be_reconciled_and_counted(self):
+        import api
+
+        self.db.execute(
+            "INSERT INTO claims(employer,ref,status) VALUES(?,?,'unconfirmed')", ("FR0052", REF)
+        )
+        self.db.execute(
+            "UPDATE application_queue SET state='RECONCILIATION_REQUIRED',owner=NULL WHERE id=?",
+            (self.id,),
+        )
+        engine.reconcile(self.db, self.id, True, "checked-legacy")
+        self.assertEqual(api.stats(self.db)["confirmed"], 1)
+        with self.assertRaises(Blocked):
+            engine.retry(self.db, self.id, True)
 
     def test_pacing_defers_without_consuming_an_attempt(self):
         self.assertTrue(engine.pace(self.db, self.id, "first", 60))

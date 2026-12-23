@@ -4,9 +4,9 @@ JobPilot is a standalone local Python service for direct-employer applications. 
 
 ## Current coverage
 
-Lever has a shared single-page workflow for Scaleway and Swile. The complete upload, final click and receipt path is tested against a local Chromium fixture. Read-only inspection of both live forms found hCaptcha, so JobPilot skips them. No genuine application has been submitted or confirmed.
+Lever has a shared single-page workflow for Scaleway and Swile. Read-only inspection of both live forms found hCaptcha, so JobPilot skips them. The Cegid DigitalRecruiters workflow supports two explicitly reviewed postings with a consent iframe, PDF upload and final form. Both workflows have end-to-end local Chromium fixtures. Live submission evidence is kept in the private local ledger.
 
-The 100 target files in `employers/` preserve the existing registry. Scaleway, Swile, Alan, Qonto, Mistral and Ivalua are level 3. Septeo is level 2 with a CAPTCHA on the application route. The remaining targets are registered at level 0. The inspected forms or application routes require or configure CAPTCHA. Greenhouse, SmartRecruiters and Ashby have no submission adapter yet. Run `python app.py coverage` for the machine-readable report. Level 0 means registered, 1 career site verified, 2 discovery observed, 3 form detected, 4 form completion implemented, 5 fixture submission tested, and 6 genuine submission confirmed. Platform fixture results do not raise an employer's live level.
+The 100 target files in `employers/` preserve the existing registry. Cegid has a fixture-tested workflow. Scaleway, Swile, Alan, Qonto, Mistral and Ivalua have observed forms. Septeo has an observed application route with CAPTCHA. Greenhouse, SmartRecruiters and Ashby have no submission adapter yet. Run `python app.py coverage` for the machine-readable report. Level 0 means registered, 1 career site verified, 2 discovery observed, 3 form detected, 4 form completion implemented, 5 fixture submission tested, and 6 genuine submission confirmed. Platform fixture results do not establish an employer's live submission status.
 
 ## Install
 
@@ -45,11 +45,11 @@ Use `questions` for verified answers. Each entry has an `id`, `synonyms` with `f
 
 Set `history_reviewed`, `france_work_authorized`, `matching_reviewed` and `auto_submit_authorized` to true only after verifying each fact and authorizing the matching policy. Add existing employer and requisition pairs to `previous`. Configure verified skills, exclusions and the minimum skill match count. The current policy requires explicit France and permanent employment evidence, a matching role and verified skills. Unsupported or ambiguous jobs are skipped.
 
-Settings bound pre-submission attempts, spacing per employer and retry delay. A rate limit backs off the employer. There is one worker, one browser and one active context at a time. Authentication, CAPTCHA and multi-step forms are unsupported. JobPilot stops those applications and continues the queue.
+Settings bound pre-submission attempts, spacing per employer and retry delay. A rate limit backs off the employer. There is one worker, one browser and one active context at a time. Authentication and CAPTCHA are unsupported. The reviewed Cegid workflow handles its consent iframe and upload step. Other multi-step forms stop the application and the queue continues.
 
 ## Run
 
-Use the official Lever job URL for an approved employer. A queue entry must explicitly allow submission in addition to the private profile authorization.
+Use an official Lever job URL for an approved employer or an exact reviewed Cegid URL listed in `CEGID_POSTINGS` in `lever.py`. A queue entry must explicitly allow submission in addition to the private profile authorization.
 
     python app.py apply --url $jobUrl --auto-submit
     python app.py apply --csv jobs.csv --auto-submit
@@ -57,7 +57,7 @@ Use the official Lever job URL for an approved employer. A queue entry must expl
     python app.py scan
     python app.py run --unattended --all-eligible --auto-submit
 
-CSV uses a `job_url` header. JSON accepts a list of URL strings or objects containing `job_url`. Repeated `--url` arguments are supported. `scan` refreshes the two verified public feeds. `--all-eligible` queues active stored listings and the worker rechecks each one. The `run` command starts the API and worker. Use `--visible` for browser debugging. The same commands work with `.venv\Scripts\python.exe` on Windows.
+CSV uses a `job_url` header. JSON accepts a list of URL strings or objects containing `job_url`. Repeated `--url` arguments are supported. `scan` refreshes the two verified Lever public feeds. Cegid postings are queued by their reviewed URLs. `--all-eligible` queues active stored listings and the worker rechecks each one. The `run` command starts the API and worker. Use `--visible` for browser debugging. The same commands work with `.venv\Scripts\python.exe` on Windows.
 
     python app.py history
     python app.py statistics
@@ -93,6 +93,6 @@ An optional `Idempotency-Key` header protects repeated requests. Bulk requests a
 
 Windows also provides `.\test.ps1`. CI runs the same tests with Chromium on Linux. Tests submit only to a loopback fixture. Live inspection must remain read-only unless the candidate and authorization are verified.
 
-The adapter accepts only reviewed tenant bindings and canonical HTTPS job URLs. The browser blocks unexpected destinations and redirects, and permits the same-job multipart POST only after a durable claim. Adding a tenant requires source review, evidence, an updated inventory, and browser tests. Incoming URLs cannot modify the trust list. The legacy prototype submission entry points are disabled.
+The adapters accept only reviewed tenant bindings or exact reviewed Cegid URLs. The browser restricts destinations and permits the final same-job POST only after a durable claim. Cegid upload redirects are restricted to the same origin and final form path. A failed Cegid upload workflow stops without automatic reupload. Adding a tenant or posting requires source review, evidence, an updated inventory and browser tests. Incoming URLs cannot modify the trust list. The legacy prototype submission entry points are disabled.
 
-Before upgrading, stop the worker and back up the private directory, including SQLite and any WAL files. Restore that backup to roll back data. The `jobs` and `claims` tables from the original pilot are preserved. PostgreSQL is not required and is not implemented for this standalone version.
+Before upgrading, stop the worker and back up the private directory, including SQLite and any WAL files. Preserve the latest claim ledger during rollback. Reconcile attempts made after the backup before restarting, since restoring an older ledger alone can cause duplicate submissions. The `jobs` and `claims` tables from the original pilot are preserved. PostgreSQL is not required and is not implemented for this standalone version.

@@ -283,6 +283,49 @@ def transition(db: sqlite3.Connection, app_id: str, owner: str, state: str) -> N
         event(db, app_id, state)
 
 
+def adopt_legacy_claim(db: sqlite3.Connection, row: sqlite3.Row, created: str) -> None:
+    """Preserve an uncertain legacy attempt as a durable, reconcilable claim."""
+    changed = db.execute(
+        "INSERT OR IGNORE INTO submission_claims VALUES(?,?,?,?,?)",
+        (row["employer"], row["ref"], row["id"], "legacy-import", created),
+    ).rowcount
+    durable = db.execute(
+        "SELECT application_id FROM submission_claims WHERE employer=? AND ref=?",
+        (row["employer"], row["ref"]),
+    ).fetchone()
+    if not durable or durable[0] != row["id"]:
+        raise Blocked("RECONCILIATION_REQUIRED")
+    if changed:
+        event(db, row["id"], "LEGACY_CLAIM_IMPORTED")
+
+
+def check_prior_claim(db: sqlite3.Connection, app_id: str, owner: str) -> None:
+    """Check legacy history before opening a browser or uploading a document."""
+    code = None
+    with transaction(db):
+        row = db.execute(
+            "SELECT * FROM application_queue WHERE id=? AND owner=? AND state='CHECKING'",
+            (app_id, owner),
+        ).fetchone()
+        if not row or not active(db, owner):
+            raise Blocked("WORKER_STOPPED")
+        prior = db.execute(
+            "SELECT status,created FROM claims WHERE employer=? AND ref=?",
+            (row["employer"], row["ref"]),
+        ).fetchone()
+        if prior and prior["status"] == "confirmed":
+            code = "ALREADY_APPLIED"
+        elif prior and prior["status"] != "not_submitted":
+            adopt_legacy_claim(db, row, prior["created"])
+            code = "RECONCILIATION_REQUIRED"
+        elif db.execute(
+            "SELECT 1 FROM submission_claims WHERE application_id=?", (app_id,)
+        ).fetchone():
+            code = "RECONCILIATION_REQUIRED"
+    if code:
+        raise Blocked(code)
+
+
 def claim(db: sqlite3.Connection, app_id: str, owner: str, cv_hash: str) -> bool:
     with transaction(db):
         row = db.execute("SELECT * FROM application_queue WHERE id=?", (app_id,)).fetchone()
@@ -295,11 +338,12 @@ def claim(db: sqlite3.Connection, app_id: str, owner: str, cv_hash: str) -> bool
             return False
         # Preserve claims created by the original prototype as well.
         existing = db.execute(
-            "SELECT status FROM claims WHERE employer=? AND ref=?", (row["employer"], row["ref"])
+            "SELECT status,created FROM claims WHERE employer=? AND ref=?",
+            (row["employer"], row["ref"]),
         ).fetchone()
-        if existing and existing[0] != "not_submitted":
-            if existing[0] != "confirmed":
-                raise Blocked("RECONCILIATION_REQUIRED")
+        if existing and existing["status"] != "not_submitted":
+            if existing["status"] != "confirmed":
+                adopt_legacy_claim(db, row, existing["created"])
             return False
         if (
             row["fingerprint"]
@@ -426,6 +470,10 @@ def retry(db: sqlite3.Connection, app_id: str, auto_submit: bool) -> None:
             "QUEUED",
             "SUBMITTING",
             "SUBMITTED_CONFIRMED",
+            "SUBMITTED_UNCONFIRMED",
+            "RECONCILIATION_REQUIRED",
+            "RECONCILED_CONFIRMED",
+            "ALREADY_APPLIED",
         }:
             raise Blocked("INVALID_STATE")
         db.execute(
@@ -447,7 +495,24 @@ def reconcile(db: sqlite3.Connection, app_id: str, confirmed: bool, reference: s
         row = db.execute("SELECT * FROM application_queue WHERE id=?", (app_id,)).fetchone()
         if not row:
             raise Blocked("NOT_FOUND")
-        if row["state"] != "SUBMITTED_UNCONFIRMED":
+        prior = db.execute(
+            "SELECT status,created FROM claims WHERE employer=? AND ref=?",
+            (row["employer"], row["ref"]),
+        ).fetchone()
+        durable = db.execute(
+            "SELECT 1 FROM submission_claims WHERE application_id=?", (app_id,)
+        ).fetchone()
+        if not prior:
+            raise Blocked("RECONCILIATION_REQUIRED")
+        if (
+            row["state"] == "RECONCILIATION_REQUIRED"
+            and prior
+            and prior["status"] not in {"confirmed", "not_submitted"}
+        ):
+            adopt_legacy_claim(db, row, prior["created"])
+        elif row["state"] == "SUBMITTED_UNCONFIRMED" and not durable and prior:
+            adopt_legacy_claim(db, row, prior["created"])
+        elif row["state"] != "SUBMITTED_UNCONFIRMED" or not durable:
             raise Blocked("INVALID_STATE")
         state = "RECONCILED_CONFIRMED" if confirmed else "RECONCILED_NOT_SUBMITTED"
         evidence = json.dumps({"method": "operator", "reference": reference})

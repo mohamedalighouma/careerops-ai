@@ -37,6 +37,19 @@ EMPLOYERS = {
 }
 
 
+CEGID_EMPLOYER = "FR0062"
+CEGID_REF = "4726431"
+CEGID_URL = "https://jobs.cegid.com/fr/annonce/4726431-ingenieur-cloud-sre-fhnb-69009-lyon"
+CEGID_POSTINGS = {
+    CEGID_REF: (CEGID_URL, "4726431-132966955", "Ingénieur Cloud SRE - F/H/NB"),
+    "4613135": (
+        "https://jobs.cegid.com/fr/annonce/4613135-ingenieur-cloud-operations-fhnb-69009-lyon",
+        "4613135-132966955",
+        "Ingénieur Cloud Operations - F/H/NB",
+    ),
+}
+
+
 class Blocked(Exception):
     """A stable, non-sensitive failure category suitable for the ledger."""
 
@@ -65,11 +78,18 @@ class Posting:
 
 
 def posting_url(employer: str, ref: str) -> str:
+    if employer == CEGID_EMPLOYER:
+        if ref not in CEGID_POSTINGS:
+            raise Blocked("UNSUPPORTED_PLATFORM")
+        return CEGID_POSTINGS[ref][0]
     return f"https://jobs.lever.co/{EMPLOYERS[employer].tenant}/{ref}/apply"
 
 
 def parse_url(value: str) -> tuple[str, str]:
     try:
+        for ref, (url, _, _) in CEGID_POSTINGS.items():
+            if value == url:
+                return CEGID_EMPLOYER, ref
         parts = urlsplit(value)
         if (
             parts.scheme != "https"
@@ -97,6 +117,12 @@ class NoRedirect(HTTPRedirectHandler):
 
 def verify_posting(employer: str, ref: str) -> Posting:
     """Read the fixed public endpoint and require matching canonical URLs."""
+    if employer == CEGID_EMPLOYER:
+        if ref not in CEGID_POSTINGS:
+            raise Blocked("UNSUPPORTED_PLATFORM")
+        from cegid_posting import verify_cegid
+
+        return verify_cegid(CEGID_POSTINGS[ref][0], ref)
     if employer not in EMPLOYERS or parse_url(posting_url(employer, ref)) != (employer, ref):
         raise Blocked("UNSUPPORTED_PLATFORM")
     tenant = EMPLOYERS[employer].tenant
@@ -295,7 +321,7 @@ class Profile:
                 ):
                     raise ValueError
                 employers = tuple(item.get("employers", ()))
-                if any(e not in EMPLOYERS for e in employers):
+                if any(e not in EMPLOYERS and e != CEGID_EMPLOYER for e in employers):
                     raise ValueError
                 seen.update(synonyms)
                 questions.append(
@@ -312,7 +338,13 @@ class Profile:
             if not isinstance(details, dict):
                 raise ValueError
             previous = frozenset(
-                (p["employer"], str(UUID(p["ref"]))) for p in raw.get("previous", [])
+                (
+                    p["employer"],
+                    p["ref"]
+                    if p["employer"] == CEGID_EMPLOYER and p["ref"] in CEGID_POSTINGS
+                    else str(UUID(p["ref"])),
+                )
+                for p in raw.get("previous", [])
             )
             return cls(
                 fields,
