@@ -238,3 +238,28 @@ def test_late_metadata_cannot_move_counters_between_cohorts(metric, field):
     for result in compare(target, other + late, 24, NOW):
         assert (result.population, result.usable) == (40, 0)
         assert result.competition == result.interest == "unknown"
+
+
+def test_remote_comparison_uses_only_france_remote_history():
+    scope = replace(SCOPE, remote=True)
+    target = replace(TARGET, scope=scope, area="France")
+    local = [replace(row, scope=scope) for row in ROWS]
+    national = [
+        replace(
+            row,
+            area="France",
+            scope=scope,
+            listing="remote" + row.listing,
+            vacancy="remote" + row.vacancy,
+            low=1,
+            high=1,
+        )
+        for row in ROWS
+    ]
+    onsite = [replace(row, area="France") for row in ROWS]
+    result = compare(target, national + local + onsite, 24, NOW)[-1]
+    assert (result.population, result.usable, result.competition) == (40, 40, "high")
+    assert (
+        compare(replace(target, area="Montpellier"), local, 24, NOW)[-1].competition
+        == "unknown"
+    )

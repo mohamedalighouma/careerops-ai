@@ -1,0 +1,14 @@
+{
+  "id": "FR0052",
+  "name": "Scaleway",
+  "platform": "lever",
+  "tenant": "scaleway",
+  "level": 3,
+  "career_url": "https://www.scaleway.com/en/careers/",
+  "evidence": "https://www.scaleway.com/en/careers/",
+  "job_url": "https://jobs.lever.co/scaleway/b08c0bd9-7537-4b38-b17e-a5af688aedcb",
+  "form_url": "https://jobs.lever.co/scaleway/b08c0bd9-7537-4b38-b17e-a5af688aedcb/apply",
+  "blocker": "CAPTCHA_REQUIRED",
+  "notes": "Public listing and hosted form inspected; submit invokes hCaptcha.",
+  "maintained_at": "2026-12-23"
+}

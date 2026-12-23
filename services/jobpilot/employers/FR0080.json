@@ -1,0 +1,14 @@
+{
+  "id": "FR0080",
+  "name": "Swile",
+  "platform": "lever",
+  "tenant": "swile",
+  "level": 3,
+  "career_url": "https://www.swile.co/careers",
+  "evidence": "https://res.cloudinary.com/hb395gw1l/image/upload/v1635150720/legal/People/Politique_de_recrutement_-_Candidat.pdf",
+  "job_url": "https://jobs.lever.co/swile/6d983bef-f1d3-48c3-b666-fa47d905c13f",
+  "form_url": "https://jobs.lever.co/swile/6d983bef-f1d3-48c3-b666-fa47d905c13f/apply",
+  "blocker": "CAPTCHA_REQUIRED",
+  "notes": "Candidate notice identifies Lever; hosted form inspected and invokes hCaptcha.",
+  "maintained_at": "2026-12-23"
+}

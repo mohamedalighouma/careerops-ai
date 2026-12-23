@@ -123,7 +123,7 @@ function Crowding({data}) {
     <p>Intérêt sur la plateforme · {labels[r.interest]}</p>
     <details><summary>{scope.platform} · {metric[scope.metric]} à {hours} h · {when(measured)} (Paris)</summary>
       <p>Compteur · {r.reason==="invalid or stale counter" || data.low==null?"indisponible":data.high==null?data.low+"+":data.low===data.high?data.low:data.low+" – "+data.high}</p>
-      <p>{scope.family} · {scope.seniority} · {scope.contract} · {scope.seats} poste(s) · {scope.version}</p>
+      <p>{scope.remote?"Télétravail France":"Sur site"} · {scope.family} · {scope.seniority} · {scope.contract} · {scope.seats} poste(s) · {scope.version}</p>
       <p>{r.area} · {r.days} jours · {r.usable}/{r.population} exploitables · {r.employers} employeurs</p>
       {r.population>0 && <p>Couverture exploitable · {Math.round(100*r.usable/r.population)} %</p>}
       <p>Qualité des données · {r.reason==="matched"?"seuil atteint":r.reason==="unstable cohort"?"comparaison instable":"insuffisante"}
@@ -140,7 +140,7 @@ function Card({item,selected,toggle}) {
       <strong>{item.points} / 100 points</strong></div>
     <h2>{item.title}</h2>
     {toggle && <label className="toggle"><input type="checkbox" checked={selected} onChange={toggle} aria-label={"Select "+item.title}/> Include in internal digest</label>}
-    <p>{item.distance===null?"Distance unknown":item.distance+" km from Montpellier"} · {item.direct===null?"Employer type unknown":item.direct?"Direct employer":"Intermediated"}</p>
+    <p>{item.workplace==="remote"?"Remote in France · ":item.workplace==="france"?"France · ":""}{item.distance===null?"Distance unknown":item.distance+" km from Montpellier"} · {item.direct===null?"Employer type unknown":item.direct?"Direct employer":"Intermediated"}</p>
     {item.terms.length?item.terms.map((term,i)=><Pay key={JSON.stringify([i,term])} term={term}/>):<p>Pay unknown</p>}
     {item.comparison && <Comparison data={item.comparison}/>}
     {item.conflict && <p className="check">Employer evidence disputed · {item.conflict.replaceAll("_"," ")}</p>}
@@ -160,6 +160,7 @@ function App(){ const [prioritize,setPrioritize]=useState(false);
   const [query,setQuery]=useState("DevOps");
   const [days,setDays]=useState(7);
   const [minimum,setMinimum]=useState("");
+  const [region,setRegion]=useState("montpellier");
   const [direct,setDirect]=useState(true);
   const [data,setData]=useState(null);
   const [lane,setLane]=useState("primary");
@@ -170,7 +171,7 @@ function App(){ const [prioritize,setPrioritize]=useState(false);
     if(!record)setSelected([]);
     setBusy(true);setError(false);setData(null);
     try {
-      const res=await fetch("/api/radar",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query,days,direct,minimum_eur:minimum?Number(minimum):null,record,selected_jobs:record?selected:undefined,preview:record?data.preview:null})});
+      const res=await fetch("/api/radar",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query,days,direct,region,minimum_eur:minimum?Number(minimum):null,record,selected_jobs:record?selected:undefined,preview:record?data.preview:null})});
       if(res.status===409){setError("Shortlist changed. Search again to review the latest results.");return;}
       if(!res.ok)throw Error();
       const body=await res.json();
@@ -186,10 +187,15 @@ function App(){ const [prioritize,setPrioritize]=useState(false);
   },[]);
   return <>
     <header><b><span className="mark">◎</span> CareerOps AI</b><span className="badge">Synthetic fixtures · No delivery</span></header>
-    <section><small>MONTPELLIER &nbsp; / &nbsp; 30 KM</small><h1>Job Radar</h1>
+    <section><small>{{montpellier:"MONTPELLIER / 30 KM",france:"FRANCE",remote:"FRANCE / REMOTE"}[region]}</small><h1>Job Radar</h1>
     <form onSubmit={e=>{e.preventDefault();load()}} onChange={()=>setData(null)}>
       <fieldset disabled={busy}>
       <label className="grow">Search job titles<input required maxLength={256} value={query} onChange={e=>setQuery(e.target.value)}/></label>
+      <label>Search area<select value={region} onChange={e=>setRegion(e.target.value)}>
+        <option value="montpellier">Montpellier +30 km</option>
+        <option value="france">France (all)</option>
+        <option value="remote">France remote only</option>
+      </select></label>
       <label>Published within<select value={days} onChange={e=>setDays(Number(e.target.value))}>{[1,7,30,90].map(n=><option key={n} value={n}>{n} {n===1?"day":"days"}</option>)}</select></label>
       <label>Fixed gross €/year<input type="number" min="1" max="99999999" step="1" placeholder="Minimum" value={minimum} onChange={e=>setMinimum(e.target.value)}/></label>
       <label className="toggle"><input type="checkbox" checked={direct} onChange={e=>setDirect(e.target.checked)}/> Direct only</label>
@@ -199,9 +205,10 @@ function App(){ const [prioritize,setPrioritize]=useState(false);
     {busy && <p role="status">Checking current postings…</p>}
     {error && <p role="alert">{error}</p>}
     {data && <>
-      <nav aria-label="Results">{(direct?["primary","review"]:["primary","review","alerts"]).map(k=><button key={k} aria-pressed={lane===k} onClick={()=>setLane(k)}>{k==="primary"?"Shortlist":k==="review"?"Needs review":"Unverified alerts"} ({data[k].length})</button>)}
+      <nav aria-label="Results">{(direct||region==="remote"?["primary","review","deferred"]:["primary","review","deferred","alerts"]).map(k=><button key={k} aria-pressed={lane===k} onClick={()=>setLane(k)}>{k==="primary"?"Shortlist":k==="review"?"Needs review":k==="deferred"?"More matches":"Unverified alerts"} ({data[k].length})</button>)}
       <button className="record" disabled={lane!=="primary"||!selected.length} onClick={()=>load(true)}>Record selected</button></nav>
       {data.recorded!==null && <p role="status">New internal receipts · {data.recorded}. Nothing sent.</p>}
+      {lane==="deferred" && <p>These matches exceeded the shortlist limit of 10 total or 2 per employer. They are excluded from receipts.</p>}
       <label className="toggle"><input type="checkbox" checked={prioritize} onChange={e=>setPrioritize(e.target.checked)}/>Prioriser les scores ≥ 70 avec faible concurrence</label>
       {data[lane].map(item=>item.crowding && Date.parse(item.crowding.expires)<=now ? {...item,crowding:null} : item).sort((a,b)=>{
         const preferred=item=>Number(item.points>=70 && item.crowding?.result.competition==="low");

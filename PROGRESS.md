@@ -4,6 +4,11 @@
 
 #90 · France-wide pilot branch. Seeded 100 unverified names and isolated batch, local crash guard and single-form prototype. Python 3.12 unittest discovery for test_france_batch.py passed 8 tests. No browser, PostgreSQL, full CI, live application or paid service used. Next verify pilot tenants and integrate PostgreSQL claims after #89 review.
 
+PR #89 correction. Reproduced remote cohort and PostgreSQL response failures. Suppress conflicting workplace counters while retaining jobs. The France remote control uses 40 remote observations and remains high. Ruff, pytest -q (457), reporting (15), isolated tests/radar_integration.py and tests/radar_demo.ps1 -Test passed. No migration or paid calls. Compute cost unknown. Next fresh independent review and CI.
+
+Verified #88 merge 68b3803 equals the tested ce6d2ee files. Main CI 50145559243 passed. Cancelled status run 50145559293 was followed by successful refresh 50145588400 on the same revision. Regional trial 6a448c8 ready for independent review.
+Local #9 and #35 on #88 candidate ce6d2ee. Adapted 79d5537 with reviewed national and remote scopes, separate deferred results, and region-bound receipt previews. Outside-France evidence excludes a posting even if distance conflicts. Remote searches suppress unverified alerts. Ruff, pytest -q (456), reporting (15), isolated Compose tests/radar_integration.py and Chrome via tests/radar_demo.ps1 -Test passed. No migration or paid calls. Compute cost unknown. Revert scope changes to roll back. Verify #88 integration before publishing.
+
 PR #88 follow-up. Ten late metadata mismatches reproduced then fixed for submissions and clicks. Ruff, pytest -q (456), reporting (15), isolated PostgreSQL Radar and Chrome passed. No migration or paid calls. Compute cost unknown. Next fresh independent review and CI.
 
 PR #88 correction. Reproduced four denominator failures and one PostgreSQL response failure. Known late vacancies remain in the population without contributing late values. Invalid targets supply no counter payload. Ruff, pytest -q (446), reporting (15), isolated tests/radar_integration.py and tests/radar_demo.ps1 -Test passed. No migration or paid calls. Compute cost unknown. Next fresh independent review and CI.
