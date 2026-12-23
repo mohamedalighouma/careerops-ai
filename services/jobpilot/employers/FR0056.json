@@ -1,0 +1,14 @@
+{
+  "id": "FR0056",
+  "name": "Doctolib",
+  "platform": "ashby",
+  "tenant": "doctolib",
+  "level": 3,
+  "career_url": "https://careers.doctolib.com/",
+  "evidence": "https://careers.doctolib.com/jobs/senior-site-reliability-engineer-x-f-m-cf40886f-d9b7-4fe8-aa84-231a41d762c9/",
+  "job_url": "https://careers.doctolib.com/jobs/senior-site-reliability-engineer-x-f-m-cf40886f-d9b7-4fe8-aa84-231a41d762c9/",
+  "form_url": "https://jobs.ashbyhq.com/doctolib/cf40886f-d9b7-4fe8-aa84-231a41d762c9/application",
+  "blocker": "CAPTCHA_REQUIRED",
+  "notes": "Playwright observed the embedded Ashby application and reCAPTCHA Enterprise. No submission attempted.",
+  "maintained_at": "2026-12-23"
+}

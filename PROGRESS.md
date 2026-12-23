@@ -1,5 +1,54 @@
 # Progress and agent handoff
 
+#90 · Read-only Playwright inspection identified Datadog's embedded Greenhouse
+and Doctolib's embedded Ashby applications. Both showed reCAPTCHA. Updated
+the public inventory and regenerated coverage. The inventory consistency test
+passed. No application or candidate data was transmitted during inspection.
+
+#90 · Added an audited resolution for distinct requisitions held as possible
+duplicates. Matching claims remain intact and each pair requires explicit
+operator confirmation before retry. The worker checks duplicates before opening
+the browser. Python 3.12 passed 57 standalone tests and Ruff passed on all
+20 standalone Python files. Retested the queue after preserving reconciled
+negative claims across later pre-submission failures. No live applications were
+made in this increment. Next verify current CI and independent review.
+
+#90 · Addressed independent review of Cegid upload and final-form controls.
+The worker now persists an upload claim before transmission, checks live
+ownership for each upload request and preserves uncertain uploads for operator
+reconciliation. Final forms and payloads require the expected job identifier and
+reject unrecognized hidden controls. Forms without an explicit identifier stop.
+Python 3.12 passed 56 standalone unittest tests including local Chromium,
+upload revocation, schema migration and crash recovery fixtures. Ruff passed
+on all 20 standalone Python files. The SQLite claim tables gain a stage column
+with existing claims preserved as submissions. No further
+live submissions or paid services were used. Preserve the latest claim ledger
+on rollback. Next obtain fresh independent review and CI on the current head.
+
+#90 · Added a guarded Cegid DigitalRecruiters workflow for two reviewed
+postings. Read-only checks verified the public job identities and consent
+steps. Local Chromium fixtures cover upload, redirects, validation, final
+submission, receipt handling and worker restart. Private application data
+remains outside the repository.
+
+Review corrections clear or block preselected optional consent, transact
+feed ingestion on the worker connection, import uncertain legacy claims
+before browser access and include reconciled confirmations in totals.
+Rollback preserves the latest claim ledger. Regression tests cover each case.
+
+The 100-target inventory retains observed and unverified levels. Lever forms
+at Scaleway and Swile present CAPTCHA. Greenhouse, SmartRecruiters and Ashby
+remain research only. Other platform adapters remain unimplemented.
+Ruff check and format check passed on 21 Python files. Python 3.12 passed
+50 standalone unittest tests, including Chromium fixtures. No migration or
+paid API is required. Revert this increment to remove the Cegid workflow.
+See [JobPilot](services/jobpilot/README.md) for limitations and recovery.
+Next obtain independent review and current CI for the implementation PR.
+
+#90 · Moved pilot into services/jobpilot. Independent Python CLI, local SQLite claims and loopback API. Extracted package ran 11 unittest checks with site packages disabled. Two live feeds yielded 63 records and six title/location matches. No live submissions or paid APIs. Next validate additional tenants and isolated synthetic browser forms.
+
+#90 · France-wide pilot branch. Seeded 100 unverified names and isolated batch, local crash guard and single-form prototype. Python 3.12 unittest discovery for test_france_batch.py passed 8 tests. No browser, PostgreSQL, full CI, live application or paid service used. Next verify pilot tenants and integrate PostgreSQL claims after #89 review.
+
 PR #89 correction. Reproduced remote cohort and PostgreSQL response failures. Suppress conflicting workplace counters while retaining jobs. The France remote control uses 40 remote observations and remains high. Ruff, pytest -q (457), reporting (15), isolated tests/radar_integration.py and tests/radar_demo.ps1 -Test passed. No migration or paid calls. Compute cost unknown. Next fresh independent review and CI.
 
 Verified #88 merge 68b3803 equals the tested ce6d2ee files. Main CI 50145559243 passed. Cancelled status run 50145559293 was followed by successful refresh 50145588400 on the same revision. Regional trial 6a448c8 ready for independent review.

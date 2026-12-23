@@ -1,0 +1,14 @@
+{
+  "id": "FR0099",
+  "name": "Ivalua",
+  "platform": "greenhouse",
+  "tenant": "ivalua",
+  "level": 3,
+  "career_url": "https://www.ivalua.com/company/careers/",
+  "evidence": "https://www.ivalua.com/company/careers/",
+  "job_url": "https://job-boards.greenhouse.io/ivalua/jobs/8455896",
+  "form_url": "https://job-boards.greenhouse.io/ivalua/jobs/8455896",
+  "blocker": "ADAPTER_NOT_IMPLEMENTED",
+  "notes": "Hosted form inspected; invisible reCAPTCHA is configured. No submission attempted.",
+  "maintained_at": "2026-12-23"
+}

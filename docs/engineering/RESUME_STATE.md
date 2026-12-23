@@ -1,4 +1,24 @@
-# Resume checkpoint · 2026-12-16 01:10 UTC
+# Resume checkpoint · 2026-12-23
+
+#90 · Added a pair-specific, audited resolution for distinct requisitions held
+as possible duplicates. The original claim stays intact. The queue checks this
+before opening a browser. Verify current CI and independent review on PR #91.
+
+#90 · Fresh review corrections fence Cegid uploads with durable claims and
+live worker ownership. Final forms require an explicit matching job identifier
+and a restricted payload. The 56 standalone tests passed locally. No new live
+submission was attempted after the safeguards changed. Preserve the private
+ledger and verify fresh review and CI on the updated PR head before integration.
+
+#90 · JobPilot has a guarded Lever workflow and a Cegid DigitalRecruiters
+workflow for two reviewed postings. Public read-only checks and local
+Chromium fixtures verify navigation and submission handling. The private
+local ledger holds application results. The 100-employer inventory retains
+unverified levels. Await independent review and current CI on
+feat/90-france-applications. See
+[JobPilot](../../services/jobpilot/README.md) for recovery and limitations.
+
+# Earlier checkpoint · 2026-12-16 01:10 UTC
 
 #89 · Remote and on-site mismatches reproduced and corrected. Verify fresh review and CI before reconciling map layers.
 

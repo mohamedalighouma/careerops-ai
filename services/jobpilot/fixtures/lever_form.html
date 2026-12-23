@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Lever fixture</title></head>
+<body>
+<h1>{{TITLE}}</h1>
+{{EXTRA}}
+<form id="application-form" method="post" enctype="multipart/form-data">
+  <label>Full name <input name="name" required></label>
+  <label>Email <input name="email" type="email" required></label>
+  <label>Phone <input name="phone"></label>
+  <label>Resume <input name="resume" type="file" required></label>
+  {{ATTACHMENT}}
+  <div>
+    <div class="application-label"><div class="text">Describe your Kubernetes experience</div></div>
+    <div class="application-field required-field">
+      <textarea name="cards[fixture][field0]" required></textarea>
+    </div>
+  </div>
+  <div>
+    <div class="application-label"><div class="text">{{QUESTION}}</div></div>
+    <div class="application-field required-field">
+      <label><input type="radio" name="cards[authorization][field0]" value="yes" required>Yes</label>
+      <label><input type="radio" name="cards[authorization][field0]" value="no">No</label>
+    </div>
+  </div>
+  <div>
+    <div class="application-label"><div class="text">Optional marketing newsletter</div></div>
+    <div class="application-field">
+      <label><input type="checkbox" name="cards[marketing][field0]">Subscribe to marketing</label>
+    </div>
+  </div>
+  <button id="btn-submit" data-qa="btn-submit" type="button"
+    onclick="document.getElementById('application-form').requestSubmit()">Submit application</button>
+</form>
+</body>
+</html>

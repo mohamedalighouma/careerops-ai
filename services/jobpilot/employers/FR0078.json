@@ -1,0 +1,14 @@
+{
+  "id": "FR0078",
+  "name": "Alan",
+  "platform": "ashby",
+  "tenant": "alan",
+  "level": 3,
+  "career_url": "https://alan.com/en/careers",
+  "evidence": "https://alan.com/en/careers",
+  "job_url": "https://jobs.ashbyhq.com/alan/38020c1c-0ea4-4495-990f-e32d622e9c9d",
+  "form_url": "https://jobs.ashbyhq.com/alan/38020c1c-0ea4-4495-990f-e32d622e9c9d/application",
+  "blocker": "CAPTCHA_REQUIRED",
+  "notes": "Hosted application form inspected with reCAPTCHA Enterprise; no submission attempted.",
+  "maintained_at": "2026-12-23"
+}

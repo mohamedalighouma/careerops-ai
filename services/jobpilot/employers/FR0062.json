@@ -1,0 +1,14 @@
+{
+  "id": "FR0062",
+  "name": "Cegid",
+  "platform": "digitalrecruiters",
+  "tenant": "Cegid",
+  "level": 5,
+  "career_url": "https://jobs.cegid.com/fr",
+  "evidence": "https://jobs.cegid.com/fr/annonce/4726431-ingenieur-cloud-sre-fhnb-69009-lyon",
+  "job_url": "https://jobs.cegid.com/fr/annonce/4726431-ingenieur-cloud-sre-fhnb-69009-lyon",
+  "form_url": null,
+  "blocker": null,
+  "notes": "Two reviewed postings use a consent iframe, PDF upload and final form. Local Chromium fixture passed; other postings are unreviewed.",
+  "maintained_at": "2026-12-23"
+}

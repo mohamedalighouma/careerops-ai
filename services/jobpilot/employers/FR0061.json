@@ -1,0 +1,14 @@
+{
+  "id": "FR0061",
+  "name": "Septeo",
+  "platform": "smartrecruiters",
+  "tenant": "Septeo",
+  "level": 2,
+  "career_url": "https://www.septeo.com/fr/groupe/nous-rejoindre",
+  "evidence": "https://jobs.smartrecruiters.com/Septeo/744000157988237-devops-h-f",
+  "job_url": "https://jobs.smartrecruiters.com/Septeo/744000157988237-devops-h-f",
+  "form_url": "https://jobs.smartrecruiters.com/oneclick-ui/company/Septeo/publication/9b54e30f-5bd4-4356-a4c3-ce0d7025665e?dcr_ci=Septeo",
+  "blocker": "CAPTCHA_REQUIRED",
+  "notes": "Job ad and application link inspected; application route presented a CAPTCHA.",
+  "maintained_at": "2026-12-23"
+}

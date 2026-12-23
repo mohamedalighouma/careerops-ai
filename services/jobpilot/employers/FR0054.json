@@ -1,0 +1,14 @@
+{
+  "id": "FR0054",
+  "name": "Datadog",
+  "platform": "greenhouse",
+  "tenant": "datadog",
+  "level": 3,
+  "career_url": "https://careers.datadoghq.com/",
+  "evidence": "https://careers.datadoghq.com/detail/8462830/",
+  "job_url": "https://careers.datadoghq.com/detail/8462830/",
+  "form_url": "https://job-boards.greenhouse.io/embed/job_app?for=datadog&token=8462830",
+  "blocker": "CAPTCHA_REQUIRED",
+  "notes": "Playwright observed the embedded Greenhouse application and reCAPTCHA. No submission attempted.",
+  "maintained_at": "2026-12-23"
+}
