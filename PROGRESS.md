@@ -1,5 +1,10 @@
 # Progress and agent handoff
 
+#90 · Read-only Playwright inspection identified Datadog's embedded Greenhouse
+and Doctolib's embedded Ashby applications. Both showed reCAPTCHA. Updated
+the public inventory and regenerated coverage. The inventory consistency test
+passed. No application or candidate data was transmitted during inspection.
+
 #90 · Added an audited resolution for distinct requisitions held as possible
 duplicates. Matching claims remain intact and each pair requires explicit
 operator confirmation before retry. The worker checks duplicates before opening
