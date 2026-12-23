@@ -50,12 +50,12 @@ def connect(home: Path = HOME) -> sqlite3.Connection:
         FOREIGN KEY(application_id) REFERENCES application_queue(id));
       CREATE TABLE IF NOT EXISTS submission_claims(
         employer TEXT NOT NULL, ref TEXT NOT NULL, application_id TEXT NOT NULL UNIQUE,
-        owner TEXT NOT NULL, created TEXT NOT NULL, PRIMARY KEY(employer,ref),
+        owner TEXT NOT NULL, created TEXT NOT NULL, stage TEXT NOT NULL DEFAULT 'SUBMIT', PRIMARY KEY(employer,ref),
         FOREIGN KEY(application_id) REFERENCES application_queue(id));
       CREATE TABLE IF NOT EXISTS submission_claim_history(
         seq INTEGER PRIMARY KEY AUTOINCREMENT, employer TEXT NOT NULL, ref TEXT NOT NULL,
         application_id TEXT NOT NULL, owner TEXT NOT NULL, created TEXT NOT NULL,
-        reconciliation TEXT NOT NULL);
+        reconciliation TEXT NOT NULL, stage TEXT NOT NULL DEFAULT 'SUBMIT');
       CREATE TABLE IF NOT EXISTS worker_control(
         id INTEGER PRIMARY KEY CHECK(id=1), mode TEXT NOT NULL,
         owner TEXT, lease_until REAL NOT NULL DEFAULT 0);
@@ -69,6 +69,9 @@ def connect(home: Path = HOME) -> sqlite3.Connection:
     columns = {row[1] for row in db.execute("PRAGMA table_info(application_queue)")}
     if "fingerprint" not in columns:
         db.execute("ALTER TABLE application_queue ADD COLUMN fingerprint TEXT")
+    for table in ("submission_claims", "submission_claim_history"):
+        if "stage" not in {row[1] for row in db.execute(f"PRAGMA table_info({table})")}:
+            db.execute(f"ALTER TABLE {table} ADD COLUMN stage TEXT NOT NULL DEFAULT 'SUBMIT'")
     db.execute(
         "CREATE INDEX IF NOT EXISTS queue_fingerprint ON application_queue(employer,fingerprint)"
     )
@@ -178,10 +181,10 @@ def acquire(db: sqlite3.Connection, owner: str, max_attempts: int = 3) -> bool:
             "('CHECKING','OPENING','FILLING','VALIDATING','READY_TO_SUBMIT','SUBMITTING')"
         ).fetchall():
             claimed = db.execute(
-                "SELECT 1 FROM submission_claims WHERE application_id=?", (row["id"],)
+                "SELECT stage FROM submission_claims WHERE application_id=?", (row["id"],)
             ).fetchone()
             state = (
-                "SUBMITTED_UNCONFIRMED"
+                ("UPLOAD_UNCONFIRMED" if claimed["stage"] == "UPLOAD" else "SUBMITTED_UNCONFIRMED")
                 if claimed
                 else ("QUEUED" if row["attempts"] < max_attempts else "FAILED_PERMANENT")
             )
@@ -286,7 +289,7 @@ def transition(db: sqlite3.Connection, app_id: str, owner: str, state: str) -> N
 def adopt_legacy_claim(db: sqlite3.Connection, row: sqlite3.Row, created: str) -> None:
     """Preserve an uncertain legacy attempt as a durable, reconcilable claim."""
     changed = db.execute(
-        "INSERT OR IGNORE INTO submission_claims VALUES(?,?,?,?,?)",
+        "INSERT OR IGNORE INTO submission_claims(employer,ref,application_id,owner,created) VALUES(?,?,?,?,?)",
         (row["employer"], row["ref"], row["id"], "legacy-import", created),
     ).rowcount
     durable = db.execute(
@@ -326,6 +329,63 @@ def check_prior_claim(db: sqlite3.Connection, app_id: str, owner: str) -> None:
         raise Blocked(code)
 
 
+def check_similar_claim(db: sqlite3.Connection, row: sqlite3.Row) -> None:
+    if (
+        row["fingerprint"]
+        and db.execute(
+            """SELECT 1 FROM submission_claims c JOIN application_queue q ON q.id=c.application_id
+           WHERE q.employer=? AND q.fingerprint=? AND q.id<>? LIMIT 1""",
+            (row["employer"], row["fingerprint"], row["id"]),
+        ).fetchone()
+    ):
+        raise Blocked("POSSIBLE_DUPLICATE")
+
+
+def claim_upload(db: sqlite3.Connection, app_id: str, owner: str, cv_hash: str) -> bool:
+    """Persist intent before a document leaves the machine."""
+    with transaction(db):
+        row = db.execute("SELECT * FROM application_queue WHERE id=?", (app_id,)).fetchone()
+        if not row or row["owner"] != owner or row["state"] != "FILLING" or not active(db, owner):
+            return False
+        if (
+            db.execute(
+                "SELECT 1 FROM claims WHERE employer=? AND ref=? AND status<>'not_submitted'",
+                (row["employer"], row["ref"]),
+            ).fetchone()
+            or db.execute(
+                "SELECT 1 FROM submission_claims WHERE application_id=?", (app_id,)
+            ).fetchone()
+        ):
+            return False
+        check_similar_claim(db, row)
+        db.execute(
+            "INSERT INTO submission_claims(employer,ref,application_id,owner,created,stage) "
+            "VALUES(?,?,?,?,?,'UPLOAD')",
+            (row["employer"], row["ref"], app_id, owner, utc_now()),
+        )
+        db.execute(
+            "INSERT INTO claims(employer,ref,status) VALUES(?,?,'unconfirmed') "
+            "ON CONFLICT(employer,ref) DO UPDATE SET status='unconfirmed'",
+            (row["employer"], row["ref"]),
+        )
+        db.execute(
+            "UPDATE application_queue SET cv_hash=?,updated=? WHERE id=?",
+            (cv_hash, utc_now(), app_id),
+        )
+        event(db, app_id, "UPLOAD_CLAIMED")
+        return True
+
+
+def upload_allowed(db: sqlite3.Connection, app_id: str, owner: str) -> bool:
+    return active(db, owner) and bool(
+        db.execute(
+            """SELECT 1 FROM submission_claims c JOIN application_queue q ON q.id=c.application_id
+           WHERE c.application_id=? AND c.owner=? AND q.owner=? AND q.state='FILLING' AND c.stage='UPLOAD'""",
+            (app_id, owner, owner),
+        ).fetchone()
+    )
+
+
 def claim(db: sqlite3.Connection, app_id: str, owner: str, cv_hash: str) -> bool:
     with transaction(db):
         row = db.execute("SELECT * FROM application_queue WHERE id=?", (app_id,)).fetchone()
@@ -341,23 +401,33 @@ def claim(db: sqlite3.Connection, app_id: str, owner: str, cv_hash: str) -> bool
             "SELECT status,created FROM claims WHERE employer=? AND ref=?",
             (row["employer"], row["ref"]),
         ).fetchone()
-        if existing and existing["status"] != "not_submitted":
+        upload = db.execute(
+            "SELECT owner,stage FROM submission_claims WHERE application_id=?", (app_id,)
+        ).fetchone()
+        own_upload = bool(
+            upload
+            and upload["owner"] == owner
+            and upload["stage"] == "UPLOAD"
+            and row["cv_hash"] == cv_hash
+            and existing
+            and existing["status"] == "unconfirmed"
+        )
+        if upload and not own_upload:
+            return False
+        if existing and existing["status"] != "not_submitted" and not own_upload:
             if existing["status"] != "confirmed":
                 adopt_legacy_claim(db, row, existing["created"])
             return False
-        if (
-            row["fingerprint"]
-            and db.execute(
-                """SELECT 1 FROM submission_claims c JOIN application_queue q ON q.id=c.application_id
-               WHERE q.employer=? AND q.fingerprint=? AND q.id<>? LIMIT 1""",
-                (row["employer"], row["fingerprint"], app_id),
-            ).fetchone()
-        ):
-            raise Blocked("POSSIBLE_DUPLICATE")
-        db.execute(
-            "INSERT INTO submission_claims VALUES(?,?,?,?,?)",
-            (row["employer"], row["ref"], app_id, owner, utc_now()),
-        )
+        check_similar_claim(db, row)
+        if own_upload:
+            db.execute(
+                "UPDATE submission_claims SET stage='SUBMIT' WHERE application_id=?", (app_id,)
+            )
+        else:
+            db.execute(
+                "INSERT INTO submission_claims(employer,ref,application_id,owner,created) VALUES(?,?,?,?,?)",
+                (row["employer"], row["ref"], app_id, owner, utc_now()),
+            )
         db.execute(
             "INSERT INTO claims(employer,ref,status) VALUES(?,?,'unconfirmed') "
             "ON CONFLICT(employer,ref) DO UPDATE SET status='unconfirmed'",
@@ -375,8 +445,8 @@ def post_allowed(db: sqlite3.Connection, app_id: str, owner: str) -> bool:
     return active(db, owner) and bool(
         db.execute(
             """SELECT 1 FROM submission_claims c JOIN application_queue q ON q.id=c.application_id
-           WHERE c.application_id=? AND c.owner=? AND q.state='SUBMITTING'""",
-            (app_id, owner),
+           WHERE c.application_id=? AND c.owner=? AND q.owner=? AND q.state='SUBMITTING' AND c.stage='SUBMIT'""",
+            (app_id, owner, owner),
         ).fetchone()
     )
 
@@ -396,10 +466,12 @@ def finish(
         if not row or row["owner"] != owner:
             return
         claimed = db.execute(
-            "SELECT 1 FROM submission_claims WHERE application_id=?", (app_id,)
+            "SELECT stage FROM submission_claims WHERE application_id=?", (app_id,)
         ).fetchone()
-        if claimed and state != "SUBMITTED_CONFIRMED":
-            state = "SUBMITTED_UNCONFIRMED"
+        if claimed and (claimed["stage"] == "UPLOAD" or state != "SUBMITTED_CONFIRMED"):
+            state = (
+                "UPLOAD_UNCONFIRMED" if claimed["stage"] == "UPLOAD" else "SUBMITTED_UNCONFIRMED"
+            )
         if state == "FAILED_RETRYABLE" and not claimed:
             state = "QUEUED" if row["attempts"] < max_attempts else "FAILED_PERMANENT"
         delay = (
@@ -454,8 +526,8 @@ def retry(db: sqlite3.Connection, app_id: str, auto_submit: bool) -> None:
             if not claim:
                 raise Blocked("RECONCILIATION_REQUIRED")
             db.execute(
-                "INSERT INTO submission_claim_history(employer,ref,application_id,owner,created,reconciliation) "
-                "VALUES(?,?,?,?,?,?)",
+                "INSERT INTO submission_claim_history(employer,ref,application_id,owner,created,reconciliation,stage) "
+                "VALUES(?,?,?,?,?,?,?)",
                 (
                     claim["employer"],
                     claim["ref"],
@@ -463,6 +535,7 @@ def retry(db: sqlite3.Connection, app_id: str, auto_submit: bool) -> None:
                     claim["owner"],
                     claim["created"],
                     row["evidence"],
+                    claim["stage"],
                 ),
             )
             db.execute("DELETE FROM submission_claims WHERE application_id=?", (app_id,))
@@ -471,6 +544,7 @@ def retry(db: sqlite3.Connection, app_id: str, auto_submit: bool) -> None:
             "SUBMITTING",
             "SUBMITTED_CONFIRMED",
             "SUBMITTED_UNCONFIRMED",
+            "UPLOAD_UNCONFIRMED",
             "RECONCILIATION_REQUIRED",
             "RECONCILED_CONFIRMED",
             "ALREADY_APPLIED",
@@ -512,7 +586,7 @@ def reconcile(db: sqlite3.Connection, app_id: str, confirmed: bool, reference: s
             adopt_legacy_claim(db, row, prior["created"])
         elif row["state"] == "SUBMITTED_UNCONFIRMED" and not durable and prior:
             adopt_legacy_claim(db, row, prior["created"])
-        elif row["state"] != "SUBMITTED_UNCONFIRMED" or not durable:
+        elif row["state"] not in {"SUBMITTED_UNCONFIRMED", "UPLOAD_UNCONFIRMED"} or not durable:
             raise Blocked("INVALID_STATE")
         state = "RECONCILED_CONFIRMED" if confirmed else "RECONCILED_NOT_SUBMITTED"
         evidence = json.dumps({"method": "operator", "reference": reference})

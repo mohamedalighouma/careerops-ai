@@ -31,6 +31,7 @@ FIELDS = {
     "candidate_phone_number_area",
     "candidate_phone_number",
 }
+HIDDEN_FIELDS = {"jobAdId", "__RequestVerificationToken", "_csrf", "csrf_token", "csrfToken"}
 
 
 class CegidBrowser:
@@ -43,17 +44,36 @@ class CegidBrowser:
         profile: Profile,
         document: Document,
         post_authorized: Callable[[], bool],
+        claim_upload: Callable[[], bool],
+        upload_authorized: Callable[[], bool],
     ) -> None:
         self.page = page
         self.job = job
         self.profile = profile
         self.document = document
         self.post_authorized = post_authorized
+        self.claim_upload = claim_upload
+        self.upload_authorized = upload_authorized
         self.origin = urlsplit(job.url)
         self.phase = "read"
         self.action = ""
         self.posted = False
         self.response_status = 0
+        self.upload_requests: set[str] = set()
+
+    def valid_payload(self, request) -> bool:
+        if (
+            not request.headers.get("content-type", "")
+            .lower()
+            .startswith("application/x-www-form-urlencoded")
+        ):
+            return False
+        data = parse_qs(request.post_data or "", keep_blank_values=True)
+        return (
+            not (set(data) - FIELDS - HIDDEN_FIELDS)
+            and all(len(values) == 1 for values in data.values())
+            and data.get("jobAdId") == [CEGID_POSTINGS[self.job.ref][1]]
+        )
 
     def same_origin(self, url: str) -> bool:
         parts = urlsplit(url)
@@ -83,19 +103,32 @@ class CegidBrowser:
             and self.same_origin(request.url)
             and not parts.query
             and parts.path in {"/server/plupload/upload", "/server/cv/process"}
+            and parts.path not in self.upload_requests
         )
+        if upload:
+            if parts.path == "/server/plupload/upload":
+                try:
+                    upload = not self.upload_requests and self.claim_upload()
+                except Blocked:
+                    upload = False
+            else:
+                upload = "/server/plupload/upload" in self.upload_requests
+            upload = upload and self.upload_authorized()
         submit = (
             self.phase == "submit"
             and request.method == "POST"
             and request.url == self.action
             and not self.posted
             and self.post_authorized()
+            and self.valid_payload(request)
         )
         if not (permitted or upload or submit or static):
             await route.abort()
             return
         if submit:
             self.posted = True
+        if upload:
+            self.upload_requests.add(parts.path)
         try:
             headers = dict(request.headers)
             if static:
@@ -239,6 +272,22 @@ class CegidBrowser:
               !['hidden','submit','button'].includes(e.type)).map(e => e.name)"""
         )
         if set(fields) - FIELDS or len(fields) != len(set(fields)):
+            raise Blocked("UNSUPPORTED_QUESTION")
+        hidden = await form.evaluate(
+            """f => Array.from(f.querySelectorAll('input[type=hidden]'))
+              .map(e => [e.name, e.value])"""
+        )
+        names = [name for name, _ in hidden]
+        if set(names) - HIDDEN_FIELDS or len(names) != len(set(names)):
+            raise Blocked("UNSUPPORTED_QUESTION")
+        if [value for name, value in hidden if name == "jobAdId"] != [
+            CEGID_POSTINGS[self.job.ref][1]
+        ]:
+            raise Blocked("JOB_IDENTITY_MISMATCH")
+        if await form.evaluate(
+            """f => Array.from(f.querySelectorAll('button,input[type=submit]'))
+              .some(e => e.name)"""
+        ):
             raise Blocked("UNSUPPORTED_QUESTION")
         if not {"candidate_first_name", "candidate_last_name", "candidate_email"} <= set(fields):
             raise Blocked("UNSUPPORTED_FORM")

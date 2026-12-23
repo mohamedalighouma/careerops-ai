@@ -152,12 +152,16 @@ class Handler(BaseHTTPRequestHandler):
                 else "/fr/candidature/fixture/oneClick/finalize"
             )
             extra = '<input name="unknown" required>' if self.server.mode == "extra" else ""
+            if self.server.mode == "hidden_consent":
+                extra += '<input type="hidden" name="acceptTalentPool" value="yes">'
+            job_id = "other-job" if self.server.mode == "wrong_job" else "4726431-132966955"
             stale = (
                 "<p>Votre candidature a bien été envoyée</p>" if self.server.mode == "stale" else ""
             )
             self.reply(
                 stale
                 + f"""<form method="post" action="{action}">
+              <input type="hidden" name="jobAdId" value="{job_id}">
               <select name="candidate_gender"><option>Ne se prononce pas</option></select>
               <input name="candidate_first_name" required><input name="candidate_last_name" required>
               <input name="candidate_email" type="email" required>
@@ -233,8 +237,20 @@ class CegidBrowserTests(unittest.IsolatedAsyncioTestCase):
             True,
         )
         self.claimed = False
+        self.upload_claimed = False
+        self.upload_live = True
         self.adapter = CegidBrowser(
-            self.page, self.job, self.profile, self.doc, lambda: self.claimed
+            self.page,
+            self.job,
+            self.profile,
+            self.doc,
+            lambda: self.claimed,
+            self.reserve_upload,
+            lambda: (
+                self.upload_claimed
+                and self.upload_live
+                and not (self.server.mode == "revoke_after_upload" and self.server.uploads)
+            ),
         )
         self.adapter.CONFIRMATION_TIMEOUT_MS = 500
         await self.context.route("**/*", self.adapter.guard)
@@ -245,11 +261,19 @@ class CegidBrowserTests(unittest.IsolatedAsyncioTestCase):
         await self.pw.stop()
 
     async def open(self):
+        self.upload_claimed = False
+        self.adapter.upload_requests.clear()
         await self.page.goto(self.job.url, wait_until="networkidle")
         await self.adapter.prepare()
 
     def claim(self):
         self.claimed = True
+        return True
+
+    def reserve_upload(self):
+        if self.upload_claimed or not self.upload_live:
+            return False
+        self.upload_claimed = True
         return True
 
     async def test_worker_queue_receipt_and_restart(self):
@@ -332,6 +356,8 @@ class CegidBrowserTests(unittest.IsolatedAsyncioTestCase):
             ("captcha", "CAPTCHA_REQUIRED"),
             ("extra", "UNSUPPORTED_QUESTION"),
             ("untrusted", "UNTRUSTED_DESTINATION"),
+            ("hidden_consent", "UNSUPPORTED_QUESTION"),
+            ("wrong_job", "JOB_IDENTITY_MISMATCH"),
             ("stale", "PREEXISTING_CONFIRMATION"),
         ):
             with self.subTest(mode=mode):
@@ -341,6 +367,43 @@ class CegidBrowserTests(unittest.IsolatedAsyncioTestCase):
                     await self.open()
                 self.assertEqual(caught.exception.code, code)
                 self.assertEqual(self.server.posts, [])
+                self.upload_claimed = False
+                self.adapter.upload_requests.clear()
+
+    async def test_revoked_upload_and_changed_payload_are_blocked(self):
+        self.upload_live = False
+        await self.page.goto(self.job.url)
+        self.adapter.phase = "upload"
+        result = await self.page.evaluate("""async () => {
+          try { await fetch('/server/plupload/upload', {method:'POST',body:'fixture'}); return false }
+          catch { return true }
+        }""")
+        self.assertTrue(result)
+        self.assertEqual(self.server.uploads, [])
+        self.adapter.phase = "read"
+        self.upload_live = True
+        self.upload_claimed = False
+        self.adapter.upload_requests.clear()
+        await self.open()
+        await self.page.locator("form").evaluate(
+            "f => f.addEventListener('submit', () => { let e = document.createElement('input'); e.name='acceptTalentPool'; e.value='yes'; f.appendChild(e) })"
+        )
+        self.adapter.CONFIRMATION_TIMEOUT_MS = 500
+        with self.assertRaises(Blocked):
+            await self.adapter.submit(self.claim)
+        self.assertEqual(self.server.posts, [])
+
+    async def test_revocation_between_upload_requests(self):
+        self.server.mode = "revoke_after_upload"
+        await self.page.goto(self.job.url)
+        self.adapter.phase = "upload"
+        result = await self.page.evaluate("""async () => {
+          await fetch('/server/plupload/upload', {method:'POST',body:'fixture'});
+          try { await fetch('/server/cv/process', {method:'POST',body:'fixture'}); return false }
+          catch { return true }
+        }""")
+        self.assertTrue(result)
+        self.assertEqual([path for path, _ in self.server.uploads], ["/server/plupload/upload"])
 
     async def test_no_confirmation_is_uncertain(self):
         for mode in ("unconfirmed", "failure"):

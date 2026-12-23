@@ -75,16 +75,23 @@ async def run_worker(home: Path, visible: bool = False, once: bool = False) -> i
                                 service_workers="block", accept_downloads=False
                             )
                             page = await context.new_page()
-                            browser_adapter = (
-                                CegidBrowser if posting.employer == CEGID_EMPLOYER else LeverBrowser
-                            )
-                            adapter = browser_adapter(
+                            browser_args = (
                                 page,
                                 posting,
                                 profile,
                                 document,
                                 partial(engine.post_allowed, db, app_id, owner),
                             )
+                            if posting.employer == CEGID_EMPLOYER:
+                                adapter = CegidBrowser(
+                                    *browser_args,
+                                    partial(
+                                        engine.claim_upload, db, app_id, owner, document.sha256
+                                    ),
+                                    partial(engine.upload_allowed, db, app_id, owner),
+                                )
+                            else:
+                                adapter = LeverBrowser(*browser_args)
                             await context.route("**/*", adapter.guard)
                             response = await page.goto(
                                 posting.url,

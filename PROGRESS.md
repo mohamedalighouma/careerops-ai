@@ -1,5 +1,17 @@
 # Progress and agent handoff
 
+#90 · Addressed independent review of Cegid upload and final-form controls.
+The worker now persists an upload claim before transmission, checks live
+ownership for each upload request and preserves uncertain uploads for operator
+reconciliation. Final forms and payloads require the expected job identifier and
+reject unrecognized hidden controls. Forms without an explicit identifier stop.
+Python 3.12 passed 56 standalone unittest tests including local Chromium,
+upload revocation, schema migration and crash recovery fixtures. Ruff passed
+on all 20 standalone Python files. The SQLite claim tables gain a stage column
+with existing claims preserved as submissions. No further
+live submissions or paid services were used. Preserve the latest claim ledger
+on rollback. Next obtain fresh independent review and CI on the current head.
+
 #90 · Added a guarded Cegid DigitalRecruiters workflow for two reviewed
 postings. Read-only checks verified the public job identities and consent
 steps. Local Chromium fixtures cover upload, redirects, validation, final

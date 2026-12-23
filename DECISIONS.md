@@ -93,3 +93,10 @@ application. Do not bypass these controls. Roll back by stopping the worker
 and preserving the latest private claim ledger. Reconcile attempts made after a
 backup before restarting from restored data. No production
 deployment, scheduler installation or genuine application is implied.
+
+Cegid records the claim before the first CV upload and upgrades its stage
+before final submission. Each upload checks current worker ownership. The final
+form must carry the expected job identifier and only recognized hidden fields.
+An interrupted upload requires reconciliation before an explicit retry. Existing
+claim rows migrate to the submission stage. Preserve the latest claim ledger
+and stage history when rolling back.

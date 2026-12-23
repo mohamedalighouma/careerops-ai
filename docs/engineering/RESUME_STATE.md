@@ -1,5 +1,11 @@
 # Resume checkpoint · 2026-12-23
 
+#90 · Fresh review corrections fence Cegid uploads with durable claims and
+live worker ownership. Final forms require an explicit matching job identifier
+and a restricted payload. The 56 standalone tests passed locally. No new live
+submission was attempted after the safeguards changed. Preserve the private
+ledger and verify fresh review and CI on the updated PR head before integration.
+
 #90 · JobPilot has a guarded Lever workflow and a Cegid DigitalRecruiters
 workflow for two reviewed postings. Public read-only checks and local
 Chromium fixtures verify navigation and submission handling. The private

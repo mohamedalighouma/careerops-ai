@@ -89,6 +89,73 @@ class QueueTests(unittest.TestCase):
         self.assertEqual(engine.take(self.db, "second")["id"], self.id)
         self.assertFalse(engine.claim(self.db, self.id, "first", "a" * 64))
 
+    def test_upload_claim_fences_stop_crash_and_retry(self):
+        engine.transition(self.db, self.id, "first", "FILLING")
+        self.assertTrue(engine.claim_upload(self.db, self.id, "first", "a" * 64))
+        self.assertTrue(engine.upload_allowed(self.db, self.id, "first"))
+        engine.mode(self.db, "PAUSED")
+        self.assertFalse(engine.upload_allowed(self.db, self.id, "first"))
+        engine.mode(self.db, "STOPPED")
+        self.assertFalse(engine.upload_allowed(self.db, self.id, "first"))
+        engine.mode(self.db, "RUNNING")
+        self.db.execute("UPDATE worker_control SET lease_until=0 WHERE id=1")
+        self.assertFalse(engine.upload_allowed(self.db, self.id, "first"))
+        self.assertTrue(engine.acquire(self.db, "second"))
+        self.assertEqual(engine.application(self.db, self.id)["state"], "UPLOAD_UNCONFIRMED")
+        self.assertIsNone(engine.take(self.db, "second"))
+        with self.assertRaises(Blocked):
+            engine.retry(self.db, self.id, True)
+        engine.reconcile(self.db, self.id, False, "checked-upload")
+        engine.retry(self.db, self.id, True)
+        self.assertEqual(
+            self.db.execute("SELECT stage FROM submission_claim_history").fetchone()[0], "UPLOAD"
+        )
+
+    def test_upload_claim_upgrades_to_submission_and_stop_preserves_claim(self):
+        engine.transition(self.db, self.id, "first", "FILLING")
+        self.assertTrue(engine.claim_upload(self.db, self.id, "first", "a" * 64))
+        for state in ("VALIDATING", "READY_TO_SUBMIT"):
+            engine.transition(self.db, self.id, "first", state)
+        self.assertFalse(engine.claim(self.db, self.id, "first", "b" * 64))
+        self.assertTrue(engine.claim(self.db, self.id, "first", "a" * 64))
+        self.assertFalse(engine.upload_allowed(self.db, self.id, "first"))
+        self.assertTrue(engine.post_allowed(self.db, self.id, "first"))
+        engine.finish(self.db, self.id, "first", "SUBMITTED_CONFIRMED")
+        self.assertEqual(engine.application(self.db, self.id)["state"], "SUBMITTED_CONFIRMED")
+
+    def test_upload_failure_never_requeues(self):
+        engine.transition(self.db, self.id, "first", "FILLING")
+        self.assertTrue(engine.claim_upload(self.db, self.id, "first", "a" * 64))
+        engine.finish(self.db, self.id, "first", "FAILED_RETRYABLE", "WORKER_STOPPED")
+        self.assertEqual(engine.application(self.db, self.id)["state"], "UPLOAD_UNCONFIRMED")
+        with self.assertRaises(Blocked):
+            engine.retry(self.db, self.id, True)
+
+    def test_existing_claim_tables_migrate_to_submission_stage(self):
+        import sqlite3
+
+        with TemporaryDirectory() as folder:
+            path = Path(folder)
+            with closing(sqlite3.connect(path / "jobs.db")) as old:
+                old.executescript("""
+                  CREATE TABLE submission_claims(employer TEXT,ref TEXT,application_id TEXT,
+                    owner TEXT,created TEXT,PRIMARY KEY(employer,ref));
+                  INSERT INTO submission_claims VALUES('test','ref','app','worker','time');
+                  CREATE TABLE submission_claim_history(seq INTEGER PRIMARY KEY,employer TEXT,
+                    ref TEXT,application_id TEXT,owner TEXT,created TEXT,reconciliation TEXT);
+                """)
+            with closing(engine.connect(path)) as migrated:
+                self.assertEqual(
+                    migrated.execute("SELECT stage FROM submission_claims").fetchone()[0], "SUBMIT"
+                )
+                self.assertIn(
+                    "stage",
+                    {
+                        row[1]
+                        for row in migrated.execute("PRAGMA table_info(submission_claim_history)")
+                    },
+                )
+
     def test_only_reconciled_negative_result_can_be_explicitly_retried(self):
         self.ready()
         self.assertTrue(engine.claim(self.db, self.id, "first", "a" * 64))
