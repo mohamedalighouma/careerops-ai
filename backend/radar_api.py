@@ -16,7 +16,7 @@ from backend.collection.digest_store import Eligible
 from backend.competition import Snapshot
 from backend.competition import compare as crowding
 from backend.digest_review import radar_alerts
-from backend.radar import Card, Review, StaleDigest, radar
+from backend.radar import Card, Region, Review, StaleDigest, radar
 from backend.skills import Claim
 
 
@@ -25,6 +25,7 @@ class Search(BaseModel):
     query: str = Field(min_length=1, max_length=256, pattern=r"^[^\x00]+$")
     days: int = Field(ge=1, le=90)
     minimum_eur: int | None = Field(default=None, ge=1, le=99999999)
+    region: Region = "montpellier"
     direct: bool
     record: bool = False
     selected_jobs: list[str] | None = Field(default=None, min_length=1, max_length=10)
@@ -42,6 +43,7 @@ def _card(card: Card) -> dict:
         "checked": card.poster.observed_at,
         "published": card.posted_at,
         "firstSeen": card.first_seen_at,
+        "workplace": card.review.workplace if card.review else None,
         "distance": card.review.montpellier_km if card.review else None,
         "direct": card.review.direct if card.review else None,
         "conflict": card.employer_conflict,
@@ -153,6 +155,15 @@ def create_fixture_app(
         if (
             card.review
             and card.review.counter in bands
+            and card.review.workplace in ("france", "remote")
+            and card.review.counter.scope.remote is (card.review.workplace == "remote")
+            and (
+                card.review.counter.area != "Montpellier"
+                or (
+                    card.review.montpellier_km is not None
+                    and card.review.montpellier_km <= 30
+                )
+            )
             and card.review.counter.listing == card.poster.posting_url
             and card.review.counter.vacancy == card.match.decision.key
             and card.review.counter.employer == str(card.poster.company_id)
@@ -186,6 +197,7 @@ def create_fixture_app(
                     reviews,
                     now=now,
                     max_age=timedelta(days=search.days),
+                    region=search.region,
                     direct_only=search.direct,
                     minimum_eur=search.minimum_eur,
                     subscription=subscription if search.record else None,
@@ -198,7 +210,7 @@ def create_fixture_app(
                     {"Montpellier": 0},
                     search.query,
                     now=now,
-                    direct_only=search.direct,
+                    direct_only=search.direct or search.region == "remote",
                     max_age=timedelta(days=search.days),
                 )
                 payload = {
@@ -213,6 +225,7 @@ def create_fixture_app(
                         for a in alerts
                     ],
                     "primary": list(map(render, digest.primary)),
+                    "deferred": list(map(render, digest.deferred)),
                     "review": list(map(render, digest.review)),
                     "recorded": len(digest.new) if search.record else None,
                 }
@@ -220,6 +233,7 @@ def create_fixture_app(
                     [
                         subscription,
                         search.query,
+                        search.region,
                         search.days,
                         search.direct,
                         search.minimum_eur,

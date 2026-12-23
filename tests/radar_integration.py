@@ -112,6 +112,12 @@ def test_regional_digest() -> None:
             if k == "far" or k.startswith("outside")
             else 30,
             None if k == "uncertain" else k not in {"agency", "dispute4"},
+            workplace={
+                "local": "france",
+                "far": "remote",
+                "stale": "remote",
+                "agency": "outside",
+            }.get(k),
         )
         for k, r in links.items()
     }
@@ -164,7 +170,12 @@ def test_regional_digest() -> None:
         "undated",
     }
     assert not next(c for c in result.review if "undated" in c.title).posted_at
-    assert len(digest(direct=False).primary) == 2
+    broad_local = digest(direct=False)
+    assert all(
+        card.poster.posting_url != BOARD + "/agency"
+        for lane in (broad_local.primary, broad_local.review, broad_local.deferred)
+        for card in lane
+    )
     local_id = links["local"].job_id
     original = reviews[local_id]
     for mismatch in (
@@ -215,6 +226,37 @@ def test_regional_digest() -> None:
         10,
         10,
     )
+    remote_counter = replace(
+        counter, area="France", scope=replace(counter.scope, remote=True)
+    )
+    for workplace, sample, region, expected in (
+        ("remote", counter, "remote", False),
+        ("remote", counter, "france", False),
+        ("france", remote_counter, "france", False),
+        ("remote", replace(remote_counter, area="Montpellier"), "remote", False),
+        ("remote", remote_counter, "remote", True),
+        ("remote", remote_counter, "france", True),
+    ):
+        bound = {
+            **reviews,
+            local_id: replace(original, workplace=workplace, counter=sample),
+        }
+        with TestClient(
+            create_fixture_app(engine, profile, bound, subscription, {})
+        ) as api:
+            response = api.post(
+                "/api/radar",
+                json={
+                    "query": "regional local",
+                    "days": 7,
+                    "direct": True,
+                    "region": region,
+                },
+                headers={"X-Fixture": "radar-v1"},
+            )
+            (entry,) = response.json()["primary"]
+            assert entry["url"] == BOARD + "/local"
+            assert ("crowding" in entry) == expected
     for sample in (
         counter,
         replace(counter, available=stamp + timedelta(days=1)),
@@ -257,6 +299,38 @@ def test_regional_digest() -> None:
             5000000,
             5500000,
             "CDI 50–55 k€ brut annuel fixe",
+        )
+        assert (
+            client.post("/api/radar", json=body | {"region": "world"}).status_code
+            == 422
+        )
+        national = client.post(
+            "/api/radar", json=body | {"region": "france", "direct": False}
+        ).json()
+        assert {card["url"] for card in national["primary"]} == {
+            BOARD + "/local",
+            BOARD + "/far",
+        }
+        assert any(
+            card["url"] == BOARD + "/stale" and card["workplace"] is None
+            for card in national["review"]
+        )
+        remote = client.post("/api/radar", json=body | {"region": "remote"}).json()
+        assert [card["url"] for card in remote["primary"]] == [BOARD + "/far"]
+        same = body | {"query": "regional local"}
+        preview = client.post("/api/radar", json=same).json()["preview"]
+        assert (
+            client.post(
+                "/api/radar",
+                json=same
+                | {
+                    "region": "france",
+                    "preview": preview,
+                    "record": True,
+                    "selected_jobs": [str(local_id)],
+                },
+            ).status_code
+            == 409
         )
         overlap = client.post("/api/radar", json=body | {"minimum_eur": 52000}).json()
         assert not overlap["primary"]

@@ -64,7 +64,7 @@ def demo() -> FastAPI:
     now = datetime.now(UTC)
     now = now.replace(microsecond=now.microsecond // 1000 * 1000)
 
-    def counter(index: int, hours: int, metric: str) -> Snapshot:
+    def counter(index: int, hours: int, metric: str, remote: bool = False) -> Snapshot:
         measured = now - timedelta(days=index)
         value = 10 if index == 0 or 7 <= index <= 10 else 5 if index <= 6 else 20
         return Snapshot(
@@ -78,14 +78,14 @@ def demo() -> FastAPI:
                 "DevOps",
                 "senior",
                 "CDI",
-                False,
+                remote,
                 1,
             ),
             str(index),
             str(index),
             "original",
             str(index % 5),
-            "Montpellier",
+            "France" if remote else "Montpellier",
             measured - timedelta(hours=hours),
             measured,
             measured,
@@ -94,7 +94,11 @@ def demo() -> FastAPI:
             value,
         )
 
-    metrics = {"0": (24, "submissions"), "1": (72, "clicks")}
+    metrics = {
+        "0": (24, "submissions"),
+        "1": (72, "clicks"),
+        "5": (24, "submissions", True),
+    }
     history = tuple(
         counter(i, *args) for args in metrics.values() for i in range(1, 41)
     )
@@ -148,6 +152,7 @@ def demo() -> FastAPI:
                 row.content_hash,
                 "demo",
                 *examples[int(row.external_id)][1:3],
+                workplace={"4": None, "5": "remote"}.get(row.external_id, "france"),
                 counter=replace(
                     counter(0, *metrics[row.external_id]),
                     listing=row.url,
