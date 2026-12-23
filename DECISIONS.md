@@ -78,3 +78,17 @@ For #25, keep #26 as the only status target. Separate the unprivileged PR signal
 ## ADR-016 — Opt-in React fixture frontend
 
 Proposed for #9. Bundle React with esbuild in a separate container. Use a same-origin Node server for static files and a single fixed API route. Keep the fixture FastAPI factory on the Compose network and preserve the credential-free health service. The fixture API receives synthetic reviews and a profile from its bootstrap process. It never accepts profile uploads. Review receipts require a matching preview and a database transaction. This supports local browser testing without an external runtime, hosted assets or browser-side database credentials. Authentication, production tenancy and deployment remain out of scope. See [frontend instructions](frontend/README.md).
+
+## ADR-017 — Standalone JobPilot submission fencing
+
+Proposed for #90. Keep the local worker and its SQLite ledger independent of
+CareerOps. Use reviewed tenant bindings and a platform-specific Playwright
+workflow. Commit a unique claim before the final click and allow only the
+verified same-job submission destination. Preserve legacy claims and records.
+
+An uncertain result requires reconciliation. An explicitly reconciled
+negative result can be retried by an operator while retaining the prior claim
+in the audit history. CAPTCHA and unsupported authentication stop that
+application. Do not bypass these controls. Roll back by stopping the worker
+and restoring the private database backup made before upgrading. No production
+deployment, scheduler installation or genuine application is implied.

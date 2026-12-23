@@ -1,4 +1,15 @@
-# Resume checkpoint · 2026-12-16 01:10 UTC
+# Resume checkpoint · 2026-12-23
+
+#90 · JobPilot standalone worker and Lever fixture workflow implemented on
+feat/90-france-applications. Live Scaleway and Swile preflight found hCaptcha
+with zero posts. The 100-employer inventory and coverage report distinguish
+observed forms from unverified targets. Greenhouse and SmartRecruiters remain
+research only. Windows install, background health and stop passed in isolated
+storage. No genuine submissions or scheduler installation. Await independent
+review and current CI before integration. See
+[JobPilot](../../services/jobpilot/README.md) for recovery and next work.
+
+# Earlier checkpoint · 2026-12-16 01:10 UTC
 
 #89 · Remote and on-site mismatches reproduced and corrected. Verify fresh review and CI before reconciling map layers.
 

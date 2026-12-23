@@ -1,5 +1,21 @@
 # Progress and agent handoff
 
+#90 · Standalone JobPilot now has a persistent SQLite worker, a guarded Lever
+Playwright workflow, a loopback API and Windows scripts. Chromium fixture tests
+cover final submission and receipt recovery. Read-only Scaleway and Swile
+inspection returned CAPTCHA_REQUIRED with zero posts. Septeo and Ivalua were
+inspected without submission. Their adapters remain unimplemented.
+
+The inventory contains 100 individual configurations. Two Lever forms and the
+Ivalua form were observed. Septeo's application route presented a CAPTCHA.
+The remaining 96 targets are unverified. No genuine application was submitted.
+Windows installation, isolated background start and stop, and API health passed.
+Ruff check, Ruff format check and 37 standalone unittest tests passed on
+Python 3.12. The SQLite schema changes are additive. No paid API was called.
+Compute cost is unknown. See
+[JobPilot](services/jobpilot/README.md) for commands, coverage and limitations.
+Next obtain independent review and current CI for the implementation PR.
+
 #90 · Moved pilot into services/jobpilot. Independent Python CLI, local SQLite claims and loopback API. Extracted package ran 11 unittest checks with site packages disabled. Two live feeds yielded 63 records and six title/location matches. No live submissions or paid APIs. Next validate additional tenants and isolated synthetic browser forms.
 
 #90 · France-wide pilot branch. Seeded 100 unverified names and isolated batch, local crash guard and single-form prototype. Python 3.12 unittest discovery for test_france_batch.py passed 8 tests. No browser, PostgreSQL, full CI, live application or paid service used. Next verify pilot tenants and integrate PostgreSQL claims after #89 review.
