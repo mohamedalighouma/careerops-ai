@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 from uuid import UUID
 
-from backend.france_batch import Application
+from france_batch import Application
 
 if TYPE_CHECKING:
     from playwright.sync_api import Page

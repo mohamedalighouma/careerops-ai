@@ -1,5 +1,7 @@
 # Progress and agent handoff
 
+#90 · Moved pilot into services/jobpilot. Independent Python CLI, local SQLite claims and loopback API. Extracted package ran 11 unittest checks with site packages disabled. Two live feeds yielded 63 records and six title/location matches. No live submissions or paid APIs. Next validate additional tenants and isolated synthetic browser forms.
+
 #90 · France-wide pilot branch. Seeded 100 unverified names and isolated batch, local crash guard and single-form prototype. Python 3.12 unittest discovery for test_france_batch.py passed 8 tests. No browser, PostgreSQL, full CI, live application or paid service used. Next verify pilot tenants and integrate PostgreSQL claims after #89 review.
 
 PR #88 follow-up. Ten late metadata mismatches reproduced then fixed for submissions and clicks. Ruff, pytest -q (456), reporting (15), isolated PostgreSQL Radar and Chrome passed. No migration or paid calls. Compute cost unknown. Next fresh independent review and CI.

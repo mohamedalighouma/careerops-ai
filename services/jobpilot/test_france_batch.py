@@ -3,7 +3,7 @@ from unittest import TestCase
 from unittest.mock import Mock
 from uuid import UUID
 
-from backend.france_batch import Application, Outcome, process, run_batch, targets
+from france_batch import Application, Outcome, process, run_batch, targets
 
 
 class FranceBatch(TestCase):
@@ -57,7 +57,7 @@ class FranceBatch(TestCase):
         from pathlib import Path
         from tempfile import TemporaryDirectory
 
-        from backend.france_batch import LocalGuard
+        from france_batch import LocalGuard
 
         with TemporaryDirectory() as folder:
             ledger = LocalGuard(Path(folder))
@@ -73,7 +73,7 @@ class FranceBatch(TestCase):
     def test_form_rejects_redirect_before_upload(self) -> None:
         from pathlib import Path
 
-        from backend.france_form import FormRoute, SingleForm
+        from france_form import FormRoute, SingleForm
 
         page = Mock(url="https://other.invalid/apply")
         route = FormRoute(
