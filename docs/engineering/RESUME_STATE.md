@@ -3,8 +3,8 @@
 #90 · JobPilot standalone worker and Lever fixture workflow implemented on
 feat/90-france-applications. Live Scaleway and Swile preflight found hCaptcha
 with zero posts. The 100-employer inventory and coverage report distinguish
-observed forms from unverified targets. Greenhouse and SmartRecruiters remain
-research only. Windows install, background health and stop passed in isolated
+observed forms from unverified targets. Greenhouse, SmartRecruiters and Ashby
+remain research only. Windows install, background health and stop passed in isolated
 storage. No genuine submissions or scheduler installation. Await independent
 review and current CI before integration. See
 [JobPilot](../../services/jobpilot/README.md) for recovery and next work.

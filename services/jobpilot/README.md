@@ -6,7 +6,7 @@ JobPilot is a standalone local Python service for direct-employer applications. 
 
 Lever has a shared single-page workflow for Scaleway and Swile. The complete upload, final click and receipt path is tested against a local Chromium fixture. Read-only inspection of both live forms found hCaptcha, so JobPilot skips them. No genuine application has been submitted or confirmed.
 
-The 100 target files in `employers/` preserve the existing registry. Scaleway and Swile are level 3, Septeo is level 2 with a CAPTCHA on the application route, and Ivalua is level 3 with reCAPTCHA configured. The remaining targets are registered at level 0. Greenhouse and SmartRecruiters have no submission adapter yet. Run `python app.py coverage` for the machine-readable report. Level 0 means registered, 1 career site verified, 2 discovery observed, 3 form detected, 4 form completion implemented, 5 fixture submission tested, and 6 genuine submission confirmed. Platform fixture results do not raise an employer's live level.
+The 100 target files in `employers/` preserve the existing registry. Scaleway, Swile, Alan, Qonto, Mistral and Ivalua are level 3. Septeo is level 2 with a CAPTCHA on the application route. The remaining targets are registered at level 0. The inspected forms or application routes require or configure CAPTCHA. Greenhouse, SmartRecruiters and Ashby have no submission adapter yet. Run `python app.py coverage` for the machine-readable report. Level 0 means registered, 1 career site verified, 2 discovery observed, 3 form detected, 4 form completion implemented, 5 fixture submission tested, and 6 genuine submission confirmed. Platform fixture results do not raise an employer's live level.
 
 ## Install
 

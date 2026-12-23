@@ -1,14 +1,14 @@
 {
   "id": "FR0086",
   "name": "Mistral AI",
-  "platform": null,
-  "tenant": null,
-  "level": 0,
-  "career_url": null,
-  "evidence": null,
-  "job_url": null,
-  "form_url": null,
-  "blocker": "NOT_RESEARCHED",
-  "notes": null,
-  "maintained_at": null
+  "platform": "ashby",
+  "tenant": "mistral.ai",
+  "level": 3,
+  "career_url": "https://mistral.ai/careers/",
+  "evidence": "https://mistral.ai/careers/",
+  "job_url": "https://jobs.ashbyhq.com/mistral.ai/395b93c4-2185-4c83-990f-5325cd739e0e",
+  "form_url": "https://jobs.ashbyhq.com/mistral.ai/395b93c4-2185-4c83-990f-5325cd739e0e/application",
+  "blocker": "CAPTCHA_REQUIRED",
+  "notes": "Hosted application form inspected with reCAPTCHA Enterprise; no submission attempted.",
+  "maintained_at": "2026-12-23"
 }

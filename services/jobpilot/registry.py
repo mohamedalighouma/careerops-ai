@@ -60,7 +60,7 @@ def inventory() -> list[dict]:
 def coverage() -> dict:
     platforms = []
     for name in PLATFORM_TARGETS:
-        level = {"Lever": 5, "Greenhouse": 3, "SmartRecruiters": 2}.get(name)
+        level = {"Lever": 5, "Greenhouse": 3, "SmartRecruiters": 2, "Ashby": 3}.get(name)
         platforms.append(
             {
                 "name": name,

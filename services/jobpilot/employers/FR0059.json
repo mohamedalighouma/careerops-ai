@@ -1,14 +1,14 @@
 {
   "id": "FR0059",
   "name": "Qonto",
-  "platform": null,
-  "tenant": null,
-  "level": 0,
-  "career_url": null,
-  "evidence": null,
-  "job_url": null,
-  "form_url": null,
-  "blocker": "NOT_RESEARCHED",
-  "notes": null,
-  "maintained_at": null
+  "platform": "ashby",
+  "tenant": "qonto",
+  "level": 3,
+  "career_url": "https://qonto.com/en/careers",
+  "evidence": "https://qonto.com/en/careers",
+  "job_url": "https://jobs.ashbyhq.com/qonto/47e64e26-220b-4fd2-ac55-140734f93b2e",
+  "form_url": "https://jobs.ashbyhq.com/qonto/47e64e26-220b-4fd2-ac55-140734f93b2e/application",
+  "blocker": "CAPTCHA_REQUIRED",
+  "notes": "Hosted application form inspected with reCAPTCHA Enterprise; no submission attempted.",
+  "maintained_at": "2026-12-23"
 }

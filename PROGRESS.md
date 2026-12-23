@@ -3,12 +3,14 @@
 #90 · Standalone JobPilot now has a persistent SQLite worker, a guarded Lever
 Playwright workflow, a loopback API and Windows scripts. Chromium fixture tests
 cover final submission and receipt recovery. Read-only Scaleway and Swile
-inspection returned CAPTCHA_REQUIRED with zero posts. Septeo and Ivalua were
-inspected without submission. Their adapters remain unimplemented.
+inspection returned CAPTCHA_REQUIRED with zero posts. Septeo, Ivalua, Alan,
+Qonto and Mistral were inspected without submission. Their adapters remain
+unimplemented.
 
 The inventory contains 100 individual configurations. Two Lever forms and the
-Ivalua form were observed. Septeo's application route presented a CAPTCHA.
-The remaining 96 targets are unverified. No genuine application was submitted.
+Ivalua form were observed alongside three Ashby forms with reCAPTCHA configured.
+Septeo's application route presented a CAPTCHA. The remaining 93 targets are
+unverified. No genuine application was submitted.
 Windows installation, isolated background start and stop, and API health passed.
 Ruff check, Ruff format check and 37 standalone unittest tests passed on
 Python 3.12. The SQLite schema changes are additive. No paid API was called.
