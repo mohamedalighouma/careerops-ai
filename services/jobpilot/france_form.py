@@ -68,31 +68,4 @@ class SingleForm:
         )
 
     def send(self, job: Application) -> str | None:
-        if not self.ready(job):
-            return None
-        route = self.route
-        form = self.page.locator(route.form)
-        for label, value in self.fields.items():
-            field = form.get_by_label(label, exact=True)
-            if field.input_value() not in ("", value):
-                return None
-            field.fill(value)
-        if not self.ready(job):
-            return None
-        form.get_by_label(route.cv_label, exact=True).set_input_files(self.cv)
-        button = form.get_by_role("button", name=route.final_label, exact=True)
-        if not self.ready(job) or not button.evaluate(
-            """b => b.type === 'submit' && !b.hasAttribute('formaction')
-            && !b.hasAttribute('formmethod') && b.form === b.closest('form')
-            && b.form.checkValidity() && !b.form.querySelector('[aria-invalid=true]')"""
-        ):
-            return None
-        button.click(timeout=10000)
-        receipt = self.page.locator(route.receipt)
-        receipt.wait_for(state="visible", timeout=20000)
-        result = urlsplit(self.page.url)
-        if result.scheme != "https" or result.netloc != urlsplit(route.url).netloc:
-            return None
-        if receipt.get_attribute("data-status") != "submitted":
-            return None
-        return receipt.get_attribute("data-requisition-id")
+        raise RuntimeError("Legacy submission is disabled. Use the fenced JobPilot worker.")

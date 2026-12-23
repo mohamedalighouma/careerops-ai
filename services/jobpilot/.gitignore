@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+profile.json
+*.db
+*.db-*
+*.token
+*.log
+private/
+*.pdf
+*.pem
+*.sqlite*
+settings.json
+storage-state*
+.ruff_cache/

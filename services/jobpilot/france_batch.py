@@ -17,7 +17,10 @@ class Target:
     wave: int
 
 
-def targets(path: Path = Path(__file__).with_name("france_targets.csv")) -> list[Target]:
+TARGETS_PATH = Path(__file__).with_name("france_targets.csv")
+
+
+def targets(path: Path = TARGETS_PATH) -> list[Target]:
     rows: list[Target] = []
     ids: set[str] = set()
     names: set[str] = set()

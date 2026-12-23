@@ -8,14 +8,17 @@ import sqlite3
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
-from urllib.request import urlopen
-from uuid import NAMESPACE_URL, uuid5
+from urllib.request import build_opener
 
-from france_batch import Application, Outcome, process, targets
+from france_batch import Application, Outcome, targets
+from lever import EMPLOYERS, NoRedirect
 
 HOME = Path(os.environ.get("JOBPILOT_HOME", Path.home() / ".jobpilot"))
-BOARDS = {"FR0052": "scaleway", "FR0080": "swile"}
-ROLE = re.compile(r"dev[ -]?(sec)?ops|kubernetes|\bsre\b|site reliability|platform engineer|cloud engineer|ingénieur (cloud|plateforme)", re.I)
+BOARDS = {key: employer.tenant for key, employer in EMPLOYERS.items()}
+ROLE = re.compile(
+    r"dev[ -]?(sec)?ops|kubernetes|\bsre\b|site reliability|platform engineer|cloud engineer|ingénieur (cloud|plateforme)",
+    re.I,
+)
 SKIP = re.compile(r"\b(lead|manager|intern(ship)?|stage|alternance|director|apprenti)\b", re.I)
 
 
@@ -48,9 +51,7 @@ def ingest(db, employer, records):
             country = (row.get("country") or "").upper()
             if country and country != "FR":
                 continue
-            if not country and not re.search(
-                r"\bFrance\b", location, re.I
-            ):
+            if not country and not re.search(r"\bFrance\b", location, re.I):
                 continue
             if not re.fullmatch(r"[a-zA-Z0-9_-]+", ref):
                 raise ValueError("Invalid requisition")
@@ -68,8 +69,11 @@ def scan(db):
             rows = []
             for offset in range(0, 10000, 100):
                 url = f"https://api.lever.co/v0/postings/{board}?mode=json&limit=100&skip={offset}"
-                with urlopen(url, timeout=15) as response:
-                    page = json.load(response)
+                with build_opener(NoRedirect()).open(url, timeout=15) as response:
+                    data = response.read(2_000_001)
+                if len(data) > 2_000_000:
+                    raise ValueError("Feed too large")
+                page = json.loads(data)
                 if not isinstance(page, list):
                     raise ValueError("Unexpected feed")
                 rows.extend(page)
@@ -91,10 +95,13 @@ class Ledger:
 
     def claim(self, job: Application) -> bool:
         with self.db:
-            return self.db.execute(
-                "INSERT OR IGNORE INTO claims(employer,ref,status) VALUES(?,?,'unconfirmed')",
-                (self.employer, job.requisition.strip()),
-            ).rowcount == 1
+            return (
+                self.db.execute(
+                    "INSERT OR IGNORE INTO claims(employer,ref,status) VALUES(?,?,'unconfirmed')",
+                    (self.employer, job.requisition.strip()),
+                ).rowcount
+                == 1
+            )
 
     def finish(self, job: Application, outcome: Outcome) -> None:
         with self.db:
@@ -105,44 +112,9 @@ class Ledger:
 
 
 def apply(db, config):
-    from france_form import FormRoute, SingleForm
-    from playwright.sync_api import sync_playwright
-
-    known = {row.target_id for row in targets()}
-    with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        for item in config:
-            try:
-                employer, ref = item["employer"], item["ref"].strip()
-                if employer not in known:
-                    raise ValueError("Unknown employer")
-                company = uuid5(NAMESPACE_URL, employer)
-                job = Application(uuid5(company, ref), company, ref, **item["checks"])
-                if not job.eligible():
-                    print(employer, "blocked")
-                    continue
-                route = FormRoute(company, ref, **item["route"])
-                if not route.url.startswith("https://"):
-                    raise ValueError("HTTPS required")
-                with closing(browser.new_context(service_workers="block")) as context:
-                    def guard(request_route):
-                        request = request_route.request
-                        if (request.method, request.url) in {
-                            ("GET", route.url), ("POST", route.action)
-                        }:
-                            request_route.continue_()
-                        else:
-                            request_route.abort()
-
-                    context.route("**/*", guard)
-                    page = context.new_page()
-                    page.set_default_timeout(7000)
-                    page.goto(route.url)
-                    adapter = SingleForm(page, route, item["fields"], Path(item["cv"]))
-                    print(employer, process(job, Ledger(db, employer), adapter))
-            except Exception as error:
-                print("Application exception", type(error).__name__)
-        browser.close()
+    raise RuntimeError(
+        "Legacy batch submission is disabled. Use app.py apply and the fenced worker."
+    )
 
 
 def report(db, path):
@@ -185,7 +157,12 @@ def server(db, port):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("command", choices=["serve", "scan", "apply", "jobs", "applications"], nargs="?", default="serve")
+    parser.add_argument(
+        "command",
+        choices=["serve", "scan", "apply", "jobs", "applications"],
+        nargs="?",
+        default="serve",
+    )
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--batch", type=Path)
     args = parser.parse_args()
@@ -199,6 +176,6 @@ if __name__ == "__main__":
         elif args.command == "apply":
             if not args.batch:
                 parser.error("Pass --batch with a trusted private file")
-            apply(db, json.loads(args.batch.read_text(encoding="utf-8-sig")))
+            parser.error("Legacy batch submission is disabled. Use app.py apply.")
         else:
             print(json.dumps(report(db, "/" + args.command), indent=2))

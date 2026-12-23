@@ -20,8 +20,11 @@ class Standalone(TestCase):
         self.row = dict(text="SRE", id="abc", country="FR", categories={"location": "Lille"})
 
     def test_incremental(self):
-        rows = [self.row, dict(self.row, text="Lead DevOps", id="skip"),
-                dict(self.row, country="BE", id="abroad")]
+        rows = [
+            self.row,
+            dict(self.row, text="Lead DevOps", id="skip"),
+            dict(self.row, country="BE", id="abroad"),
+        ]
         for _ in range(2):
             ingest(self.db, "FR0052", rows)
         self.assertEqual(len(report(self.db, "/jobs")), 1)

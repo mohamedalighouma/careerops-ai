@@ -1,0 +1,5 @@
+{
+  "max_attempts": 3,
+  "min_seconds_between_applications": 5,
+  "max_retry_delay_seconds": 300
+}
